@@ -311,15 +311,6 @@ end
 for _, Data in ipairs(Tabs) do
     local Name = Data[1]
 
-    CreatePageHeader(
-        Pages[Name],
-        Name,
-        Name == "Info"
-            and "Welcome to Murderer Mystery 2."
-            or "Visual section - no gameplay functions."
-    )
-end
-
 --==================================================
 -- TAB SYSTEM
 --==================================================
@@ -382,6 +373,132 @@ for Index, Data in ipairs(Tabs) do
 end
 
 --==================================================
+-- SISTEMA: CREATE TOGGLE
+--==================================================
+
+local function CreateToggle(Parent, Config)
+    Config = Config or {}
+
+    local ToggleState = Config.Default or false
+    local DescriptionEnabled = Config.Description or false
+
+    -- CORES
+    local BackgroundColor = Color3.fromRGB(48, 48, 48)
+    local OffColor = Color3.fromRGB(105, 105, 105)
+    local OnColor = Color3.fromRGB(45, 125, 255)
+    local White = Color3.fromRGB(255, 255, 255)
+
+    -- CONTAINER
+    local Container = Instance.new("Frame")
+    Container.Name = "ToggleContainer"
+    Container.Size = UDim2.new(1, 0, 0, 0)
+    Container.AutomaticSize = Enum.AutomaticSize.Y
+    Container.BackgroundColor3 = BackgroundColor
+    Container.BorderSizePixel = 0
+    Container.Parent = Parent
+
+    local ContainerCorner = Instance.new("UICorner")
+    ContainerCorner.CornerRadius = UDim.new(0, 7)
+    ContainerCorner.Parent = Container
+
+    local ContainerPadding = Instance.new("UIPadding")
+    ContainerPadding.PaddingTop = UDim.new(0, 8)
+    ContainerPadding.PaddingBottom = UDim.new(0, 8)
+    ContainerPadding.PaddingLeft = UDim.new(0, 10)
+    ContainerPadding.PaddingRight = UDim.new(0, 10)
+    ContainerPadding.Parent = Container
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Padding = UDim.new(0, 5)
+    Layout.Parent = Container
+
+    -- LINHA PRINCIPAL
+    local MainRow = Instance.new("Frame")
+    MainRow.Name = "MainRow"
+    MainRow.Size = UDim2.new(1, 0, 0, 30)
+    MainRow.BackgroundTransparency = 1
+    MainRow.LayoutOrder = 1
+    MainRow.Parent = Container
+
+    -- NOME
+    local NameLabel = Instance.new("TextLabel")
+    NameLabel.Name = "ToggleName"
+    NameLabel.Size = UDim2.new(1, -45, 1, 0)
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.Text = Config.Name or "Toggle"
+    NameLabel.TextColor3 = White
+    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.TextSize = 12
+    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    NameLabel.Parent = MainRow
+
+    -- BOTÃO
+    local ToggleButton = Instance.new("TextButton")
+    ToggleButton.Name = "ToggleButton"
+    ToggleButton.Size = UDim2.fromOffset(23, 23)
+    ToggleButton.Position = UDim2.new(1, -23, 0.5, -11)
+    ToggleButton.BackgroundColor3 = ToggleState and OnColor or OffColor
+    ToggleButton.BorderSizePixel = 0
+    ToggleButton.Text = ToggleState and "✓" or ""
+    ToggleButton.TextColor3 = White
+    ToggleButton.TextSize = 16
+    ToggleButton.Font = Enum.Font.GothamBold
+    ToggleButton.AutoButtonColor = false
+    ToggleButton.Parent = MainRow
+
+    local ButtonCorner = Instance.new("UICorner")
+    ButtonCorner.CornerRadius = UDim.new(0, 6)
+    ButtonCorner.Parent = ToggleButton
+
+    -- DESCRIÇÃO
+    local DescriptionLabel = Instance.new("TextLabel")
+    DescriptionLabel.Name = "ToggleDescription"
+    DescriptionLabel.Size = UDim2.new(1, 0, 0, 0)
+    DescriptionLabel.AutomaticSize = Enum.AutomaticSize.Y
+    DescriptionLabel.BackgroundTransparency = 1
+    DescriptionLabel.Text = Config.Desc or ""
+    DescriptionLabel.TextColor3 = Color3.fromRGB(170, 170, 170)
+    DescriptionLabel.Font = Enum.Font.Gotham
+    DescriptionLabel.TextSize = 10
+    DescriptionLabel.TextWrapped = true
+    DescriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
+    DescriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
+    DescriptionLabel.Visible = DescriptionEnabled
+    DescriptionLabel.LayoutOrder = 2
+    DescriptionLabel.Parent = Container
+
+    -- ATUALIZAR VISUAL
+    local function UpdateToggle()
+        ToggleButton.BackgroundColor3 = ToggleState and OnColor or OffColor
+        ToggleButton.Text = ToggleState and "✓" or ""
+    end
+
+    -- CLIQUE
+    ToggleButton.MouseButton1Click:Connect(function()
+        ToggleState = not ToggleState
+
+        UpdateToggle()
+
+        if Config.Callback then
+            Config.Callback(ToggleState)
+        end
+    end)
+
+    -- RETORNO DO TOGGLE
+    return {
+        Get = function()
+            return ToggleState
+        end,
+
+        Set = function(Value)
+            ToggleState = Value
+            UpdateToggle()
+        end
+    }
+end
+
+--==================================================
 -- TAB CONTENT SECTIONS
 -- Add your future UI elements inside Pages["TabName"]
 --==================================================
@@ -403,6 +520,21 @@ end
 -- Parent = Pages["Sheriff"]
 --==================================================
 
+-- ABA: SHERIFF
+
+local SilentAimToggle = CreateToggle(Pages["Sheriff"], {
+    Name = "Silent AIM",
+
+    Description = true,
+
+    Desc = "A bala vai direto no Murderer, não importa a direção da mira.",
+
+    Default = false,
+
+    Callback = function(Value)
+        print("Silent AIM:", Value)
+    end
+})
 
 --==================================================
 -- ABA: ESP
