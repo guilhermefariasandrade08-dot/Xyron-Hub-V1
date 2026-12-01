@@ -1331,6 +1331,190 @@ local function CreateSlider(Parent, Config)
 end
 
 --==================================================
+-- SYSTEM: CREATE KEYBIND
+--==================================================
+
+local UserInputService = game:GetService("UserInputService")
+
+local function CreateKeybind(Parent, Config)
+
+    Config = Config or {}
+
+    local SelectedKey = Config.Default or "None"
+    local Listening = false
+    local InputConnection
+
+    -- BASE
+    local Container = Instance.new("Frame")
+    Container.Name = "Keybind"
+    Container.Parent = Parent
+    Container.Size = UDim2.new(1, 0, 0, 0)
+    Container.AutomaticSize = Enum.AutomaticSize.Y
+    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
+    Container.BorderSizePixel = 0
+
+    Instance.new("UICorner", Container).CornerRadius =
+        UDim.new(0, 8)
+
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Parent = Container
+    Stroke.Color = Color3.fromRGB(65, 65, 65)
+    Stroke.Thickness = 1
+
+    local Padding = Instance.new("UIPadding")
+    Padding.Parent = Container
+    Padding.PaddingTop = UDim.new(0, 9)
+    Padding.PaddingBottom = UDim.new(0, 9)
+    Padding.PaddingLeft = UDim.new(0, 11)
+    Padding.PaddingRight = UDim.new(0, 11)
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.Parent = Container
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Padding = UDim.new(0, 5)
+
+    -- MAIN ROW
+    local Row = Instance.new("Frame")
+    Row.Parent = Container
+    Row.Size = UDim2.new(1, 0, 0, 30)
+    Row.BackgroundTransparency = 1
+    Row.LayoutOrder = 1
+
+    -- NAME
+    local NameLabel = Instance.new("TextLabel")
+    NameLabel.Parent = Row
+    NameLabel.Size = UDim2.new(1, -85, 1, 0)
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.Text = Config.Name or "Keybind"
+    NameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    NameLabel.TextSize = 12
+    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- KEY BOX
+    local KeyBox = Instance.new("TextButton")
+    KeyBox.Parent = Row
+    KeyBox.Size = UDim2.new(0, 75, 0, 25)
+    KeyBox.Position = UDim2.new(1, -75, 0.5, -12)
+    KeyBox.BackgroundColor3 = Color3.fromRGB(105, 105, 105)
+    KeyBox.BorderSizePixel = 0
+    KeyBox.Text = SelectedKey == "None" and "..." or SelectedKey
+    KeyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    KeyBox.TextSize = 11
+    KeyBox.Font = Enum.Font.GothamMedium
+    KeyBox.AutoButtonColor = true
+
+    Instance.new("UICorner", KeyBox).CornerRadius =
+        UDim.new(0, 5)
+
+    -- DESCRIPTION
+    local Description
+
+    if Config.Description == true then
+
+        Description = Instance.new("TextLabel")
+        Description.Parent = Container
+        Description.Size = UDim2.new(1, 0, 0, 0)
+        Description.AutomaticSize = Enum.AutomaticSize.Y
+        Description.BackgroundTransparency = 1
+        Description.Text = Config.Desc or ""
+        Description.TextColor3 = Color3.fromRGB(175, 175, 175)
+        Description.TextSize = 10
+        Description.Font = Enum.Font.Gotham
+        Description.TextWrapped = true
+        Description.TextXAlignment = Enum.TextXAlignment.Left
+        Description.LayoutOrder = 2
+
+    end
+
+    -- STOP LISTENING
+    local function StopListening()
+
+        Listening = false
+
+        if InputConnection then
+            InputConnection:Disconnect()
+            InputConnection = nil
+        end
+
+        KeyBox.Text = SelectedKey == "None" and "..." or SelectedKey
+
+    end
+
+    -- START LISTENING
+    local function StartListening()
+
+        if Listening then
+            StopListening()
+            return
+        end
+
+        Listening = true
+        KeyBox.Text = "Press a key..."
+
+        if InputConnection then
+            InputConnection:Disconnect()
+        end
+
+        InputConnection = UserInputService.InputBegan:Connect(function(Input, GameProcessed)
+
+            if not Listening then
+                return
+            end
+
+            if Input.UserInputType ~= Enum.UserInputType.Keyboard then
+                return
+            end
+
+            if Input.KeyCode == Enum.KeyCode.Unknown then
+                return
+            end
+
+            -- CANCEL
+            if Input.KeyCode == Enum.KeyCode.Escape then
+                StopListening()
+                return
+            end
+
+            SelectedKey = Input.KeyCode.Name
+
+            StopListening()
+
+            if Config.Callback then
+                Config.Callback(SelectedKey)
+            end
+
+        end)
+
+    end
+
+    -- CLICK
+    KeyBox.MouseButton1Click:Connect(function()
+        StartListening()
+    end)
+
+    -- RETURN
+    local KeybindObject = {}
+
+    function KeybindObject:Get()
+        return SelectedKey
+    end
+
+    function KeybindObject:Set(Key)
+        SelectedKey = tostring(Key)
+        StopListening()
+    end
+
+    function KeybindObject:Destroy()
+        StopListening()
+        Container:Destroy()
+    end
+
+    return KeybindObject
+
+end
+
+--==================================================
 -- ABA: INFO
 --==================================================
 
@@ -1394,6 +1578,18 @@ local WalkSpeedSlider = CreateSlider(Pages["Sheriff"], {
         print("Walk Speed:", Value)
     end
 })
+
+local TestKeybind = CreateKeybind(Pages["Settings"], {
+    Name = "Keybind",
+    Description = true,
+    Desc = "Escolha uma tecla do teclado.",
+    Default = "None",
+
+    Callback = function(Key)
+        print("Selected Key:", Key)
+    end
+})
+
 --==================================================
 -- ABA: ESP
 --==================================================
