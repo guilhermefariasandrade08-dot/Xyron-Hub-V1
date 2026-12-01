@@ -1,4 +1,3 @@
-
 --==================================================
 -- MURDERER MYSTERY 2 | VISUAL UI
 -- Footagesus Icons V2
@@ -13,6 +12,7 @@ local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
 
@@ -37,12 +37,15 @@ local Colors = {
     Selected = Color3.fromRGB(65, 65, 65),
     White = Color3.fromRGB(255, 255, 255),
     Black = Color3.fromRGB(0, 0, 0),
-    Gray = Color3.fromRGB(145, 145, 145)
+    Gray = Color3.fromRGB(145, 145, 145),
+    Blue = Color3.fromRGB(45, 125, 255)
 }
 
 --==================================================
 -- GUI | DISPLAY PRIORITY
 --==================================================
+
+local RootParent = gethui and gethui() or CoreGui
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "MM2_VisualInterface"
@@ -50,9 +53,22 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.DisplayOrder = 999999
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = RootParent
 
-local Parent = gethui and gethui() or CoreGui
-ScreenGui.Parent = Parent
+--==================================================
+-- DROPDOWN OVERLAY GUI
+--==================================================
+
+-- Esta camada fica acima da janela principal.
+-- A lista não será cortada pelo tamanho da interface.
+
+local DropdownOverlayGui = Instance.new("ScreenGui")
+DropdownOverlayGui.Name = "MM2_DropdownOverlay"
+DropdownOverlayGui.ResetOnSpawn = false
+DropdownOverlayGui.DisplayOrder = 1000000
+DropdownOverlayGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+DropdownOverlayGui.IgnoreGuiInset = true
+DropdownOverlayGui.Parent = RootParent
 
 --==================================================
 -- MAIN WINDOW
@@ -115,19 +131,35 @@ Title.Parent = Top
 --==================================================
 
 local function CreateIcon(Name, Size, ParentObject)
-    local Data = Icons.Icon(Name, "lucide")
+    local Success, Data = pcall(function()
+        return Icons.Icon(Name, "lucide")
+    end)
 
-    if not Data then
+    if not Success or type(Data) ~= "table" then
         return nil
     end
 
     local Image = Instance.new("ImageLabel")
+    Image.Name = Name .. "Icon"
     Image.Size = UDim2.fromOffset(Size, Size)
     Image.BackgroundTransparency = 1
-    Image.Image = Data[1]
-    Image.ImageRectSize = Data[2].ImageRectSize
-    Image.ImageRectOffset = Data[2].ImageRectPosition
     Image.ImageColor3 = Colors.White
+    Image.ScaleType = Enum.ScaleType.Fit
+
+    if type(Data[1]) == "string" then
+        Image.Image = Data[1]
+    end
+
+    if type(Data[2]) == "table" then
+        if Data[2].ImageRectSize then
+            Image.ImageRectSize = Data[2].ImageRectSize
+        end
+
+        if Data[2].ImageRectPosition then
+            Image.ImageRectOffset = Data[2].ImageRectPosition
+        end
+    end
+
     Image.Parent = ParentObject
 
     return Image
@@ -344,15 +376,12 @@ local function CreateToggle(Parent, Config)
     Config = Config or {}
 
     local ToggleState = Config.Default == true
-    local DescriptionEnabled = Config.Description == true
 
-    -- COLORS
-    local BackgroundColor = Color3.fromRGB(48, 48, 48)
-    local OffColor = Color3.fromRGB(105, 105, 105)
-    local OnColor = Color3.fromRGB(45, 125, 255)
-    local White = Color3.fromRGB(255, 255, 255)
+    local BackgroundColor = Color3.fromRGB(49, 49, 49)
+    local OffColor = Color3.fromRGB(76, 76, 76)
+    local OnColor = Colors.Blue
+    local White = Colors.White
 
-    -- CONTAINER
     local Container = Instance.new("Frame")
     Container.Name = "ToggleContainer"
     Container.Size = UDim2.new(1, 0, 0, 0)
@@ -361,31 +390,34 @@ local function CreateToggle(Parent, Config)
     Container.BorderSizePixel = 0
     Container.Parent = Parent
 
-    local ContainerCorner = Instance.new("UICorner")
-    ContainerCorner.CornerRadius = UDim.new(0, 7)
-    ContainerCorner.Parent = Container
+    Instance.new("UICorner", Container).CornerRadius =
+        UDim.new(0, 8)
 
-    local ContainerPadding = Instance.new("UIPadding")
-    ContainerPadding.PaddingTop = UDim.new(0, 8)
-    ContainerPadding.PaddingBottom = UDim.new(0, 8)
-    ContainerPadding.PaddingLeft = UDim.new(0, 10)
-    ContainerPadding.PaddingRight = UDim.new(0, 10)
-    ContainerPadding.Parent = Container
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Color = Color3.fromRGB(72, 72, 72)
+    Stroke.Thickness = 1
+    Stroke.Transparency = 0.35
+    Stroke.Parent = Container
+
+    local Padding = Instance.new("UIPadding")
+    Padding.PaddingTop = UDim.new(0, 9)
+    Padding.PaddingBottom = UDim.new(0, 9)
+    Padding.PaddingLeft = UDim.new(0, 11)
+    Padding.PaddingRight = UDim.new(0, 11)
+    Padding.Parent = Container
 
     local Layout = Instance.new("UIListLayout")
     Layout.SortOrder = Enum.SortOrder.LayoutOrder
     Layout.Padding = UDim.new(0, 5)
     Layout.Parent = Container
 
-    -- MAIN ROW
     local MainRow = Instance.new("Frame")
     MainRow.Name = "MainRow"
-    MainRow.Size = UDim2.new(1, 0, 0, 30)
+    MainRow.Size = UDim2.new(1, 0, 0, 29)
     MainRow.BackgroundTransparency = 1
     MainRow.LayoutOrder = 1
     MainRow.Parent = Container
 
-    -- NAME
     local NameLabel = Instance.new("TextLabel")
     NameLabel.Name = "ToggleName"
     NameLabel.Size = UDim2.new(1, -45, 1, 0)
@@ -397,53 +429,77 @@ local function CreateToggle(Parent, Config)
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
     NameLabel.Parent = MainRow
 
-    -- TOGGLE BUTTON
     local ToggleButton = Instance.new("TextButton")
     ToggleButton.Name = "ToggleButton"
-    ToggleButton.Size = UDim2.fromOffset(23, 23)
-    ToggleButton.Position = UDim2.new(1, -23, 0.5, -11)
+    ToggleButton.Size = UDim2.fromOffset(24, 24)
+    ToggleButton.Position = UDim2.new(1, -24, 0.5, -12)
     ToggleButton.BackgroundColor3 = ToggleState and OnColor or OffColor
     ToggleButton.BorderSizePixel = 0
-    ToggleButton.Text = ToggleState and "✓" or ""
-    ToggleButton.TextColor3 = White
-    ToggleButton.TextSize = 16
-    ToggleButton.Font = Enum.Font.GothamBold
+    ToggleButton.Text = ""
     ToggleButton.AutoButtonColor = false
     ToggleButton.Parent = MainRow
 
-    local ButtonCorner = Instance.new("UICorner")
-    ButtonCorner.CornerRadius = UDim.new(0, 6)
-    ButtonCorner.Parent = ToggleButton
+    Instance.new("UICorner", ToggleButton).CornerRadius =
+        UDim.new(0, 6)
 
-    -- DESCRIPTION
+    local ButtonStroke = Instance.new("UIStroke")
+    ButtonStroke.Color = ToggleState and OnColor or Color3.fromRGB(110, 110, 110)
+    ButtonStroke.Thickness = 1
+    ButtonStroke.Transparency = 0.2
+    ButtonStroke.Parent = ToggleButton
+
+    local Check = Instance.new("TextLabel")
+    Check.Name = "Check"
+    Check.Size = UDim2.fromScale(1, 1)
+    Check.BackgroundTransparency = 1
+    Check.Text = "✓"
+    Check.TextColor3 = White
+    Check.Font = Enum.Font.GothamBold
+    Check.TextSize = 15
+    Check.TextTransparency = ToggleState and 0 or 1
+    Check.Parent = ToggleButton
+
     local DescriptionLabel = Instance.new("TextLabel")
     DescriptionLabel.Name = "ToggleDescription"
     DescriptionLabel.Size = UDim2.new(1, 0, 0, 0)
     DescriptionLabel.AutomaticSize = Enum.AutomaticSize.Y
     DescriptionLabel.BackgroundTransparency = 1
     DescriptionLabel.Text = Config.Desc or ""
-    DescriptionLabel.TextColor3 = Color3.fromRGB(170, 170, 170)
+    DescriptionLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
     DescriptionLabel.Font = Enum.Font.Gotham
     DescriptionLabel.TextSize = 10
     DescriptionLabel.TextWrapped = true
     DescriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
     DescriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
-    DescriptionLabel.Visible = DescriptionEnabled
+    DescriptionLabel.Visible = Config.Description == true
     DescriptionLabel.LayoutOrder = 2
     DescriptionLabel.Parent = Container
 
-    -- UPDATE VISUAL
     local function UpdateToggle()
-        ToggleButton.BackgroundColor3 =
-            ToggleState and OnColor or OffColor
+        local TargetColor = ToggleState and OnColor or OffColor
+        local TargetStroke = ToggleState and OnColor or Color3.fromRGB(110, 110, 110)
 
-        ToggleButton.Text = ToggleState and "✓" or ""
+        TweenService:Create(
+            ToggleButton,
+            TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            {BackgroundColor3 = TargetColor}
+        ):Play()
+
+        TweenService:Create(
+            ButtonStroke,
+            TweenInfo.new(0.18),
+            {Color = TargetStroke}
+        ):Play()
+
+        TweenService:Create(
+            Check,
+            TweenInfo.new(0.15),
+            {TextTransparency = ToggleState and 0 or 1}
+        ):Play()
     end
 
-    -- CLICK
     ToggleButton.MouseButton1Click:Connect(function()
         ToggleState = not ToggleState
-
         UpdateToggle()
 
         if Config.Callback then
@@ -451,7 +507,6 @@ local function CreateToggle(Parent, Config)
         end
     end)
 
-    -- RETURN
     return {
         Get = function()
             return ToggleState
@@ -464,14 +519,10 @@ local function CreateToggle(Parent, Config)
     }
 end
 
-
 --==================================================
--- DROPDOWN COMPONENT | FLOATING OVERLAY
--- Footagesus Icons V2
+-- SYSTEM: CREATE DROPDOWN
+-- FLOATING OVERLAY | BLUE OPTION LINES
 --==================================================
-
-local TweenService = game:GetService("TweenService")
-local CoreGui = game:GetService("CoreGui")
 
 local function CreateDropdown(Parent, Config)
     Config = Config or {}
@@ -482,16 +533,13 @@ local function CreateDropdown(Parent, Config)
     local IsOpen = false
     local Animating = false
 
-    -- COLORS
-    local BackgroundColor = Color3.fromRGB(48, 48, 48)
-    local DropdownColor = Color3.fromRGB(65, 65, 65)
-    local Blue = Color3.fromRGB(45, 125, 255)
-    local White = Color3.fromRGB(255, 255, 255)
-
-    -- SETTINGS
-    local OptionHeight = 27
+    local OptionHeight = 30
     local MaxDropdownHeight = Config.MaxHeight or 150
-    local DropdownWidth = 115
+
+    local DropdownColor = Color3.fromRGB(48, 48, 48)
+    local OptionColor = Color3.fromRGB(67, 67, 67)
+    local White = Colors.White
+    local Blue = Colors.Blue
 
     local OpenTween = TweenInfo.new(
         0.25,
@@ -500,7 +548,7 @@ local function CreateDropdown(Parent, Config)
     )
 
     local CloseTween = TweenInfo.new(
-        0.2,
+        0.18,
         Enum.EasingStyle.Quart,
         Enum.EasingDirection.In
     )
@@ -513,21 +561,29 @@ local function CreateDropdown(Parent, Config)
     Container.Name = "DropdownContainer"
     Container.Size = UDim2.new(1, 0, 0, 0)
     Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.BackgroundColor3 = BackgroundColor
+    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
     Container.BorderSizePixel = 0
+
+    -- Não corta a lista.
+    -- A lista agora fica em outra ScreenGui.
+
     Container.ClipsDescendants = false
-    Container.ZIndex = 1
     Container.Parent = Parent
 
-    local ContainerCorner = Instance.new("UICorner")
-    ContainerCorner.CornerRadius = UDim.new(0, 7)
-    ContainerCorner.Parent = Container
+    Instance.new("UICorner", Container).CornerRadius =
+        UDim.new(0, 8)
+
+    local ContainerStroke = Instance.new("UIStroke")
+    ContainerStroke.Color = Color3.fromRGB(72, 72, 72)
+    ContainerStroke.Thickness = 1
+    ContainerStroke.Transparency = 0.35
+    ContainerStroke.Parent = Container
 
     local ContainerPadding = Instance.new("UIPadding")
-    ContainerPadding.PaddingTop = UDim.new(0, 8)
-    ContainerPadding.PaddingBottom = UDim.new(0, 8)
-    ContainerPadding.PaddingLeft = UDim.new(0, 10)
-    ContainerPadding.PaddingRight = UDim.new(0, 10)
+    ContainerPadding.PaddingTop = UDim.new(0, 9)
+    ContainerPadding.PaddingBottom = UDim.new(0, 9)
+    ContainerPadding.PaddingLeft = UDim.new(0, 11)
+    ContainerPadding.PaddingRight = UDim.new(0, 11)
     ContainerPadding.Parent = Container
 
     local Layout = Instance.new("UIListLayout")
@@ -544,10 +600,8 @@ local function CreateDropdown(Parent, Config)
     Header.Size = UDim2.new(1, 0, 0, 30)
     Header.BackgroundTransparency = 1
     Header.LayoutOrder = 1
-    Header.ZIndex = 2
     Header.Parent = Container
 
-    -- NAME
     local NameLabel = Instance.new("TextLabel")
     NameLabel.Name = "DropdownName"
     NameLabel.Size = UDim2.new(1, -125, 1, 0)
@@ -557,32 +611,36 @@ local function CreateDropdown(Parent, Config)
     NameLabel.Font = Enum.Font.GothamMedium
     NameLabel.TextSize = 12
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
-    NameLabel.ZIndex = 2
     NameLabel.Parent = Header
 
     --==================================================
     -- SELECTED BOX
     --==================================================
 
+    local DropdownWidth = 115
+
     local SelectedBox = Instance.new("TextButton")
     SelectedBox.Name = "SelectedBox"
     SelectedBox.Size = UDim2.fromOffset(DropdownWidth, 27)
     SelectedBox.Position = UDim2.new(1, -DropdownWidth, 0.5, -13)
-    SelectedBox.BackgroundColor3 = DropdownColor
+    SelectedBox.BackgroundColor3 = Color3.fromRGB(68, 68, 68)
     SelectedBox.BorderSizePixel = 0
     SelectedBox.Text = ""
     SelectedBox.AutoButtonColor = false
-    SelectedBox.ZIndex = 5
     SelectedBox.Parent = Header
 
-    local SelectedCorner = Instance.new("UICorner")
-    SelectedCorner.CornerRadius = UDim.new(0, 5)
-    SelectedCorner.Parent = SelectedBox
+    Instance.new("UICorner", SelectedBox).CornerRadius =
+        UDim.new(0, 6)
 
-    -- SELECTED TEXT
+    local SelectedStroke = Instance.new("UIStroke")
+    SelectedStroke.Color = Color3.fromRGB(90, 90, 90)
+    SelectedStroke.Thickness = 1
+    SelectedStroke.Transparency = 0.35
+    SelectedStroke.Parent = SelectedBox
+
     local SelectedLabel = Instance.new("TextLabel")
     SelectedLabel.Name = "SelectedOption"
-    SelectedLabel.Size = UDim2.new(1, -28, 1, 0)
+    SelectedLabel.Size = UDim2.new(1, -30, 1, 0)
     SelectedLabel.Position = UDim2.fromOffset(8, 0)
     SelectedLabel.BackgroundTransparency = 1
     SelectedLabel.Text = tostring(Selected or "")
@@ -591,24 +649,23 @@ local function CreateDropdown(Parent, Config)
     SelectedLabel.TextSize = 10
     SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left
     SelectedLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    SelectedLabel.ZIndex = 6
     SelectedLabel.Parent = SelectedBox
 
     --==================================================
-    -- ARROW ICON | FOOTAGESUS
+    -- ARROW | TRIANGLE
     --==================================================
 
-    local Arrow = Instance.new("ImageLabel")
-    Arrow.Name = "Arrow"
-    Arrow.Size = UDim2.fromOffset(14, 14)
-    Arrow.Position = UDim2.new(1, -21, 0.5, -7)
+    local Arrow = Instance.new("TextLabel")
+    Arrow.Name = "DropdownArrow"
+    Arrow.Size = UDim2.fromOffset(18, 18)
+    Arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+    Arrow.Position = UDim2.new(1, -14, 0.5, 0)
     Arrow.BackgroundTransparency = 1
-    Arrow.ImageColor3 = White
-    Arrow.ScaleType = Enum.ScaleType.Fit
-    Arrow.ZIndex = 6
+    Arrow.Text = "▼"
+    Arrow.TextColor3 = White
+    Arrow.TextSize = 10
+    Arrow.Font = Enum.Font.GothamBold
     Arrow.Parent = SelectedBox
-
-    Arrow.Image = Icons.Icon("chevron-down")
 
     --==================================================
     -- DESCRIPTION
@@ -620,7 +677,7 @@ local function CreateDropdown(Parent, Config)
     DescriptionLabel.AutomaticSize = Enum.AutomaticSize.Y
     DescriptionLabel.BackgroundTransparency = 1
     DescriptionLabel.Text = Config.Desc or ""
-    DescriptionLabel.TextColor3 = Color3.fromRGB(170, 170, 170)
+    DescriptionLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
     DescriptionLabel.Font = Enum.Font.Gotham
     DescriptionLabel.TextSize = 10
     DescriptionLabel.TextWrapped = true
@@ -628,48 +685,36 @@ local function CreateDropdown(Parent, Config)
     DescriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
     DescriptionLabel.Visible = Config.Description == true
     DescriptionLabel.LayoutOrder = 2
-    DescriptionLabel.ZIndex = 2
     DescriptionLabel.Parent = Container
 
     --==================================================
-    -- OVERLAY SCREEN GUI
+    -- FLOATING LIST FRAME
     --==================================================
 
-    local OverlayGui = Instance.new("ScreenGui")
-    OverlayGui.Name = "DropdownOverlay"
-    OverlayGui.DisplayOrder = 999999
-    OverlayGui.IgnoreGuiInset = true
-    OverlayGui.ResetOnSpawn = false
-    OverlayGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+    local ListFrame = Instance.new("Frame")
+    ListFrame.Name = "DropdownList"
+    ListFrame.Size = UDim2.fromOffset(DropdownWidth, 0)
+    ListFrame.Position = UDim2.fromOffset(0, 0)
+    ListFrame.BackgroundColor3 = DropdownColor
+    ListFrame.BorderSizePixel = 0
+    ListFrame.ClipsDescendants = true
+    ListFrame.Visible = false
+    ListFrame.ZIndex = 100
+    ListFrame.Parent = DropdownOverlayGui
 
-    local Success = pcall(function()
-        OverlayGui.Parent = CoreGui
-    end)
+    Instance.new("UICorner", ListFrame).CornerRadius =
+        UDim.new(0, 7)
 
-    if not Success then
-        OverlayGui.Parent =
-            Parent:FindFirstAncestorWhichIsA("ScreenGui")
-    end
+    local ListStroke = Instance.new("UIStroke")
+    ListStroke.Color = Color3.fromRGB(95, 95, 95)
+    ListStroke.Thickness = 1
+    ListStroke.Transparency = 0.15
+    ListStroke.Parent = ListFrame
 
     --==================================================
-    -- FLOATING DROPDOWN
+    -- OPTIONS SCROLL
     --==================================================
 
-    local FloatingFrame = Instance.new("Frame")
-    FloatingFrame.Name = "FloatingDropdown"
-    FloatingFrame.Size = UDim2.fromOffset(DropdownWidth, 0)
-    FloatingFrame.BackgroundColor3 = DropdownColor
-    FloatingFrame.BorderSizePixel = 0
-    FloatingFrame.ClipsDescendants = true
-    FloatingFrame.Visible = false
-    FloatingFrame.ZIndex = 100
-    FloatingFrame.Parent = OverlayGui
-
-    local FloatingCorner = Instance.new("UICorner")
-    FloatingCorner.CornerRadius = UDim.new(0, 5)
-    FloatingCorner.Parent = FloatingFrame
-
-    -- SCROLLING FRAME
     local OptionsScroll = Instance.new("ScrollingFrame")
     OptionsScroll.Name = "OptionsScroll"
     OptionsScroll.Size = UDim2.new(1, 0, 1, 0)
@@ -682,12 +727,12 @@ local function CreateDropdown(Parent, Config)
     OptionsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
     OptionsScroll.ClipsDescendants = true
     OptionsScroll.ZIndex = 101
-    OptionsScroll.Parent = FloatingFrame
+    OptionsScroll.Parent = ListFrame
 
     local OptionsPadding = Instance.new("UIPadding")
     OptionsPadding.PaddingTop = UDim.new(0, 5)
     OptionsPadding.PaddingBottom = UDim.new(0, 5)
-    OptionsPadding.PaddingLeft = UDim.new(0, 7)
+    OptionsPadding.PaddingLeft = UDim.new(0, 5)
     OptionsPadding.PaddingRight = UDim.new(0, 5)
     OptionsPadding.Parent = OptionsScroll
 
@@ -697,43 +742,155 @@ local function CreateDropdown(Parent, Config)
     OptionsLayout.Parent = OptionsScroll
 
     --==================================================
-    -- OPTION CREATOR
+    -- UPDATE FLOATING POSITION
+    --==================================================
+
+    local function UpdateListPosition()
+        if not SelectedBox or not SelectedBox.Parent then
+            return
+        end
+
+        local Position = SelectedBox.AbsolutePosition
+        local Size = SelectedBox.AbsoluteSize
+
+        ListFrame.Position = UDim2.fromOffset(
+            Position.X,
+            Position.Y + Size.Y + 4
+        )
+
+        -- A largura acompanha o retângulo selecionado,
+        -- inclusive quando a interface é redimensionada.
+
+        ListFrame.Size = UDim2.new(
+            0,
+            Size.X,
+            0,
+            ListFrame.Size.Y.Offset
+        )
+    end
+
+    --==================================================
+    -- OPTION VISUALS
     --==================================================
 
     local OptionButtons = {}
 
+    local function UpdateOptionVisuals()
+        for _, Data in ipairs(OptionButtons) do
+            local IsSelected = Data.Value == Selected
+
+            Data.Button.BackgroundTransparency =
+                IsSelected and 0 or 1
+
+            Data.Button.BackgroundColor3 =
+                IsSelected and OptionColor or DropdownColor
+
+            Data.Line.BackgroundTransparency =
+                IsSelected and 0 or 0.15
+
+            Data.Label.TextColor3 =
+                IsSelected and White or Color3.fromRGB(205, 205, 205)
+        end
+    end
+
+    --==================================================
+    -- CLOSE ANIMATION
+    --==================================================
+
+    local FollowConnection = nil
+
+    local function StopFollowing()
+        if FollowConnection then
+            FollowConnection:Disconnect()
+            FollowConnection = nil
+        end
+    end
+
+    local function CloseDropdown()
+        if not IsOpen then
+            return
+        end
+
+        IsOpen = false
+        Animating = true
+
+        StopFollowing()
+
+        TweenService:Create(
+            Arrow,
+            CloseTween,
+            {Rotation = 0}
+        ):Play()
+
+        local CloseAnimation = TweenService:Create(
+            ListFrame,
+            CloseTween,
+            {
+                Size = UDim2.new(
+                    0,
+                    SelectedBox.AbsoluteSize.X,
+                    0,
+                    0
+                )
+            }
+        )
+
+        CloseAnimation:Play()
+
+        CloseAnimation.Completed:Connect(function()
+            if not IsOpen then
+                ListFrame.Visible = false
+                ListFrame.Size = UDim2.fromOffset(
+                    SelectedBox.AbsoluteSize.X,
+                    0
+                )
+            end
+
+            Animating = false
+        end)
+    end
+
+    --==================================================
+    -- OPTION CREATOR
+    --==================================================
+
     local function CreateOption(Option, Index)
         local OptionButton = Instance.new("TextButton")
         OptionButton.Name = "Option_" .. tostring(Index)
-        OptionButton.Size = UDim2.new(1, -5, 0, OptionHeight)
+        OptionButton.Size = UDim2.new(1, -4, 0, OptionHeight)
+        OptionButton.BackgroundColor3 = OptionColor
         OptionButton.BackgroundTransparency = 1
+        OptionButton.BorderSizePixel = 0
         OptionButton.Text = ""
         OptionButton.AutoButtonColor = false
         OptionButton.LayoutOrder = Index
         OptionButton.ZIndex = 102
         OptionButton.Parent = OptionsScroll
 
-        -- BLUE LINE
+        Instance.new("UICorner", OptionButton).CornerRadius =
+            UDim.new(0, 5)
+
+        -- BARRINHA AZUL |
+
         local Line = Instance.new("Frame")
         Line.Name = "BlueLine"
-        Line.Size = UDim2.new(0, 2, 0, 15)
-        Line.Position = UDim2.new(0, 0, 0.5, -7)
+        Line.Size = UDim2.new(0, 2, 0, 16)
+        Line.Position = UDim2.new(0, 5, 0.5, -8)
         Line.BackgroundColor3 = Blue
         Line.BorderSizePixel = 0
         Line.ZIndex = 103
         Line.Parent = OptionButton
 
-        local LineCorner = Instance.new("UICorner")
-        LineCorner.CornerRadius = UDim.new(1, 0)
-        LineCorner.Parent = Line
+        Instance.new("UICorner", Line).CornerRadius =
+            UDim.new(1, 0)
 
-        -- OPTION TEXT
         local OptionLabel = Instance.new("TextLabel")
-        OptionLabel.Size = UDim2.new(1, -12, 1, 0)
-        OptionLabel.Position = UDim2.fromOffset(9, 0)
+        OptionLabel.Name = "OptionText"
+        OptionLabel.Size = UDim2.new(1, -20, 1, 0)
+        OptionLabel.Position = UDim2.fromOffset(14, 0)
         OptionLabel.BackgroundTransparency = 1
         OptionLabel.Text = tostring(Option)
-        OptionLabel.TextColor3 = White
+        OptionLabel.TextColor3 = Color3.fromRGB(205, 205, 205)
         OptionLabel.Font = Enum.Font.Gotham
         OptionLabel.TextSize = 11
         OptionLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -741,38 +898,31 @@ local function CreateDropdown(Parent, Config)
         OptionLabel.ZIndex = 103
         OptionLabel.Parent = OptionButton
 
+        local Data = {
+            Value = Option,
+            Button = OptionButton,
+            Line = Line,
+            Label = OptionLabel
+        }
+
+        table.insert(OptionButtons, Data)
+
         OptionButton.MouseButton1Click:Connect(function()
+            if Animating then
+                return
+            end
+
             Selected = Option
             SelectedLabel.Text = tostring(Option)
+
+            UpdateOptionVisuals()
 
             if Config.Callback then
                 Config.Callback(Option)
             end
 
-            IsOpen = false
-            Arrow.Rotation = 0
-            Animating = true
-
-            local Close = TweenService:Create(
-                FloatingFrame,
-                CloseTween,
-                {
-                    Size = UDim2.fromOffset(DropdownWidth, 0)
-                }
-            )
-
-            Close:Play()
-
-            Close.Completed:Connect(function()
-                if not IsOpen then
-                    FloatingFrame.Visible = false
-                end
-
-                Animating = false
-            end)
+            CloseDropdown()
         end)
-
-        table.insert(OptionButtons, OptionButton)
     end
 
     --==================================================
@@ -780,8 +930,8 @@ local function CreateDropdown(Parent, Config)
     --==================================================
 
     local function BuildOptions()
-        for _, Button in ipairs(OptionButtons) do
-            Button:Destroy()
+        for _, Data in ipairs(OptionButtons) do
+            Data.Button:Destroy()
         end
 
         table.clear(OptionButtons)
@@ -789,31 +939,77 @@ local function CreateDropdown(Parent, Config)
         for Index, Option in ipairs(Options) do
             CreateOption(Option, Index)
         end
+
+        UpdateOptionVisuals()
     end
 
     BuildOptions()
 
     --==================================================
-    -- UPDATE POSITION
+    -- OPEN ANIMATION
     --==================================================
 
-    local function UpdatePosition()
-        local ButtonPosition = SelectedBox.AbsolutePosition
-        local ButtonSize = SelectedBox.AbsoluteSize
+    local function OpenDropdown()
+        if Animating or IsOpen then
+            return
+        end
 
-        FloatingFrame.Position = UDim2.fromOffset(
-            ButtonPosition.X,
-            ButtonPosition.Y + ButtonSize.Y + 3
+        IsOpen = true
+        Animating = true
+
+        local ContentHeight = OptionsLayout.AbsoluteContentSize.Y + 10
+
+        local FinalHeight = math.min(
+            ContentHeight,
+            MaxDropdownHeight
         )
 
-        FloatingFrame.Size = UDim2.fromOffset(
-            ButtonSize.X,
+        UpdateListPosition()
+
+        ListFrame.Visible = true
+        ListFrame.Size = UDim2.fromOffset(
+            SelectedBox.AbsoluteSize.X,
             0
         )
+
+        -- Acompanha a posição da janela, o scroll e a escala.
+
+        StopFollowing()
+
+        FollowConnection = RunService.RenderStepped:Connect(function()
+            if not IsOpen then
+                return
+            end
+
+            UpdateListPosition()
+        end)
+
+        TweenService:Create(
+            Arrow,
+            OpenTween,
+            {Rotation = 180}
+        ):Play()
+
+        local OpenAnimation = TweenService:Create(
+            ListFrame,
+            OpenTween,
+            {
+                Size = UDim2.fromOffset(
+                    SelectedBox.AbsoluteSize.X,
+                    FinalHeight
+                )
+            }
+        )
+
+        OpenAnimation:Play()
+
+        OpenAnimation.Completed:Connect(function()
+            Animating = false
+        end)
     end
 
     --==================================================
-    -- OPEN / CLOSE
+    -- TOGGLE DROPDOWN
     --==================================================
 
     local function ToggleDropdown()
@@ -821,60 +1017,10 @@ local function CreateDropdown(Parent, Config)
             return
         end
 
-        IsOpen = not IsOpen
-
         if IsOpen then
-            Animating = true
-            Arrow.Rotation = 180
-
-            UpdatePosition()
-            FloatingFrame.Visible = true
-
-            local ContentHeight =
-                OptionsLayout.AbsoluteContentSize.Y + 10
-
-            local FinalHeight = math.min(
-                ContentHeight,
-                MaxDropdownHeight
-            )
-
-            local Open = TweenService:Create(
-                FloatingFrame,
-                OpenTween,
-                {
-                    Size = UDim2.fromOffset(
-                        DropdownWidth,
-                        FinalHeight
-                    )
-                }
-            )
-
-            Open:Play()
-
-            Open.Completed:Connect(function()
-                Animating = false
-            end)
+            CloseDropdown()
         else
-            Animating = true
-            Arrow.Rotation = 0
-
-            local Close = TweenService:Create(
-                FloatingFrame,
-                CloseTween,
-                {
-                    Size = UDim2.fromOffset(DropdownWidth, 0)
-                }
-            )
-
-            Close:Play()
-
-            Close.Completed:Connect(function()
-                if not IsOpen then
-                    FloatingFrame.Visible = false
-                end
-
-                Animating = false
-            end)
+            OpenDropdown()
         end
     end
 
@@ -893,11 +1039,16 @@ local function CreateDropdown(Parent, Config)
             if table.find(Options, Value) then
                 Selected = Value
                 SelectedLabel.Text = tostring(Value)
+                UpdateOptionVisuals()
             end
         end,
 
         Refresh = function(NewOptions)
             Options = NewOptions or {}
+
+            if IsOpen then
+                CloseDropdown()
+            end
 
             if not table.find(Options, Selected) then
                 Selected = Options[1]
@@ -905,56 +1056,37 @@ local function CreateDropdown(Parent, Config)
 
             SelectedLabel.Text = tostring(Selected or "")
 
-            IsOpen = false
-            Animating = false
-            Arrow.Rotation = 0
-            FloatingFrame.Visible = false
-            FloatingFrame.Size = UDim2.fromOffset(DropdownWidth, 0)
-
             BuildOptions()
         end,
 
         Destroy = function()
-            OverlayGui:Destroy()
+            StopFollowing()
+            ListFrame:Destroy()
             Container:Destroy()
         end
     }
 end
 
 --==================================================
--- DROPDOWN COMPONENT | FLOATING STYLE
---==================================================
-
-
---==================================================
--- TAB CONTENT SECTIONS
--- Add your future UI elements inside Pages["TabName"]
---==================================================
-
---==================================================
 -- ABA: INFO
--- Parent = Pages["Info"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: MURDERER
--- Parent = Pages["Murderer"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: SHERIFF
--- Parent = Pages["Sheriff"]
 --==================================================
 
 local SilentAimToggle = CreateToggle(Pages["Sheriff"], {
     Name = "Silent AIM",
-
     Description = true,
-
-    Desc = "A bala vai direto no Murderer, não importa a direção da mira.",
-
+    Desc = "Visual toggle example. This does not change gameplay.",
     Default = false,
 
     Callback = function(Value)
@@ -965,7 +1097,7 @@ local SilentAimToggle = CreateToggle(Pages["Sheriff"], {
 local WalkSpeedDropdown = CreateDropdown(Pages["Sheriff"], {
     Name = "Walk Speed",
     Description = true,
-    Desc = "Select a movement option.",
+    Desc = "Select an option from the list.",
 
     Options = {
         "Stop",
@@ -983,44 +1115,45 @@ local WalkSpeedDropdown = CreateDropdown(Pages["Sheriff"], {
         print("Walk Speed Selected:", Value)
     end
 })
+
 --==================================================
 -- ABA: ESP
--- Parent = Pages["ESP"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: AUTO FARM
--- Parent = Pages["Auto Farm"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: LOCAL PLAYER
--- Parent = Pages["Local Player"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: TELEPORT & FLING
--- Parent = Pages["Teleport & Fling"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: OTHERS
--- Parent = Pages["Others"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
 -- ABA: SETTINGS
--- Parent = Pages["Settings"]
 --==================================================
 
+-- Add future elements here.
 
 --==================================================
--- DRAG WINDOW | DOES NOT BLOCK MOVEMENT
+-- DRAG WINDOW
 --==================================================
 
 local Dragging = false
@@ -1028,7 +1161,6 @@ local DragInput = nil
 local DragStart = nil
 local StartPosition = nil
 
--- Declared before drag callback
 local Resizing = false
 
 DragArea.InputBegan:Connect(function(Input)
@@ -1421,6 +1553,7 @@ No.MouseButton1Click:Connect(function()
 end)
 
 Yes.MouseButton1Click:Connect(function()
+    DropdownOverlayGui:Destroy()
     ScreenGui:Destroy()
 end)
 
