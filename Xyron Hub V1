@@ -91,7 +91,6 @@ Top.BackgroundTransparency = 1
 Top.BorderSizePixel = 0
 Top.Parent = Main
 
--- Drag area: leaves the two top buttons free
 local DragArea = Instance.new("TextButton")
 DragArea.Name = "DragArea"
 DragArea.Size = UDim2.new(1, -100, 1, 0)
@@ -277,41 +276,6 @@ for _, Data in ipairs(Tabs) do
 end
 
 --==================================================
--- PAGE HEADER CREATOR
---==================================================
-
-local function CreatePageHeader(Page, Name, Description)
-    local PageTitle = Instance.new("TextLabel")
-    PageTitle.Name = "PageTitle"
-    PageTitle.Size = UDim2.new(1, 0, 0, 25)
-    PageTitle.BackgroundTransparency = 1
-    PageTitle.Text = Name
-    PageTitle.TextColor3 = Colors.White
-    PageTitle.Font = Enum.Font.GothamBold
-    PageTitle.TextSize = 14
-    PageTitle.TextXAlignment = Enum.TextXAlignment.Left
-    PageTitle.LayoutOrder = 1
-    PageTitle.Parent = Page
-
-    local PageDescription = Instance.new("TextLabel")
-    PageDescription.Name = "PageDescription"
-    PageDescription.Size = UDim2.new(1, 0, 0, 32)
-    PageDescription.BackgroundTransparency = 1
-    PageDescription.Text = Description
-    PageDescription.TextColor3 = Colors.White
-    PageDescription.Font = Enum.Font.Gotham
-    PageDescription.TextSize = 11
-    PageDescription.TextWrapped = true
-    PageDescription.TextXAlignment = Enum.TextXAlignment.Left
-    PageDescription.TextYAlignment = Enum.TextYAlignment.Top
-    PageDescription.LayoutOrder = 2
-    PageDescription.Parent = Page
-end
-
-for _, Data in ipairs(Tabs) do
-    local Name = Data[1]
-
---==================================================
 -- TAB SYSTEM
 --==================================================
 
@@ -373,16 +337,16 @@ for Index, Data in ipairs(Tabs) do
 end
 
 --==================================================
--- SISTEMA: CREATE TOGGLE
+-- SYSTEM: CREATE TOGGLE
 --==================================================
 
 local function CreateToggle(Parent, Config)
     Config = Config or {}
 
-    local ToggleState = Config.Default or false
-    local DescriptionEnabled = Config.Description or false
+    local ToggleState = Config.Default == true
+    local DescriptionEnabled = Config.Description == true
 
-    -- CORES
+    -- COLORS
     local BackgroundColor = Color3.fromRGB(48, 48, 48)
     local OffColor = Color3.fromRGB(105, 105, 105)
     local OnColor = Color3.fromRGB(45, 125, 255)
@@ -413,7 +377,7 @@ local function CreateToggle(Parent, Config)
     Layout.Padding = UDim.new(0, 5)
     Layout.Parent = Container
 
-    -- LINHA PRINCIPAL
+    -- MAIN ROW
     local MainRow = Instance.new("Frame")
     MainRow.Name = "MainRow"
     MainRow.Size = UDim2.new(1, 0, 0, 30)
@@ -421,7 +385,7 @@ local function CreateToggle(Parent, Config)
     MainRow.LayoutOrder = 1
     MainRow.Parent = Container
 
-    -- NOME
+    -- NAME
     local NameLabel = Instance.new("TextLabel")
     NameLabel.Name = "ToggleName"
     NameLabel.Size = UDim2.new(1, -45, 1, 0)
@@ -433,7 +397,7 @@ local function CreateToggle(Parent, Config)
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
     NameLabel.Parent = MainRow
 
-    -- BOTÃO
+    -- TOGGLE BUTTON
     local ToggleButton = Instance.new("TextButton")
     ToggleButton.Name = "ToggleButton"
     ToggleButton.Size = UDim2.fromOffset(23, 23)
@@ -451,7 +415,7 @@ local function CreateToggle(Parent, Config)
     ButtonCorner.CornerRadius = UDim.new(0, 6)
     ButtonCorner.Parent = ToggleButton
 
-    -- DESCRIÇÃO
+    -- DESCRIPTION
     local DescriptionLabel = Instance.new("TextLabel")
     DescriptionLabel.Name = "ToggleDescription"
     DescriptionLabel.Size = UDim2.new(1, 0, 0, 0)
@@ -468,13 +432,15 @@ local function CreateToggle(Parent, Config)
     DescriptionLabel.LayoutOrder = 2
     DescriptionLabel.Parent = Container
 
-    -- ATUALIZAR VISUAL
+    -- UPDATE VISUAL
     local function UpdateToggle()
-        ToggleButton.BackgroundColor3 = ToggleState and OnColor or OffColor
+        ToggleButton.BackgroundColor3 =
+            ToggleState and OnColor or OffColor
+
         ToggleButton.Text = ToggleState and "✓" or ""
     end
 
-    -- CLIQUE
+    -- CLICK
     ToggleButton.MouseButton1Click:Connect(function()
         ToggleState = not ToggleState
 
@@ -485,14 +451,14 @@ local function CreateToggle(Parent, Config)
         end
     end)
 
-    -- RETORNO DO TOGGLE
+    -- RETURN
     return {
         Get = function()
             return ToggleState
         end,
 
         Set = function(Value)
-            ToggleState = Value
+            ToggleState = Value == true
             UpdateToggle()
         end
     }
@@ -519,8 +485,6 @@ end
 -- ABA: SHERIFF
 -- Parent = Pages["Sheriff"]
 --==================================================
-
--- ABA: SHERIFF
 
 local SilentAimToggle = CreateToggle(Pages["Sheriff"], {
     Name = "Silent AIM",
@@ -581,8 +545,13 @@ local DragInput = nil
 local DragStart = nil
 local StartPosition = nil
 
+-- Declared before drag callback
+local Resizing = false
+
 DragArea.InputBegan:Connect(function(Input)
-    if Dragging or Resizing then return end
+    if Dragging or Resizing then
+        return
+    end
 
     if Input.UserInputType == Enum.UserInputType.MouseButton1
         or Input.UserInputType == Enum.UserInputType.Touch then
@@ -606,7 +575,9 @@ local function UpdateWindowDrag(Input)
 end
 
 UserInputService.InputChanged:Connect(function(Input)
-    if not Dragging or not DragInput then return end
+    if not Dragging or not DragInput then
+        return
+    end
 
     if DragInput.UserInputType == Enum.UserInputType.MouseButton1
         and Input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -621,7 +592,9 @@ UserInputService.InputChanged:Connect(function(Input)
 end)
 
 UserInputService.InputEnded:Connect(function(Input)
-    if not Dragging or not DragInput then return end
+    if not Dragging or not DragInput then
+        return
+    end
 
     if Input == DragInput then
         Dragging = false
@@ -665,7 +638,9 @@ local FloatingStartPosition = nil
 local FloatingWasDragged = false
 
 Floating.InputBegan:Connect(function(Input)
-    if FloatingDragging then return end
+    if FloatingDragging then
+        return
+    end
 
     if Input.UserInputType == Enum.UserInputType.MouseButton1
         or Input.UserInputType == Enum.UserInputType.Touch then
@@ -694,7 +669,9 @@ local function UpdateFloatingDrag(Input)
 end
 
 UserInputService.InputChanged:Connect(function(Input)
-    if not FloatingDragging or not FloatingDragInput then return end
+    if not FloatingDragging or not FloatingDragInput then
+        return
+    end
 
     if FloatingDragInput.UserInputType == Enum.UserInputType.MouseButton1
         and Input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -709,7 +686,9 @@ UserInputService.InputChanged:Connect(function(Input)
 end)
 
 UserInputService.InputEnded:Connect(function(Input)
-    if not FloatingDragging or not FloatingDragInput then return end
+    if not FloatingDragging or not FloatingDragInput then
+        return
+    end
 
     if Input == FloatingDragInput then
         FloatingDragging = false
@@ -756,7 +735,6 @@ end
 -- RESIZE SYSTEM
 --==================================================
 
-local Resizing = false
 local ResizeInput = nil
 local ResizeStart = nil
 local InitialScale = 1
@@ -765,7 +743,9 @@ local MIN_SCALE = 0.65
 local MAX_SCALE = 1.50
 
 ResizeHandle.InputBegan:Connect(function(Input)
-    if Resizing or Dragging then return end
+    if Resizing or Dragging then
+        return
+    end
 
     if Input.UserInputType == Enum.UserInputType.MouseButton1
         or Input.UserInputType == Enum.UserInputType.Touch then
@@ -778,7 +758,9 @@ ResizeHandle.InputBegan:Connect(function(Input)
 end)
 
 UserInputService.InputChanged:Connect(function(Input)
-    if not Resizing or not ResizeInput then return end
+    if not Resizing or not ResizeInput then
+        return
+    end
 
     local IsMouse =
         ResizeInput.UserInputType == Enum.UserInputType.MouseButton1
@@ -801,7 +783,9 @@ UserInputService.InputChanged:Connect(function(Input)
 end)
 
 UserInputService.InputEnded:Connect(function(Input)
-    if not Resizing or not ResizeInput then return end
+    if not Resizing or not ResizeInput then
+        return
+    end
 
     if Input == ResizeInput then
         Resizing = false
@@ -817,7 +801,9 @@ local Minimized = false
 local OriginalSize = UDim2.fromOffset(350, 275)
 
 Minimize.MouseButton1Click:Connect(function()
-    if Minimized then return end
+    if Minimized then
+        return
+    end
 
     Minimized = true
 
@@ -851,7 +837,9 @@ Floating.MouseButton1Click:Connect(function()
         return
     end
 
-    if not Minimized then return end
+    if not Minimized then
+        return
+    end
 
     Floating.Visible = false
     Main.Size = UDim2.fromOffset(0, 0)
