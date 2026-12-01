@@ -1,0 +1,828 @@
+
+--==================================================
+-- MURDERER MYSTERY 2 | VISUAL UI
+-- Footagesus Icons V2
+-- Interface: 350x275
+--==================================================
+
+--==================================================
+-- SERVICES
+--==================================================
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Player = Players.LocalPlayer
+
+--==================================================
+-- ICON LIBRARY
+--==================================================
+
+local Icons = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/Footagesus/Icons/main/Main-v2.lua"
+))()
+
+Icons.SetIconsType("lucide")
+
+--==================================================
+-- COLORS
+--==================================================
+
+local Colors = {
+    Background = Color3.fromRGB(105, 105, 105),
+    Sidebar = Color3.fromRGB(91, 91, 91),
+    Element = Color3.fromRGB(116, 116, 116),
+    Selected = Color3.fromRGB(65, 65, 65),
+    White = Color3.fromRGB(255, 255, 255),
+    Black = Color3.fromRGB(0, 0, 0),
+    Gray = Color3.fromRGB(145, 145, 145)
+}
+
+--==================================================
+-- GUI | DISPLAY PRIORITY
+--==================================================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MM2_VisualInterface"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 999999
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.IgnoreGuiInset = true
+
+local Parent = gethui and gethui() or CoreGui
+ScreenGui.Parent = Parent
+
+--==================================================
+-- MAIN WINDOW
+--==================================================
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(350, 275)
+Main.AnchorPoint = Vector2.new(0.5, 0.5)
+Main.Position = UDim2.fromScale(0.5, 0.5)
+Main.BackgroundColor3 = Colors.Background
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Parent = ScreenGui
+
+local MainScale = Instance.new("UIScale")
+MainScale.Scale = 1
+MainScale.Parent = Main
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = Main
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Colors.Black
+MainStroke.Thickness = 1
+MainStroke.Parent = Main
+
+--==================================================
+-- TOP BAR
+--==================================================
+
+local Top = Instance.new("Frame")
+Top.Size = UDim2.new(1, 0, 0, 39)
+Top.BackgroundTransparency = 1
+Top.BorderSizePixel = 0
+Top.Parent = Main
+
+-- Drag area: leaves the two top buttons free
+local DragArea = Instance.new("TextButton")
+DragArea.Name = "DragArea"
+DragArea.Size = UDim2.new(1, -100, 1, 0)
+DragArea.BackgroundTransparency = 1
+DragArea.Text = ""
+DragArea.AutoButtonColor = false
+DragArea.Parent = Top
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0, 165, 1, 0)
+Title.Position = UDim2.fromOffset(10, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Murderer Mystery 2"
+Title.TextColor3 = Colors.White
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 12
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Top
+
+--==================================================
+-- ICON CREATOR
+--==================================================
+
+local function CreateIcon(Name, Size, ParentObject)
+    local Data = Icons.Icon(Name, "lucide")
+
+    if not Data then
+        return nil
+    end
+
+    local Image = Instance.new("ImageLabel")
+    Image.Size = UDim2.fromOffset(Size, Size)
+    Image.BackgroundTransparency = 1
+    Image.Image = Data[1]
+    Image.ImageRectSize = Data[2].ImageRectSize
+    Image.ImageRectOffset = Data[2].ImageRectPosition
+    Image.ImageColor3 = Colors.White
+    Image.Parent = ParentObject
+
+    return Image
+end
+
+--==================================================
+-- TOP BUTTONS
+--==================================================
+
+local Minimize = Instance.new("TextButton")
+Minimize.Size = UDim2.fromOffset(27, 27)
+Minimize.Position = UDim2.new(1, -65, 0, 6)
+Minimize.BackgroundColor3 = Colors.Element
+Minimize.Text = ""
+Minimize.AutoButtonColor = false
+Minimize.Parent = Top
+
+Instance.new("UICorner", Minimize).CornerRadius =
+    UDim.new(0, 7)
+
+local MinIcon = CreateIcon("minus", 15, Minimize)
+
+if MinIcon then
+    MinIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    MinIcon.Position = UDim2.fromScale(0.5, 0.5)
+end
+
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.fromOffset(27, 27)
+Close.Position = UDim2.new(1, -33, 0, 6)
+Close.BackgroundColor3 = Colors.Element
+Close.Text = ""
+Close.AutoButtonColor = false
+Close.Parent = Top
+
+Instance.new("UICorner", Close).CornerRadius =
+    UDim.new(0, 7)
+
+local CloseIcon = CreateIcon("x", 15, Close)
+
+if CloseIcon then
+    CloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+    CloseIcon.Position = UDim2.fromScale(0.5, 0.5)
+end
+
+--==================================================
+-- SIDEBAR
+--==================================================
+
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, 112, 1, -43)
+Sidebar.Position = UDim2.fromOffset(5, 39)
+Sidebar.BackgroundColor3 = Colors.Sidebar
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = Main
+
+Instance.new("UICorner", Sidebar).CornerRadius =
+    UDim.new(0, 7)
+
+local TabScroll = Instance.new("ScrollingFrame")
+TabScroll.Name = "TabScroll"
+TabScroll.Size = UDim2.new(1, -8, 1, -10)
+TabScroll.Position = UDim2.fromOffset(4, 5)
+TabScroll.BackgroundTransparency = 1
+TabScroll.BorderSizePixel = 0
+TabScroll.ScrollBarThickness = 2
+TabScroll.ScrollBarImageColor3 = Colors.Gray
+TabScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+TabScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+TabScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+TabScroll.Parent = Sidebar
+
+local TabLayout = Instance.new("UIListLayout")
+TabLayout.Padding = UDim.new(0, 4)
+TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+TabLayout.Parent = TabScroll
+
+--==================================================
+-- CONTENT AREA
+--==================================================
+
+local Content = Instance.new("Frame")
+Content.Name = "Content"
+Content.Size = UDim2.new(1, -128, 1, -48)
+Content.Position = UDim2.fromOffset(123, 44)
+Content.BackgroundColor3 = Colors.Element
+Content.BorderSizePixel = 0
+Content.ClipsDescendants = true
+Content.Parent = Main
+
+Instance.new("UICorner", Content).CornerRadius =
+    UDim.new(0, 7)
+
+--==================================================
+-- TAB LIST
+--==================================================
+
+local Tabs = {
+    {"Info", "info"},
+    {"Murderer", "user"},
+    {"Sheriff", "shield"},
+    {"ESP", "eye"},
+    {"Auto Farm", "sprout"},
+    {"Local Player", "user-round"},
+    {"Teleport & Fling", "map-pin"},
+    {"Others", "layers"},
+    {"Settings", "settings"}
+}
+
+--==================================================
+-- AUTOMATIC PAGE SCROLLING
+--==================================================
+
+local Pages = {}
+
+for _, Data in ipairs(Tabs) do
+    local Name = Data[1]
+
+    local Page = Instance.new("ScrollingFrame")
+    Page.Name = Name:gsub("%W", "") .. "Page"
+    Page.Size = UDim2.new(1, 0, 1, 0)
+    Page.Position = UDim2.fromOffset(0, 0)
+    Page.BackgroundTransparency = 1
+    Page.BorderSizePixel = 0
+    Page.ScrollBarThickness = 2
+    Page.ScrollBarImageColor3 = Colors.Gray
+    Page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    Page.ScrollingDirection = Enum.ScrollingDirection.Y
+    Page.Visible = false
+    Page.Parent = Content
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.Padding = UDim.new(0, 7)
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Parent = Page
+
+    local Padding = Instance.new("UIPadding")
+    Padding.PaddingTop = UDim.new(0, 8)
+    Padding.PaddingBottom = UDim.new(0, 8)
+    Padding.PaddingLeft = UDim.new(0, 10)
+    Padding.PaddingRight = UDim.new(0, 10)
+    Padding.Parent = Page
+
+    Pages[Name] = Page
+end
+
+--==================================================
+-- PAGE HEADER CREATOR
+--==================================================
+
+local function CreatePageHeader(Page, Name, Description)
+    local PageTitle = Instance.new("TextLabel")
+    PageTitle.Name = "PageTitle"
+    PageTitle.Size = UDim2.new(1, 0, 0, 25)
+    PageTitle.BackgroundTransparency = 1
+    PageTitle.Text = Name
+    PageTitle.TextColor3 = Colors.White
+    PageTitle.Font = Enum.Font.GothamBold
+    PageTitle.TextSize = 14
+    PageTitle.TextXAlignment = Enum.TextXAlignment.Left
+    PageTitle.LayoutOrder = 1
+    PageTitle.Parent = Page
+
+    local PageDescription = Instance.new("TextLabel")
+    PageDescription.Name = "PageDescription"
+    PageDescription.Size = UDim2.new(1, 0, 0, 32)
+    PageDescription.BackgroundTransparency = 1
+    PageDescription.Text = Description
+    PageDescription.TextColor3 = Colors.White
+    PageDescription.Font = Enum.Font.Gotham
+    PageDescription.TextSize = 11
+    PageDescription.TextWrapped = true
+    PageDescription.TextXAlignment = Enum.TextXAlignment.Left
+    PageDescription.TextYAlignment = Enum.TextYAlignment.Top
+    PageDescription.LayoutOrder = 2
+    PageDescription.Parent = Page
+end
+
+for _, Data in ipairs(Tabs) do
+    local Name = Data[1]
+
+    CreatePageHeader(
+        Pages[Name],
+        Name,
+        Name == "Info"
+            and "Welcome to Murderer Mystery 2."
+            or "Visual section - no gameplay functions."
+    )
+end
+
+--==================================================
+-- TAB SYSTEM
+--==================================================
+
+local SelectedTab = nil
+
+local function SelectTab(Name, Button)
+    if SelectedTab then
+        SelectedTab.BackgroundColor3 = Colors.Sidebar
+    end
+
+    SelectedTab = Button
+    Button.BackgroundColor3 = Colors.Selected
+
+    for TabName, Page in pairs(Pages) do
+        Page.Visible = TabName == Name
+    end
+end
+
+for Index, Data in ipairs(Tabs) do
+    local Name = Data[1]
+    local IconName = Data[2]
+
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(1, 0, 0, 29)
+    Button.BackgroundColor3 = Colors.Sidebar
+    Button.BorderSizePixel = 0
+    Button.Text = ""
+    Button.LayoutOrder = Index
+    Button.AutoButtonColor = false
+    Button.Parent = TabScroll
+
+    Instance.new("UICorner", Button).CornerRadius =
+        UDim.new(0, 5)
+
+    local Icon = CreateIcon(IconName, 15, Button)
+
+    if Icon then
+        Icon.Position = UDim2.fromOffset(7, 7)
+    end
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(1, -30, 1, 0)
+    Label.Position = UDim2.fromOffset(27, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = Name
+    Label.TextColor3 = Colors.White
+    Label.Font = Enum.Font.GothamMedium
+    Label.TextSize = 10
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Button
+
+    Button.MouseButton1Click:Connect(function()
+        SelectTab(Name, Button)
+    end)
+
+    if Index == 1 then
+        SelectTab(Name, Button)
+    end
+end
+
+--==================================================
+-- TAB CONTENT SECTIONS
+-- Add your future UI elements inside Pages["TabName"]
+--==================================================
+
+--==================================================
+-- ABA: INFO
+-- Parent = Pages["Info"]
+--==================================================
+
+
+--==================================================
+-- ABA: MURDERER
+-- Parent = Pages["Murderer"]
+--==================================================
+
+
+--==================================================
+-- ABA: SHERIFF
+-- Parent = Pages["Sheriff"]
+--==================================================
+
+
+--==================================================
+-- ABA: ESP
+-- Parent = Pages["ESP"]
+--==================================================
+
+
+--==================================================
+-- ABA: AUTO FARM
+-- Parent = Pages["Auto Farm"]
+--==================================================
+
+
+--==================================================
+-- ABA: LOCAL PLAYER
+-- Parent = Pages["Local Player"]
+--==================================================
+
+
+--==================================================
+-- ABA: TELEPORT & FLING
+-- Parent = Pages["Teleport & Fling"]
+--==================================================
+
+
+--==================================================
+-- ABA: OTHERS
+-- Parent = Pages["Others"]
+--==================================================
+
+
+--==================================================
+-- ABA: SETTINGS
+-- Parent = Pages["Settings"]
+--==================================================
+
+
+--==================================================
+-- DRAG WINDOW | DOES NOT BLOCK MOVEMENT
+--==================================================
+
+local Dragging = false
+local DragInput = nil
+local DragStart = nil
+local StartPosition = nil
+
+DragArea.InputBegan:Connect(function(Input)
+    if Dragging or Resizing then return end
+
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+        Dragging = true
+        DragInput = Input
+        DragStart = Input.Position
+        StartPosition = Main.Position
+    end
+end)
+
+local function UpdateWindowDrag(Input)
+    local Delta = Input.Position - DragStart
+
+    Main.Position = UDim2.new(
+        StartPosition.X.Scale,
+        StartPosition.X.Offset + Delta.X,
+        StartPosition.Y.Scale,
+        StartPosition.Y.Offset + Delta.Y
+    )
+end
+
+UserInputService.InputChanged:Connect(function(Input)
+    if not Dragging or not DragInput then return end
+
+    if DragInput.UserInputType == Enum.UserInputType.MouseButton1
+        and Input.UserInputType == Enum.UserInputType.MouseMovement then
+
+        UpdateWindowDrag(Input)
+
+    elseif DragInput.UserInputType == Enum.UserInputType.Touch
+        and Input == DragInput then
+
+        UpdateWindowDrag(Input)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(Input)
+    if not Dragging or not DragInput then return end
+
+    if Input == DragInput then
+        Dragging = false
+        DragInput = nil
+    end
+end)
+
+--==================================================
+-- FLOATING M BUTTON
+--==================================================
+
+local Floating = Instance.new("TextButton")
+Floating.Name = "FloatingButton"
+Floating.Size = UDim2.fromOffset(43, 43)
+Floating.Position = UDim2.new(0.5, -21, 0.5, -21)
+Floating.BackgroundColor3 = Colors.Background
+Floating.Text = "M"
+Floating.TextColor3 = Colors.White
+Floating.TextSize = 20
+Floating.Font = Enum.Font.GothamBold
+Floating.Visible = false
+Floating.AutoButtonColor = false
+Floating.Parent = ScreenGui
+
+Instance.new("UICorner", Floating).CornerRadius =
+    UDim.new(0, 9)
+
+local FloatingStroke = Instance.new("UIStroke")
+FloatingStroke.Color = Colors.Black
+FloatingStroke.Thickness = 1
+FloatingStroke.Parent = Floating
+
+--==================================================
+-- FLOATING BUTTON DRAG
+--==================================================
+
+local FloatingDragging = false
+local FloatingDragInput = nil
+local FloatingDragStart = nil
+local FloatingStartPosition = nil
+local FloatingWasDragged = false
+
+Floating.InputBegan:Connect(function(Input)
+    if FloatingDragging then return end
+
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+        FloatingDragging = true
+        FloatingWasDragged = false
+        FloatingDragInput = Input
+        FloatingDragStart = Input.Position
+        FloatingStartPosition = Floating.Position
+    end
+end)
+
+local function UpdateFloatingDrag(Input)
+    local Delta = Input.Position - FloatingDragStart
+
+    if Delta.Magnitude > 4 then
+        FloatingWasDragged = true
+    end
+
+    Floating.Position = UDim2.new(
+        FloatingStartPosition.X.Scale,
+        FloatingStartPosition.X.Offset + Delta.X,
+        FloatingStartPosition.Y.Scale,
+        FloatingStartPosition.Y.Offset + Delta.Y
+    )
+end
+
+UserInputService.InputChanged:Connect(function(Input)
+    if not FloatingDragging or not FloatingDragInput then return end
+
+    if FloatingDragInput.UserInputType == Enum.UserInputType.MouseButton1
+        and Input.UserInputType == Enum.UserInputType.MouseMovement then
+
+        UpdateFloatingDrag(Input)
+
+    elseif FloatingDragInput.UserInputType == Enum.UserInputType.Touch
+        and Input == FloatingDragInput then
+
+        UpdateFloatingDrag(Input)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(Input)
+    if not FloatingDragging or not FloatingDragInput then return end
+
+    if Input == FloatingDragInput then
+        FloatingDragging = false
+        FloatingDragInput = nil
+    end
+end)
+
+--==================================================
+-- RESIZE HANDLE | TRIANGLE DOTS
+--==================================================
+
+local ResizeHandle = Instance.new("TextButton")
+ResizeHandle.Name = "ResizeHandle"
+ResizeHandle.Size = UDim2.fromOffset(23, 23)
+ResizeHandle.AnchorPoint = Vector2.new(1, 1)
+ResizeHandle.Position = UDim2.new(1, -2, 1, -2)
+ResizeHandle.BackgroundTransparency = 1
+ResizeHandle.BorderSizePixel = 0
+ResizeHandle.Text = ""
+ResizeHandle.AutoButtonColor = false
+ResizeHandle.ZIndex = 5
+ResizeHandle.Parent = Main
+
+local DotPositions = {
+    UDim2.new(0.5, -1, 0, 2),
+    UDim2.new(0, 3, 1, -6),
+    UDim2.new(1, -6, 1, -6)
+}
+
+for _, Position in ipairs(DotPositions) do
+    local Dot = Instance.new("Frame")
+    Dot.Size = UDim2.fromOffset(3, 3)
+    Dot.Position = Position
+    Dot.BackgroundColor3 = Colors.White
+    Dot.BorderSizePixel = 0
+    Dot.ZIndex = 6
+    Dot.Parent = ResizeHandle
+
+    Instance.new("UICorner", Dot).CornerRadius =
+        UDim.new(1, 0)
+end
+
+--==================================================
+-- RESIZE SYSTEM
+--==================================================
+
+local Resizing = false
+local ResizeInput = nil
+local ResizeStart = nil
+local InitialScale = 1
+
+local MIN_SCALE = 0.65
+local MAX_SCALE = 1.50
+
+ResizeHandle.InputBegan:Connect(function(Input)
+    if Resizing or Dragging then return end
+
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+        Resizing = true
+        ResizeInput = Input
+        ResizeStart = Input.Position
+        InitialScale = MainScale.Scale
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(Input)
+    if not Resizing or not ResizeInput then return end
+
+    local IsMouse =
+        ResizeInput.UserInputType == Enum.UserInputType.MouseButton1
+        and Input.UserInputType == Enum.UserInputType.MouseMovement
+
+    local IsTouch =
+        ResizeInput.UserInputType == Enum.UserInputType.Touch
+        and Input == ResizeInput
+
+    if IsMouse or IsTouch then
+        local Delta = Input.Position - ResizeStart
+        local Change = (Delta.X + Delta.Y) / 350
+
+        MainScale.Scale = math.clamp(
+            InitialScale + Change,
+            MIN_SCALE,
+            MAX_SCALE
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(Input)
+    if not Resizing or not ResizeInput then return end
+
+    if Input == ResizeInput then
+        Resizing = false
+        ResizeInput = nil
+    end
+end)
+
+--==================================================
+-- MINIMIZE ANIMATION
+--==================================================
+
+local Minimized = false
+local OriginalSize = UDim2.fromOffset(350, 275)
+
+Minimize.MouseButton1Click:Connect(function()
+    if Minimized then return end
+
+    Minimized = true
+
+    local Animation = TweenService:Create(
+        Main,
+        TweenInfo.new(
+            0.25,
+            Enum.EasingStyle.Back,
+            Enum.EasingDirection.In
+        ),
+        {
+            Size = UDim2.fromOffset(0, 0)
+        }
+    )
+
+    Animation:Play()
+    Animation.Completed:Wait()
+
+    Main.Visible = false
+    Main.Size = OriginalSize
+    Floating.Visible = true
+end)
+
+--==================================================
+-- REOPEN ANIMATION
+--==================================================
+
+Floating.MouseButton1Click:Connect(function()
+    if FloatingWasDragged then
+        FloatingWasDragged = false
+        return
+    end
+
+    if not Minimized then return end
+
+    Floating.Visible = false
+    Main.Size = UDim2.fromOffset(0, 0)
+    Main.Visible = true
+
+    local Animation = TweenService:Create(
+        Main,
+        TweenInfo.new(
+            0.3,
+            Enum.EasingStyle.Back,
+            Enum.EasingDirection.Out
+        ),
+        {
+            Size = OriginalSize
+        }
+    )
+
+    Animation:Play()
+
+    Animation.Completed:Connect(function()
+        Minimized = false
+    end)
+end)
+
+--==================================================
+-- CLOSE CONFIRMATION
+--==================================================
+
+local Modal = Instance.new("Frame")
+Modal.Size = UDim2.fromOffset(235, 112)
+Modal.AnchorPoint = Vector2.new(0.5, 0.5)
+Modal.Position = UDim2.fromScale(0.5, 0.5)
+Modal.BackgroundColor3 = Colors.Background
+Modal.BorderSizePixel = 0
+Modal.Visible = false
+Modal.ZIndex = 10
+Modal.Parent = Main
+
+Instance.new("UICorner", Modal).CornerRadius =
+    UDim.new(0, 9)
+
+local ModalStroke = Instance.new("UIStroke")
+ModalStroke.Color = Colors.Black
+ModalStroke.Thickness = 1
+ModalStroke.Parent = Modal
+
+local Question = Instance.new("TextLabel")
+Question.Size = UDim2.new(1, -12, 0, 52)
+Question.Position = UDim2.fromOffset(6, 5)
+Question.BackgroundTransparency = 1
+Question.Text = "Quer mesmo fechar o Hub por completo?"
+Question.TextColor3 = Colors.White
+Question.Font = Enum.Font.GothamMedium
+Question.TextSize = 12
+Question.TextWrapped = true
+Question.ZIndex = 11
+Question.Parent = Modal
+
+local function CreateModalButton(Text, Position, Color)
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.fromOffset(100, 30)
+    Button.Position = Position
+    Button.BackgroundColor3 = Color
+    Button.Text = Text
+    Button.TextColor3 = Colors.White
+    Button.Font = Enum.Font.GothamBold
+    Button.TextSize = 11
+    Button.AutoButtonColor = true
+    Button.ZIndex = 11
+    Button.Parent = Modal
+
+    Instance.new("UICorner", Button).CornerRadius =
+        UDim.new(0, 6)
+
+    return Button
+end
+
+local Yes = CreateModalButton(
+    "Sim",
+    UDim2.fromOffset(9, 70),
+    Colors.Black
+)
+
+local No = CreateModalButton(
+    "Não",
+    UDim2.fromOffset(126, 70),
+    Colors.Element
+)
+
+Close.MouseButton1Click:Connect(function()
+    Modal.Visible = true
+end)
+
+No.MouseButton1Click:Connect(function()
+    Modal.Visible = false
+end)
+
+Yes.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+--==================================================
+-- END
+--==================================================
+
+print("[MM2 Visual UI] Loaded successfully!")
