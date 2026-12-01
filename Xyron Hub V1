@@ -1068,6 +1068,269 @@ local function CreateDropdown(Parent, Config)
 end
 
 --==================================================
+-- SYSTEM: CREATE SLIDER
+--==================================================
+
+local function CreateSlider(Parent, Config)
+    Config = Config or {}
+
+    local Min = Config.Min or 0
+    local Max = Config.Max or 100
+    local Step = Config.Step or 1
+    local Value = math.clamp(Config.Default or Min, Min, Max)
+
+    local Container = Instance.new("Frame")
+    Container.Name = "SliderContainer"
+    Container.Size = UDim2.new(1, 0, 0, 0)
+    Container.AutomaticSize = Enum.AutomaticSize.Y
+    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
+    Container.BorderSizePixel = 0
+    Container.Parent = Parent
+
+    Instance.new("UICorner", Container).CornerRadius =
+        UDim.new(0, 8)
+
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Color = Color3.fromRGB(72, 72, 72)
+    Stroke.Thickness = 1
+    Stroke.Transparency = 0.35
+    Stroke.Parent = Container
+
+    local Padding = Instance.new("UIPadding")
+    Padding.PaddingTop = UDim.new(0, 9)
+    Padding.PaddingBottom = UDim.new(0, 9)
+    Padding.PaddingLeft = UDim.new(0, 11)
+    Padding.PaddingRight = UDim.new(0, 11)
+    Padding.Parent = Container
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Padding = UDim.new(0, 5)
+    Layout.Parent = Container
+
+    --==================================================
+    -- SLIDER ROW
+    --==================================================
+
+    local Row = Instance.new("Frame")
+    Row.Name = "SliderRow"
+    Row.Size = UDim2.new(1, 0, 0, 29)
+    Row.BackgroundTransparency = 1
+    Row.LayoutOrder = 1
+    Row.Parent = Container
+
+    local NameLabel = Instance.new("TextLabel")
+    NameLabel.Name = "SliderName"
+    NameLabel.Size = UDim2.new(0, 68, 1, 0)
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.Text = Config.Name or "Slider"
+    NameLabel.TextColor3 = Colors.White
+    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.TextSize = 11
+    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    NameLabel.Parent = Row
+
+    --==================================================
+    -- VALUE
+    --==================================================
+
+    local ValueLabel = Instance.new("TextLabel")
+    ValueLabel.Name = "SliderValue"
+    ValueLabel.Size = UDim2.new(0, 25, 1, 0)
+    ValueLabel.Position = UDim2.new(1, -25, 0, 0)
+    ValueLabel.BackgroundTransparency = 1
+    ValueLabel.Text = tostring(Value)
+    ValueLabel.TextColor3 = Colors.White
+    ValueLabel.Font = Enum.Font.GothamMedium
+    ValueLabel.TextSize = 10
+    ValueLabel.TextXAlignment = Enum.TextXAlignment.Right
+    ValueLabel.Parent = Row
+
+    --==================================================
+    -- SLIDER TRACK
+    --==================================================
+
+    local Track = Instance.new("TextButton")
+    Track.Name = "SliderTrack"
+    Track.Size = UDim2.new(1, -105, 0, 5)
+    Track.Position = UDim2.new(0, 75, 0.5, -2)
+    Track.BackgroundColor3 = Color3.fromRGB(105, 105, 105)
+    Track.BorderSizePixel = 0
+    Track.Text = ""
+    Track.AutoButtonColor = false
+    Track.Parent = Row
+
+    Instance.new("UICorner", Track).CornerRadius =
+        UDim.new(1, 0)
+
+    --==================================================
+    -- BLUE FILL
+    --==================================================
+
+    local Fill = Instance.new("Frame")
+    Fill.Name = "BlueFill"
+    Fill.Size = UDim2.new(0, 0, 1, 0)
+    Fill.BackgroundColor3 = Colors.Blue
+    Fill.BorderSizePixel = 0
+    Fill.Parent = Track
+
+    Instance.new("UICorner", Fill).CornerRadius =
+        UDim.new(1, 0)
+
+    --==================================================
+    -- WHITE KNOB
+    --==================================================
+
+    local Knob = Instance.new("Frame")
+    Knob.Name = "SliderKnob"
+    Knob.Size = UDim2.fromOffset(14, 14)
+    Knob.AnchorPoint = Vector2.new(0.5, 0.5)
+    Knob.Position = UDim2.new(0, 0, 0.5, 0)
+    Knob.BackgroundColor3 = Colors.White
+    Knob.BorderSizePixel = 0
+    Knob.ZIndex = 2
+    Knob.Parent = Track
+
+    Instance.new("UICorner", Knob).CornerRadius =
+        UDim.new(1, 0)
+
+    --==================================================
+    -- DESCRIPTION
+    --==================================================
+
+    local Description = Instance.new("TextLabel")
+    Description.Name = "SliderDescription"
+    Description.Size = UDim2.new(1, 0, 0, 0)
+    Description.AutomaticSize = Enum.AutomaticSize.Y
+    Description.BackgroundTransparency = 1
+    Description.Text = Config.Desc or ""
+    Description.TextColor3 = Color3.fromRGB(180, 180, 180)
+    Description.Font = Enum.Font.Gotham
+    Description.TextSize = 10
+    Description.TextWrapped = true
+    Description.TextXAlignment = Enum.TextXAlignment.Left
+    Description.TextYAlignment = Enum.TextYAlignment.Top
+    Description.Visible = Config.Description == true
+    Description.LayoutOrder = 2
+    Description.Parent = Container
+
+    --==================================================
+    -- UPDATE SLIDER
+    --==================================================
+
+    local function UpdateSlider(NewValue, Callback)
+        NewValue = math.clamp(NewValue, Min, Max)
+
+        NewValue = Min + math.floor(
+            ((NewValue - Min) / Step) + 0.5
+        ) * Step
+
+        Value = math.clamp(NewValue, Min, Max)
+
+        local Percent = (Value - Min) / (Max - Min)
+
+        if Max == Min then
+            Percent = 0
+        end
+
+        Fill.Size = UDim2.new(Percent, 0, 1, 0)
+        Knob.Position = UDim2.new(Percent, 0, 0.5, 0)
+        ValueLabel.Text = tostring(Value)
+
+        if Callback and Config.Callback then
+            Config.Callback(Value)
+        end
+    end
+
+    local function SetFromPosition(Position)
+        local TrackPosition = Track.AbsolutePosition.X
+        local TrackWidth = Track.AbsoluteSize.X
+
+        if TrackWidth <= 0 then
+            return
+        end
+
+        local Percent = math.clamp(
+            (Position - TrackPosition) / TrackWidth,
+            0,
+            1
+        )
+
+        local NewValue = Min + (Max - Min) * Percent
+
+        UpdateSlider(NewValue, true)
+    end
+
+    --==================================================
+    -- INPUT / DRAG
+    --==================================================
+
+    local DraggingSlider = false
+    local ActiveInput = nil
+
+    Track.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1
+            or Input.UserInputType == Enum.UserInputType.Touch then
+
+            DraggingSlider = true
+            ActiveInput = Input
+
+            SetFromPosition(Input.Position.X)
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(Input)
+        if not DraggingSlider or not ActiveInput then
+            return
+        end
+
+        local IsMouse =
+            ActiveInput.UserInputType == Enum.UserInputType.MouseButton1
+            and Input.UserInputType == Enum.UserInputType.MouseMovement
+
+        local IsTouch =
+            ActiveInput.UserInputType == Enum.UserInputType.Touch
+            and Input == ActiveInput
+
+        if IsMouse or IsTouch then
+            SetFromPosition(Input.Position.X)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(Input)
+        if Input == ActiveInput then
+            DraggingSlider = false
+            ActiveInput = nil
+        end
+    end)
+
+    --==================================================
+    -- INITIAL VALUE
+    --==================================================
+
+    UpdateSlider(Value, false)
+
+    --==================================================
+    -- RETURN
+    --==================================================
+
+    return {
+        Get = function()
+            return Value
+        end,
+
+        Set = function(NewValue)
+            UpdateSlider(NewValue, false)
+        end,
+
+        Destroy = function()
+            Container:Destroy()
+        end
+    }
+end
+
+--==================================================
 -- ABA: INFO
 --==================================================
 
@@ -1116,6 +1379,21 @@ local WalkSpeedDropdown = CreateDropdown(Pages["Sheriff"], {
     end
 })
 
+local WalkSpeedSlider = CreateSlider(Pages["Sheriff"], {
+    Name = "Walk Speed",
+
+    Description = true,
+    Desc = "Aumenta a velocidade de seu personagem.",
+
+    Min = 0,
+    Max = 100,
+    Default = 12,
+    Step = 1,
+
+    Callback = function(Value)
+        print("Walk Speed:", Value)
+    end
+})
 --==================================================
 -- ABA: ESP
 --==================================================
