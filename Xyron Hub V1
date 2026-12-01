@@ -1515,6 +1515,111 @@ local function CreateKeybind(Parent, Config)
 end
 
 --==================================================
+-- SYSTEM: CREATE BUTTON
+-- FOOTAGESUS ICONS V2 | LUCIDE
+--==================================================
+
+local function CreateButton(Parent, Config)
+
+    Config = Config or {}
+
+    -- BASE
+    local Container = Instance.new("TextButton")
+    Container.Name = "Button"
+    Container.Parent = Parent
+    Container.Size = UDim2.new(1, 0, 0, 0)
+    Container.AutomaticSize = Enum.AutomaticSize.Y
+    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
+    Container.BorderSizePixel = 0
+    Container.Text = ""
+    Container.AutoButtonColor = false
+
+    Instance.new("UICorner", Container).CornerRadius =
+        UDim.new(0, 8)
+
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Parent = Container
+    Stroke.Color = Color3.fromRGB(65, 65, 65)
+    Stroke.Thickness = 1
+
+    local Padding = Instance.new("UIPadding")
+    Padding.Parent = Container
+    Padding.PaddingTop = UDim.new(0, 9)
+    Padding.PaddingBottom = UDim.new(0, 9)
+    Padding.PaddingLeft = UDim.new(0, 11)
+    Padding.PaddingRight = UDim.new(0, 11)
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.Parent = Container
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Padding = UDim.new(0, 5)
+
+    -- MAIN ROW
+    local Row = Instance.new("Frame")
+    Row.Parent = Container
+    Row.Size = UDim2.new(1, 0, 0, 30)
+    Row.BackgroundTransparency = 1
+    Row.LayoutOrder = 1
+
+    -- NAME
+    local NameLabel = Instance.new("TextLabel")
+    NameLabel.Parent = Row
+    NameLabel.Size = UDim2.new(1, -45, 1, 0)
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.Text = Config.Name or "Button"
+    NameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    NameLabel.TextSize = 12
+    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- FOOTAGESUS ICON V2
+    local IconLabel = CreateIcon(
+        Row,
+        "mouse-pointer-click",
+        UDim2.new(0, 18, 0, 18),
+        UDim2.new(1, -27, 0.5, -9)
+    )
+
+    -- DESCRIPTION
+    if Config.Description == true then
+
+        local Description = Instance.new("TextLabel")
+        Description.Parent = Container
+        Description.Size = UDim2.new(1, 0, 0, 0)
+        Description.AutomaticSize = Enum.AutomaticSize.Y
+        Description.BackgroundTransparency = 1
+        Description.Text = Config.Desc or ""
+        Description.TextColor3 = Color3.fromRGB(175, 175, 175)
+        Description.TextSize = 10
+        Description.Font = Enum.Font.Gotham
+        Description.TextWrapped = true
+        Description.TextXAlignment = Enum.TextXAlignment.Left
+        Description.LayoutOrder = 2
+
+    end
+
+    -- HOVER
+    Container.MouseEnter:Connect(function()
+        Container.BackgroundColor3 = Color3.fromRGB(58, 58, 58)
+    end)
+
+    Container.MouseLeave:Connect(function()
+        Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
+    end)
+
+    -- CLICK
+    Container.Activated:Connect(function()
+
+        if Config.Callback then
+            Config.Callback()
+        end
+
+    end)
+
+    return Container
+end
+
+--==================================================
 -- ABA: INFO
 --==================================================
 
@@ -1590,6 +1695,15 @@ local TestKeybind = CreateKeybind(Pages["Settings"], {
     end
 })
 
+CreateButton(Pages["Settings"], {
+    Name = "Test Button",
+    Description = true,
+    Desc = "Clique para executar a ação.",
+
+    Callback = function()
+        print("Button clicked!")
+    end
+})
 --==================================================
 -- ABA: ESP
 --==================================================
