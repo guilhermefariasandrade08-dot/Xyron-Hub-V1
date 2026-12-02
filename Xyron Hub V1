@@ -1399,68 +1399,70 @@ local function CreateKeybind(Parent, Config)
 end
 
 --==================================================
--- BUTTON SYSTEM
+-- SYSTEM: CREATE BUTTON
 --==================================================
 
 local function CreateButton(Parent, Config)
     Config = Config or {}
 
+    -- BASE: MESMO PADRÃO DOS OUTROS ELEMENTOS
     local Container = CreateCard(Parent, "Button")
-    Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.Size = UDim2.new(1, 0, 0, 0)
-
-    local Padding = Container:FindFirstChildOfClass("UIPadding")
-    if Padding then
-        Padding.PaddingTop = UDim.new(0, 3)
-        Padding.PaddingBottom = UDim.new(0, 3)
-    end
 
     local Layout = Container:FindFirstChildOfClass("UIListLayout")
+
     if Layout then
-        Layout.Padding = UDim.new(0, 2)
+        Layout.Padding = UDim.new(0, 4)
     end
 
+    -- LINHA PRINCIPAL
     local Row = Instance.new("Frame")
     Row.Name = "ButtonRow"
-    Row.Parent = Container
-    Row.Size = UDim2.new(1, 0, 0, 20)
+    Row.Size = UDim2.new(1, 0, 0, 29)
     Row.BackgroundTransparency = 1
     Row.LayoutOrder = 1
+    Row.Parent = Container
 
+    -- NOME
     local NameLabel = Instance.new("TextLabel")
-    NameLabel.Parent = Row
-    NameLabel.BackgroundTransparency = 1
-    NameLabel.Position = UDim2.fromOffset(7, 0)
+    NameLabel.Name = "ButtonName"
     NameLabel.Size = UDim2.new(1, -35, 1, 0)
-    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.Position = UDim2.fromOffset(0, 0)
+    NameLabel.BackgroundTransparency = 1
     NameLabel.Text = Config.Name or "Button"
-    NameLabel.TextSize = 11
     NameLabel.TextColor3 = Colors.White
+    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.TextSize = 11
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
-    NameLabel.ZIndex = 5
+    NameLabel.Parent = Row
 
-    local IconLabel = CreateIcon("mouse-pointer-click", 14, Row)
+    -- ÍCONE DO MOUSE À DIREITA
+    local IconLabel = CreateIcon("mouse-pointer-click", 15, Row)
 
     if IconLabel then
         IconLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-        IconLabel.Position = UDim2.new(1, -13, 0.5, 0)
-        IconLabel.ZIndex = 6
+        IconLabel.Position = UDim2.new(1, -9, 0.5, 0)
+        IconLabel.ZIndex = 5
     end
 
+    -- DESCRIÇÃO
     if Config.Description == true then
         CreateDescription(Container, Config.Desc, 2)
     end
 
+    -- ÁREA DE CLIQUE
+    -- FICA DENTRO DA ROW, NÃO NA BASE
     local ClickButton = Instance.new("TextButton")
-    ClickButton.Parent = Container
+    ClickButton.Name = "ClickButton"
+    ClickButton.Size = UDim2.fromScale(1, 1)
+    ClickButton.Position = UDim2.fromOffset(0, 0)
     ClickButton.BackgroundTransparency = 1
     ClickButton.BorderSizePixel = 0
-    ClickButton.Size = UDim2.fromScale(1, 1)
     ClickButton.Text = ""
+    ClickButton.AutoButtonColor = false
     ClickButton.ZIndex = 10
-    ClickButton.LayoutOrder = 10
+    ClickButton.Parent = Row
 
-    ClickButton.MouseButton1Click:Connect(function()
+    ClickButton.Activated:Connect(function()
         if Config.Callback then
             Config.Callback()
         end
