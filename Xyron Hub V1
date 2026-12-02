@@ -2,6 +2,7 @@
 -- MURDERER MYSTERY 2 | VISUAL UI
 -- Footagesus Icons V2
 -- Interface: 350x275
+-- Style: Clean / Professional
 --==================================================
 
 --==================================================
@@ -31,14 +32,23 @@ Icons.SetIconsType("lucide")
 --==================================================
 
 local Colors = {
-    Background = Color3.fromRGB(105, 105, 105),
-    Sidebar = Color3.fromRGB(91, 91, 91),
-    Element = Color3.fromRGB(116, 116, 116),
-    Selected = Color3.fromRGB(65, 65, 65),
-    White = Color3.fromRGB(255, 255, 255),
-    Black = Color3.fromRGB(0, 0, 0),
-    Gray = Color3.fromRGB(145, 145, 145),
-    Blue = Color3.fromRGB(45, 125, 255)
+    Background = Color3.fromRGB(39, 39, 42),
+    Sidebar = Color3.fromRGB(32, 32, 35),
+    Content = Color3.fromRGB(45, 45, 49),
+
+    Element = Color3.fromRGB(53, 53, 58),
+    ElementHover = Color3.fromRGB(62, 62, 68),
+    Selected = Color3.fromRGB(58, 65, 78),
+
+    Card = Color3.fromRGB(48, 48, 53),
+    CardStroke = Color3.fromRGB(68, 68, 74),
+
+    White = Color3.fromRGB(245, 245, 247),
+    Gray = Color3.fromRGB(165, 165, 172),
+    DarkGray = Color3.fromRGB(105, 105, 112),
+
+    Blue = Color3.fromRGB(65, 135, 255),
+    Black = Color3.fromRGB(15, 15, 17)
 }
 
 --==================================================
@@ -58,9 +68,6 @@ ScreenGui.Parent = RootParent
 --==================================================
 -- DROPDOWN OVERLAY GUI
 --==================================================
-
--- Esta camada fica acima da janela principal.
--- A lista não será cortada pelo tamanho da interface.
 
 local DropdownOverlayGui = Instance.new("ScreenGui")
 DropdownOverlayGui.Name = "MM2_DropdownOverlay"
@@ -117,7 +124,7 @@ DragArea.Parent = Top
 
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(0, 165, 1, 0)
-Title.Position = UDim2.fromOffset(10, 0)
+Title.Position = UDim2.fromOffset(11, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "Murderer Mystery 2"
 Title.TextColor3 = Colors.White
@@ -226,7 +233,7 @@ TabScroll.Position = UDim2.fromOffset(4, 5)
 TabScroll.BackgroundTransparency = 1
 TabScroll.BorderSizePixel = 0
 TabScroll.ScrollBarThickness = 2
-TabScroll.ScrollBarImageColor3 = Colors.Gray
+TabScroll.ScrollBarImageColor3 = Colors.DarkGray
 TabScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 TabScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 TabScroll.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -245,7 +252,7 @@ local Content = Instance.new("Frame")
 Content.Name = "Content"
 Content.Size = UDim2.new(1, -128, 1, -48)
 Content.Position = UDim2.fromOffset(123, 44)
-Content.BackgroundColor3 = Colors.Element
+Content.BackgroundColor3 = Colors.Content
 Content.BorderSizePixel = 0
 Content.ClipsDescendants = true
 Content.Parent = Main
@@ -271,6 +278,7 @@ local Tabs = {
 
 --==================================================
 -- AUTOMATIC PAGE SCROLLING
+-- EACH TAB HAS ITS OWN CANVAS
 --==================================================
 
 local Pages = {}
@@ -285,10 +293,13 @@ for _, Data in ipairs(Tabs) do
     Page.BackgroundTransparency = 1
     Page.BorderSizePixel = 0
     Page.ScrollBarThickness = 2
-    Page.ScrollBarImageColor3 = Colors.Gray
+    Page.ScrollBarImageColor3 = Colors.DarkGray
+
+    -- Canvas atualizado pelo conteúdo da página
     Page.CanvasSize = UDim2.new(0, 0, 0, 0)
-    Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    Page.AutomaticCanvasSize = Enum.AutomaticSize.None
     Page.ScrollingDirection = Enum.ScrollingDirection.Y
+
     Page.Visible = false
     Page.Parent = Content
 
@@ -303,6 +314,33 @@ for _, Data in ipairs(Tabs) do
     Padding.PaddingLeft = UDim.new(0, 10)
     Padding.PaddingRight = UDim.new(0, 10)
     Padding.Parent = Page
+
+    -- ATUALIZA O TAMANHO DA ROLAGEM
+    -- SEM AUMENTAR A JANELA PRINCIPAL
+
+    local function UpdatePageCanvas()
+        local TotalHeight =
+            Layout.AbsoluteContentSize.Y
+            + Padding.PaddingTop.Offset
+            + Padding.PaddingBottom.Offset
+
+        Page.CanvasSize = UDim2.new(
+            0,
+            0,
+            0,
+            TotalHeight
+        )
+    end
+
+    Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(
+        UpdatePageCanvas
+    )
+
+    Page.DescendantAdded:Connect(function()
+        task.defer(UpdatePageCanvas)
+    end)
+
+    UpdatePageCanvas()
 
     Pages[Name] = Page
 end
@@ -369,6 +407,62 @@ for Index, Data in ipairs(Tabs) do
 end
 
 --==================================================
+-- SHARED CARD STYLE
+--==================================================
+
+local function CreateCard(Parent, Name)
+    local Container = Instance.new("Frame")
+    Container.Name = Name
+    Container.Size = UDim2.new(1, 0, 0, 0)
+    Container.AutomaticSize = Enum.AutomaticSize.Y
+    Container.BackgroundColor3 = Colors.Card
+    Container.BorderSizePixel = 0
+    Container.Parent = Parent
+
+    Instance.new("UICorner", Container).CornerRadius =
+        UDim.new(0, 7)
+
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Color = Colors.CardStroke
+    Stroke.Thickness = 1
+    Stroke.Transparency = 0.45
+    Stroke.Parent = Container
+
+    local Padding = Instance.new("UIPadding")
+    Padding.PaddingTop = UDim.new(0, 8)
+    Padding.PaddingBottom = UDim.new(0, 8)
+    Padding.PaddingLeft = UDim.new(0, 10)
+    Padding.PaddingRight = UDim.new(0, 10)
+    Padding.Parent = Container
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Padding = UDim.new(0, 4)
+    Layout.Parent = Container
+
+    return Container
+end
+
+local function CreateDescription(Parent, Text, Order)
+    local Description = Instance.new("TextLabel")
+    Description.Name = "Description"
+    Description.Size = UDim2.new(1, 0, 0, 0)
+    Description.AutomaticSize = Enum.AutomaticSize.Y
+    Description.BackgroundTransparency = 1
+    Description.Text = Text or ""
+    Description.TextColor3 = Colors.Gray
+    Description.Font = Enum.Font.Gotham
+    Description.TextSize = 9
+    Description.TextWrapped = true
+    Description.TextXAlignment = Enum.TextXAlignment.Left
+    Description.TextYAlignment = Enum.TextYAlignment.Top
+    Description.LayoutOrder = Order or 2
+    Description.Parent = Parent
+
+    return Description
+end
+
+--==================================================
 -- SYSTEM: CREATE TOGGLE
 --==================================================
 
@@ -377,39 +471,7 @@ local function CreateToggle(Parent, Config)
 
     local ToggleState = Config.Default == true
 
-    local BackgroundColor = Color3.fromRGB(49, 49, 49)
-    local OffColor = Color3.fromRGB(76, 76, 76)
-    local OnColor = Colors.Blue
-    local White = Colors.White
-
-    local Container = Instance.new("Frame")
-    Container.Name = "ToggleContainer"
-    Container.Size = UDim2.new(1, 0, 0, 0)
-    Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.BackgroundColor3 = BackgroundColor
-    Container.BorderSizePixel = 0
-    Container.Parent = Parent
-
-    Instance.new("UICorner", Container).CornerRadius =
-        UDim.new(0, 8)
-
-    local Stroke = Instance.new("UIStroke")
-    Stroke.Color = Color3.fromRGB(72, 72, 72)
-    Stroke.Thickness = 1
-    Stroke.Transparency = 0.35
-    Stroke.Parent = Container
-
-    local Padding = Instance.new("UIPadding")
-    Padding.PaddingTop = UDim.new(0, 9)
-    Padding.PaddingBottom = UDim.new(0, 9)
-    Padding.PaddingLeft = UDim.new(0, 11)
-    Padding.PaddingRight = UDim.new(0, 11)
-    Padding.Parent = Container
-
-    local Layout = Instance.new("UIListLayout")
-    Layout.SortOrder = Enum.SortOrder.LayoutOrder
-    Layout.Padding = UDim.new(0, 5)
-    Layout.Parent = Container
+    local Container = CreateCard(Parent, "ToggleContainer")
 
     local MainRow = Instance.new("Frame")
     MainRow.Name = "MainRow"
@@ -423,17 +485,17 @@ local function CreateToggle(Parent, Config)
     NameLabel.Size = UDim2.new(1, -45, 1, 0)
     NameLabel.BackgroundTransparency = 1
     NameLabel.Text = Config.Name or "Toggle"
-    NameLabel.TextColor3 = White
+    NameLabel.TextColor3 = Colors.White
     NameLabel.Font = Enum.Font.GothamMedium
-    NameLabel.TextSize = 12
+    NameLabel.TextSize = 11
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
     NameLabel.Parent = MainRow
 
     local ToggleButton = Instance.new("TextButton")
     ToggleButton.Name = "ToggleButton"
-    ToggleButton.Size = UDim2.fromOffset(24, 24)
-    ToggleButton.Position = UDim2.new(1, -24, 0.5, -12)
-    ToggleButton.BackgroundColor3 = ToggleState and OnColor or OffColor
+    ToggleButton.Size = UDim2.fromOffset(23, 23)
+    ToggleButton.Position = UDim2.new(1, -23, 0.5, -11)
+    ToggleButton.BackgroundColor3 = ToggleState and Colors.Blue or Colors.Element
     ToggleButton.BorderSizePixel = 0
     ToggleButton.Text = ""
     ToggleButton.AutoButtonColor = false
@@ -443,7 +505,7 @@ local function CreateToggle(Parent, Config)
         UDim.new(0, 6)
 
     local ButtonStroke = Instance.new("UIStroke")
-    ButtonStroke.Color = ToggleState and OnColor or Color3.fromRGB(110, 110, 110)
+    ButtonStroke.Color = ToggleState and Colors.Blue or Colors.CardStroke
     ButtonStroke.Thickness = 1
     ButtonStroke.Transparency = 0.2
     ButtonStroke.Parent = ToggleButton
@@ -453,52 +515,40 @@ local function CreateToggle(Parent, Config)
     Check.Size = UDim2.fromScale(1, 1)
     Check.BackgroundTransparency = 1
     Check.Text = "✓"
-    Check.TextColor3 = White
+    Check.TextColor3 = Colors.White
     Check.Font = Enum.Font.GothamBold
-    Check.TextSize = 15
+    Check.TextSize = 14
     Check.TextTransparency = ToggleState and 0 or 1
     Check.Parent = ToggleButton
 
-    local DescriptionLabel = Instance.new("TextLabel")
-    DescriptionLabel.Name = "ToggleDescription"
-    DescriptionLabel.Size = UDim2.new(1, 0, 0, 0)
-    DescriptionLabel.AutomaticSize = Enum.AutomaticSize.Y
-    DescriptionLabel.BackgroundTransparency = 1
-    DescriptionLabel.Text = Config.Desc or ""
-    DescriptionLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
-    DescriptionLabel.Font = Enum.Font.Gotham
-    DescriptionLabel.TextSize = 10
-    DescriptionLabel.TextWrapped = true
-    DescriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
-    DescriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
-    DescriptionLabel.Visible = Config.Description == true
-    DescriptionLabel.LayoutOrder = 2
-    DescriptionLabel.Parent = Container
+    if Config.Description == true then
+        CreateDescription(Container, Config.Desc, 2)
+    end
 
     local function UpdateToggle()
-        local TargetColor = ToggleState and OnColor or OffColor
-        local TargetStroke = ToggleState and OnColor or Color3.fromRGB(110, 110, 110)
+        local TargetColor = ToggleState and Colors.Blue or Colors.Element
+        local TargetStroke = ToggleState and Colors.Blue or Colors.CardStroke
 
         TweenService:Create(
             ToggleButton,
-            TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
             {BackgroundColor3 = TargetColor}
         ):Play()
 
         TweenService:Create(
             ButtonStroke,
-            TweenInfo.new(0.18),
+            TweenInfo.new(0.16),
             {Color = TargetStroke}
         ):Play()
 
         TweenService:Create(
             Check,
-            TweenInfo.new(0.15),
+            TweenInfo.new(0.13),
             {TextTransparency = ToggleState and 0 or 1}
         ):Play()
     end
 
-    ToggleButton.MouseButton1Click:Connect(function()
+    ToggleButton.Activated:Connect(function()
         ToggleState = not ToggleState
         UpdateToggle()
 
@@ -515,13 +565,17 @@ local function CreateToggle(Parent, Config)
         Set = function(Value)
             ToggleState = Value == true
             UpdateToggle()
+        end,
+
+        Destroy = function()
+            Container:Destroy()
         end
     }
 end
 
 --==================================================
 -- SYSTEM: CREATE DROPDOWN
--- FLOATING OVERLAY | BLUE OPTION LINES
+-- FLOATING OVERLAY | BELOW SELECTED BOX
 --==================================================
 
 local function CreateDropdown(Parent, Config)
@@ -533,71 +587,32 @@ local function CreateDropdown(Parent, Config)
     local IsOpen = false
     local Animating = false
 
-    local OptionHeight = 30
+    local OptionHeight = 29
     local MaxDropdownHeight = Config.MaxHeight or 150
 
-    local DropdownColor = Color3.fromRGB(48, 48, 48)
-    local OptionColor = Color3.fromRGB(67, 67, 67)
-    local White = Colors.White
-    local Blue = Colors.Blue
+    local DropdownColor = Color3.fromRGB(42, 42, 46)
+    local OptionColor = Color3.fromRGB(61, 61, 68)
 
     local OpenTween = TweenInfo.new(
-        0.25,
+        0.22,
         Enum.EasingStyle.Quart,
         Enum.EasingDirection.Out
     )
 
     local CloseTween = TweenInfo.new(
-        0.18,
+        0.16,
         Enum.EasingStyle.Quart,
         Enum.EasingDirection.In
     )
 
-    --==================================================
-    -- MAIN CONTAINER
-    --==================================================
-
-    local Container = Instance.new("Frame")
-    Container.Name = "DropdownContainer"
-    Container.Size = UDim2.new(1, 0, 0, 0)
-    Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
-    Container.BorderSizePixel = 0
-
-    -- Não corta a lista.
-    -- A lista agora fica em outra ScreenGui.
-
+    local Container = CreateCard(Parent, "DropdownContainer")
     Container.ClipsDescendants = false
-    Container.Parent = Parent
 
-    Instance.new("UICorner", Container).CornerRadius =
-        UDim.new(0, 8)
-
-    local ContainerStroke = Instance.new("UIStroke")
-    ContainerStroke.Color = Color3.fromRGB(72, 72, 72)
-    ContainerStroke.Thickness = 1
-    ContainerStroke.Transparency = 0.35
-    ContainerStroke.Parent = Container
-
-    local ContainerPadding = Instance.new("UIPadding")
-    ContainerPadding.PaddingTop = UDim.new(0, 9)
-    ContainerPadding.PaddingBottom = UDim.new(0, 9)
-    ContainerPadding.PaddingLeft = UDim.new(0, 11)
-    ContainerPadding.PaddingRight = UDim.new(0, 11)
-    ContainerPadding.Parent = Container
-
-    local Layout = Instance.new("UIListLayout")
-    Layout.SortOrder = Enum.SortOrder.LayoutOrder
-    Layout.Padding = UDim.new(0, 5)
-    Layout.Parent = Container
-
-    --==================================================
     -- HEADER
-    --==================================================
 
     local Header = Instance.new("Frame")
     Header.Name = "Header"
-    Header.Size = UDim2.new(1, 0, 0, 30)
+    Header.Size = UDim2.new(1, 0, 0, 29)
     Header.BackgroundTransparency = 1
     Header.LayoutOrder = 1
     Header.Parent = Container
@@ -607,35 +622,33 @@ local function CreateDropdown(Parent, Config)
     NameLabel.Size = UDim2.new(1, -125, 1, 0)
     NameLabel.BackgroundTransparency = 1
     NameLabel.Text = Config.Name or "Dropdown"
-    NameLabel.TextColor3 = White
+    NameLabel.TextColor3 = Colors.White
     NameLabel.Font = Enum.Font.GothamMedium
-    NameLabel.TextSize = 12
+    NameLabel.TextSize = 11
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
     NameLabel.Parent = Header
 
-    --==================================================
     -- SELECTED BOX
-    --==================================================
 
     local DropdownWidth = 115
 
     local SelectedBox = Instance.new("TextButton")
     SelectedBox.Name = "SelectedBox"
-    SelectedBox.Size = UDim2.fromOffset(DropdownWidth, 27)
+    SelectedBox.Size = UDim2.fromOffset(DropdownWidth, 26)
     SelectedBox.Position = UDim2.new(1, -DropdownWidth, 0.5, -13)
-    SelectedBox.BackgroundColor3 = Color3.fromRGB(68, 68, 68)
+    SelectedBox.BackgroundColor3 = Colors.Element
     SelectedBox.BorderSizePixel = 0
     SelectedBox.Text = ""
     SelectedBox.AutoButtonColor = false
     SelectedBox.Parent = Header
 
     Instance.new("UICorner", SelectedBox).CornerRadius =
-        UDim.new(0, 6)
+        UDim.new(0, 5)
 
     local SelectedStroke = Instance.new("UIStroke")
-    SelectedStroke.Color = Color3.fromRGB(90, 90, 90)
+    SelectedStroke.Color = Colors.CardStroke
     SelectedStroke.Thickness = 1
-    SelectedStroke.Transparency = 0.35
+    SelectedStroke.Transparency = 0.3
     SelectedStroke.Parent = SelectedBox
 
     local SelectedLabel = Instance.new("TextLabel")
@@ -644,57 +657,46 @@ local function CreateDropdown(Parent, Config)
     SelectedLabel.Position = UDim2.fromOffset(8, 0)
     SelectedLabel.BackgroundTransparency = 1
     SelectedLabel.Text = tostring(Selected or "")
-    SelectedLabel.TextColor3 = White
+    SelectedLabel.TextColor3 = Colors.White
     SelectedLabel.Font = Enum.Font.Gotham
     SelectedLabel.TextSize = 10
     SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left
     SelectedLabel.TextTruncate = Enum.TextTruncate.AtEnd
     SelectedLabel.Parent = SelectedBox
 
-    --==================================================
-    -- ARROW | TRIANGLE
-    --==================================================
+    -- DROPDOWN ARROW
 
-    local Arrow = Instance.new("TextLabel")
-    Arrow.Name = "DropdownArrow"
-    Arrow.Size = UDim2.fromOffset(18, 18)
-    Arrow.AnchorPoint = Vector2.new(0.5, 0.5)
-    Arrow.Position = UDim2.new(1, -14, 0.5, 0)
-    Arrow.BackgroundTransparency = 1
-    Arrow.Text = "▼"
-    Arrow.TextColor3 = White
-    Arrow.TextSize = 10
-    Arrow.Font = Enum.Font.GothamBold
-    Arrow.Parent = SelectedBox
+    local Arrow = CreateIcon("chevron-down", 13, SelectedBox)
 
-    --==================================================
-    -- DESCRIPTION
-    --==================================================
+    if Arrow then
+        Arrow.Name = "DropdownArrow"
+        Arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+        Arrow.Position = UDim2.new(1, -14, 0.5, 0)
+        Arrow.ZIndex = 3
+    else
+        Arrow = Instance.new("TextLabel")
+        Arrow.Name = "DropdownArrow"
+        Arrow.Size = UDim2.fromOffset(18, 18)
+        Arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+        Arrow.Position = UDim2.new(1, -14, 0.5, 0)
+        Arrow.BackgroundTransparency = 1
+        Arrow.Text = "v"
+        Arrow.TextColor3 = Colors.Gray
+        Arrow.TextSize = 12
+        Arrow.Font = Enum.Font.GothamMedium
+        Arrow.Parent = SelectedBox
+    end
 
-    local DescriptionLabel = Instance.new("TextLabel")
-    DescriptionLabel.Name = "DropdownDescription"
-    DescriptionLabel.Size = UDim2.new(1, 0, 0, 0)
-    DescriptionLabel.AutomaticSize = Enum.AutomaticSize.Y
-    DescriptionLabel.BackgroundTransparency = 1
-    DescriptionLabel.Text = Config.Desc or ""
-    DescriptionLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
-    DescriptionLabel.Font = Enum.Font.Gotham
-    DescriptionLabel.TextSize = 10
-    DescriptionLabel.TextWrapped = true
-    DescriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
-    DescriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
-    DescriptionLabel.Visible = Config.Description == true
-    DescriptionLabel.LayoutOrder = 2
-    DescriptionLabel.Parent = Container
+    if Config.Description == true then
+        CreateDescription(Container, Config.Desc, 2)
+    end
 
-    --==================================================
-    -- FLOATING LIST FRAME
-    --==================================================
+    -- FLOATING LIST
 
     local ListFrame = Instance.new("Frame")
     ListFrame.Name = "DropdownList"
+    ListFrame.AnchorPoint = Vector2.new(0, 0)
     ListFrame.Size = UDim2.fromOffset(DropdownWidth, 0)
-    ListFrame.Position = UDim2.fromOffset(0, 0)
     ListFrame.BackgroundColor3 = DropdownColor
     ListFrame.BorderSizePixel = 0
     ListFrame.ClipsDescendants = true
@@ -706,22 +708,20 @@ local function CreateDropdown(Parent, Config)
         UDim.new(0, 7)
 
     local ListStroke = Instance.new("UIStroke")
-    ListStroke.Color = Color3.fromRGB(95, 95, 95)
+    ListStroke.Color = Colors.CardStroke
     ListStroke.Thickness = 1
-    ListStroke.Transparency = 0.15
+    ListStroke.Transparency = 0.1
     ListStroke.Parent = ListFrame
 
-    --==================================================
     -- OPTIONS SCROLL
-    --==================================================
 
     local OptionsScroll = Instance.new("ScrollingFrame")
     OptionsScroll.Name = "OptionsScroll"
     OptionsScroll.Size = UDim2.new(1, 0, 1, 0)
     OptionsScroll.BackgroundTransparency = 1
     OptionsScroll.BorderSizePixel = 0
-    OptionsScroll.ScrollBarThickness = 3
-    OptionsScroll.ScrollBarImageColor3 = Blue
+    OptionsScroll.ScrollBarThickness = 2
+    OptionsScroll.ScrollBarImageColor3 = Colors.Blue
     OptionsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
     OptionsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
     OptionsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -741,9 +741,7 @@ local function CreateDropdown(Parent, Config)
     OptionsLayout.Padding = UDim.new(0, 2)
     OptionsLayout.Parent = OptionsScroll
 
-    --==================================================
-    -- UPDATE FLOATING POSITION
-    --==================================================
+    -- POSITION: ALWAYS BELOW SELECTED BOX
 
     local function UpdateListPosition()
         if not SelectedBox or not SelectedBox.Parent then
@@ -753,13 +751,14 @@ local function CreateDropdown(Parent, Config)
         local Position = SelectedBox.AbsolutePosition
         local Size = SelectedBox.AbsoluteSize
 
-        ListFrame.Position = UDim2.fromOffset(
-            Position.X,
-            Position.Y + Size.Y + 4
-        )
+        local GapBelow = 9
 
-        -- A largura acompanha o retângulo selecionado,
-        -- inclusive quando a interface é redimensionada.
+        ListFrame.AnchorPoint = Vector2.new(0, 0)
+
+        ListFrame.Position = UDim2.fromOffset(
+            math.floor(Position.X),
+            math.floor(Position.Y + Size.Y + GapBelow)
+        )
 
         ListFrame.Size = UDim2.new(
             0,
@@ -769,9 +768,7 @@ local function CreateDropdown(Parent, Config)
         )
     end
 
-    --==================================================
     -- OPTION VISUALS
-    --==================================================
 
     local OptionButtons = {}
 
@@ -786,16 +783,14 @@ local function CreateDropdown(Parent, Config)
                 IsSelected and OptionColor or DropdownColor
 
             Data.Line.BackgroundTransparency =
-                IsSelected and 0 or 0.15
+                IsSelected and 0 or 1
 
             Data.Label.TextColor3 =
-                IsSelected and White or Color3.fromRGB(205, 205, 205)
+                IsSelected and Colors.White or Colors.Gray
         end
     end
 
-    --==================================================
-    -- CLOSE ANIMATION
-    --==================================================
+    -- FOLLOW POSITION
 
     local FollowConnection = nil
 
@@ -805,6 +800,8 @@ local function CreateDropdown(Parent, Config)
             FollowConnection = nil
         end
     end
+
+    -- CLOSE DROPDOWN
 
     local function CloseDropdown()
         if not IsOpen then
@@ -850,9 +847,7 @@ local function CreateDropdown(Parent, Config)
         end)
     end
 
-    --==================================================
     -- OPTION CREATOR
-    --==================================================
 
     local function CreateOption(Option, Index)
         local OptionButton = Instance.new("TextButton")
@@ -870,13 +865,11 @@ local function CreateDropdown(Parent, Config)
         Instance.new("UICorner", OptionButton).CornerRadius =
             UDim.new(0, 5)
 
-        -- BARRINHA AZUL |
-
         local Line = Instance.new("Frame")
         Line.Name = "BlueLine"
-        Line.Size = UDim2.new(0, 2, 0, 16)
-        Line.Position = UDim2.new(0, 5, 0.5, -8)
-        Line.BackgroundColor3 = Blue
+        Line.Size = UDim2.new(0, 2, 0, 15)
+        Line.Position = UDim2.new(0, 5, 0.5, -7)
+        Line.BackgroundColor3 = Colors.Blue
         Line.BorderSizePixel = 0
         Line.ZIndex = 103
         Line.Parent = OptionButton
@@ -890,9 +883,9 @@ local function CreateDropdown(Parent, Config)
         OptionLabel.Position = UDim2.fromOffset(14, 0)
         OptionLabel.BackgroundTransparency = 1
         OptionLabel.Text = tostring(Option)
-        OptionLabel.TextColor3 = Color3.fromRGB(205, 205, 205)
+        OptionLabel.TextColor3 = Colors.Gray
         OptionLabel.Font = Enum.Font.Gotham
-        OptionLabel.TextSize = 11
+        OptionLabel.TextSize = 10
         OptionLabel.TextXAlignment = Enum.TextXAlignment.Left
         OptionLabel.TextTruncate = Enum.TextTruncate.AtEnd
         OptionLabel.ZIndex = 103
@@ -907,7 +900,7 @@ local function CreateDropdown(Parent, Config)
 
         table.insert(OptionButtons, Data)
 
-        OptionButton.MouseButton1Click:Connect(function()
+        OptionButton.Activated:Connect(function()
             if Animating then
                 return
             end
@@ -925,9 +918,7 @@ local function CreateDropdown(Parent, Config)
         end)
     end
 
-    --==================================================
     -- BUILD OPTIONS
-    --==================================================
 
     local function BuildOptions()
         for _, Data in ipairs(OptionButtons) do
@@ -945,9 +936,7 @@ local function CreateDropdown(Parent, Config)
 
     BuildOptions()
 
-    --==================================================
-    -- OPEN ANIMATION
-    --==================================================
+    -- OPEN DROPDOWN
 
     local function OpenDropdown()
         if Animating or IsOpen then
@@ -964,6 +953,9 @@ local function CreateDropdown(Parent, Config)
             MaxDropdownHeight
         )
 
+        -- WAIT FOR POSITION TO UPDATE
+
+        RunService.RenderStepped:Wait()
         UpdateListPosition()
 
         ListFrame.Visible = true
@@ -971,8 +963,6 @@ local function CreateDropdown(Parent, Config)
             SelectedBox.AbsoluteSize.X,
             0
         )
-
-        -- Acompanha a posição da janela, o scroll e a escala.
 
         StopFollowing()
 
@@ -1008,11 +998,9 @@ local function CreateDropdown(Parent, Config)
         end)
     end
 
-    --==================================================
     -- TOGGLE DROPDOWN
-    --==================================================
 
-    local function ToggleDropdown()
+    SelectedBox.Activated:Connect(function()
         if Animating then
             return
         end
@@ -1022,13 +1010,9 @@ local function CreateDropdown(Parent, Config)
         else
             OpenDropdown()
         end
-    end
+    end)
 
-    SelectedBox.MouseButton1Click:Connect(ToggleDropdown)
-
-    --==================================================
     -- RETURN
-    --==================================================
 
     return {
         Get = function()
@@ -1055,7 +1039,6 @@ local function CreateDropdown(Parent, Config)
             end
 
             SelectedLabel.Text = tostring(Selected or "")
-
             BuildOptions()
         end,
 
@@ -1079,38 +1062,7 @@ local function CreateSlider(Parent, Config)
     local Step = Config.Step or 1
     local Value = math.clamp(Config.Default or Min, Min, Max)
 
-    local Container = Instance.new("Frame")
-    Container.Name = "SliderContainer"
-    Container.Size = UDim2.new(1, 0, 0, 0)
-    Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
-    Container.BorderSizePixel = 0
-    Container.Parent = Parent
-
-    Instance.new("UICorner", Container).CornerRadius =
-        UDim.new(0, 8)
-
-    local Stroke = Instance.new("UIStroke")
-    Stroke.Color = Color3.fromRGB(72, 72, 72)
-    Stroke.Thickness = 1
-    Stroke.Transparency = 0.35
-    Stroke.Parent = Container
-
-    local Padding = Instance.new("UIPadding")
-    Padding.PaddingTop = UDim.new(0, 9)
-    Padding.PaddingBottom = UDim.new(0, 9)
-    Padding.PaddingLeft = UDim.new(0, 11)
-    Padding.PaddingRight = UDim.new(0, 11)
-    Padding.Parent = Container
-
-    local Layout = Instance.new("UIListLayout")
-    Layout.SortOrder = Enum.SortOrder.LayoutOrder
-    Layout.Padding = UDim.new(0, 5)
-    Layout.Parent = Container
-
-    --==================================================
-    -- SLIDER ROW
-    --==================================================
+    local Container = CreateCard(Parent, "SliderContainer")
 
     local Row = Instance.new("Frame")
     Row.Name = "SliderRow"
@@ -1126,19 +1078,15 @@ local function CreateSlider(Parent, Config)
     NameLabel.Text = Config.Name or "Slider"
     NameLabel.TextColor3 = Colors.White
     NameLabel.Font = Enum.Font.GothamMedium
-    NameLabel.TextSize = 11
+    NameLabel.TextSize = 10
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
     NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
     NameLabel.Parent = Row
 
-    --==================================================
-    -- VALUE
-    --==================================================
-
     local ValueLabel = Instance.new("TextLabel")
     ValueLabel.Name = "SliderValue"
-    ValueLabel.Size = UDim2.new(0, 25, 1, 0)
-    ValueLabel.Position = UDim2.new(1, -25, 0, 0)
+    ValueLabel.Size = UDim2.new(0, 27, 1, 0)
+    ValueLabel.Position = UDim2.new(1, -27, 0, 0)
     ValueLabel.BackgroundTransparency = 1
     ValueLabel.Text = tostring(Value)
     ValueLabel.TextColor3 = Colors.White
@@ -1147,15 +1095,11 @@ local function CreateSlider(Parent, Config)
     ValueLabel.TextXAlignment = Enum.TextXAlignment.Right
     ValueLabel.Parent = Row
 
-    --==================================================
-    -- SLIDER TRACK
-    --==================================================
-
     local Track = Instance.new("TextButton")
     Track.Name = "SliderTrack"
     Track.Size = UDim2.new(1, -105, 0, 5)
     Track.Position = UDim2.new(0, 75, 0.5, -2)
-    Track.BackgroundColor3 = Color3.fromRGB(105, 105, 105)
+    Track.BackgroundColor3 = Color3.fromRGB(82, 82, 89)
     Track.BorderSizePixel = 0
     Track.Text = ""
     Track.AutoButtonColor = false
@@ -1163,10 +1107,6 @@ local function CreateSlider(Parent, Config)
 
     Instance.new("UICorner", Track).CornerRadius =
         UDim.new(1, 0)
-
-    --==================================================
-    -- BLUE FILL
-    --==================================================
 
     local Fill = Instance.new("Frame")
     Fill.Name = "BlueFill"
@@ -1178,13 +1118,9 @@ local function CreateSlider(Parent, Config)
     Instance.new("UICorner", Fill).CornerRadius =
         UDim.new(1, 0)
 
-    --==================================================
-    -- WHITE KNOB
-    --==================================================
-
     local Knob = Instance.new("Frame")
     Knob.Name = "SliderKnob"
-    Knob.Size = UDim2.fromOffset(14, 14)
+    Knob.Size = UDim2.fromOffset(12, 12)
     Knob.AnchorPoint = Vector2.new(0.5, 0.5)
     Knob.Position = UDim2.new(0, 0, 0.5, 0)
     Knob.BackgroundColor3 = Colors.White
@@ -1195,43 +1131,30 @@ local function CreateSlider(Parent, Config)
     Instance.new("UICorner", Knob).CornerRadius =
         UDim.new(1, 0)
 
-    --==================================================
-    -- DESCRIPTION
-    --==================================================
+    local KnobStroke = Instance.new("UIStroke")
+    KnobStroke.Color = Colors.Blue
+    KnobStroke.Thickness = 1
+    KnobStroke.Parent = Knob
 
-    local Description = Instance.new("TextLabel")
-    Description.Name = "SliderDescription"
-    Description.Size = UDim2.new(1, 0, 0, 0)
-    Description.AutomaticSize = Enum.AutomaticSize.Y
-    Description.BackgroundTransparency = 1
-    Description.Text = Config.Desc or ""
-    Description.TextColor3 = Color3.fromRGB(180, 180, 180)
-    Description.Font = Enum.Font.Gotham
-    Description.TextSize = 10
-    Description.TextWrapped = true
-    Description.TextXAlignment = Enum.TextXAlignment.Left
-    Description.TextYAlignment = Enum.TextYAlignment.Top
-    Description.Visible = Config.Description == true
-    Description.LayoutOrder = 2
-    Description.Parent = Container
-
-    --==================================================
-    -- UPDATE SLIDER
-    --==================================================
+    if Config.Description == true then
+        CreateDescription(Container, Config.Desc, 2)
+    end
 
     local function UpdateSlider(NewValue, Callback)
         NewValue = math.clamp(NewValue, Min, Max)
 
-        NewValue = Min + math.floor(
-            ((NewValue - Min) / Step) + 0.5
-        ) * Step
+        if Step > 0 then
+            NewValue = Min + math.floor(
+                ((NewValue - Min) / Step) + 0.5
+            ) * Step
+        end
 
         Value = math.clamp(NewValue, Min, Max)
 
-        local Percent = (Value - Min) / (Max - Min)
+        local Percent = 0
 
-        if Max == Min then
-            Percent = 0
+        if Max ~= Min then
+            Percent = (Value - Min) / (Max - Min)
         end
 
         Fill.Size = UDim2.new(Percent, 0, 1, 0)
@@ -1262,14 +1185,16 @@ local function CreateSlider(Parent, Config)
         UpdateSlider(NewValue, true)
     end
 
-    --==================================================
     -- INPUT / DRAG
-    --==================================================
 
     local DraggingSlider = false
     local ActiveInput = nil
 
     Track.InputBegan:Connect(function(Input)
+        if DraggingSlider then
+            return
+        end
+
         if Input.UserInputType == Enum.UserInputType.MouseButton1
             or Input.UserInputType == Enum.UserInputType.Touch then
 
@@ -1299,21 +1224,25 @@ local function CreateSlider(Parent, Config)
     end)
 
     UserInputService.InputEnded:Connect(function(Input)
-        if Input == ActiveInput then
+        if not DraggingSlider or not ActiveInput then
+            return
+        end
+
+        local IsMouseEnd =
+            ActiveInput.UserInputType == Enum.UserInputType.MouseButton1
+            and Input.UserInputType == Enum.UserInputType.MouseButton1
+
+        local IsTouchEnd =
+            ActiveInput.UserInputType == Enum.UserInputType.Touch
+            and Input == ActiveInput
+
+        if IsMouseEnd or IsTouchEnd then
             DraggingSlider = false
             ActiveInput = nil
         end
     end)
 
-    --==================================================
-    -- INITIAL VALUE
-    --==================================================
-
     UpdateSlider(Value, false)
-
-    --==================================================
-    -- RETURN
-    --==================================================
 
     return {
         Get = function()
@@ -1334,102 +1263,57 @@ end
 -- SYSTEM: CREATE KEYBIND
 --==================================================
 
-local UserInputService = game:GetService("UserInputService")
-
 local function CreateKeybind(Parent, Config)
-
     Config = Config or {}
 
     local SelectedKey = Config.Default or "None"
     local Listening = false
     local InputConnection
 
-    -- BASE
-    local Container = Instance.new("Frame")
-    Container.Name = "Keybind"
-    Container.Parent = Parent
-    Container.Size = UDim2.new(1, 0, 0, 0)
-    Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
-    Container.BorderSizePixel = 0
+    local Container = CreateCard(Parent, "Keybind")
 
-    Instance.new("UICorner", Container).CornerRadius =
-        UDim.new(0, 8)
-
-    local Stroke = Instance.new("UIStroke")
-    Stroke.Parent = Container
-    Stroke.Color = Color3.fromRGB(65, 65, 65)
-    Stroke.Thickness = 1
-
-    local Padding = Instance.new("UIPadding")
-    Padding.Parent = Container
-    Padding.PaddingTop = UDim.new(0, 9)
-    Padding.PaddingBottom = UDim.new(0, 9)
-    Padding.PaddingLeft = UDim.new(0, 11)
-    Padding.PaddingRight = UDim.new(0, 11)
-
-    local Layout = Instance.new("UIListLayout")
-    Layout.Parent = Container
-    Layout.SortOrder = Enum.SortOrder.LayoutOrder
-    Layout.Padding = UDim.new(0, 5)
-
-    -- MAIN ROW
     local Row = Instance.new("Frame")
     Row.Parent = Container
-    Row.Size = UDim2.new(1, 0, 0, 30)
+    Row.Size = UDim2.new(1, 0, 0, 29)
     Row.BackgroundTransparency = 1
     Row.LayoutOrder = 1
 
-    -- NAME
     local NameLabel = Instance.new("TextLabel")
     NameLabel.Parent = Row
     NameLabel.Size = UDim2.new(1, -85, 1, 0)
     NameLabel.BackgroundTransparency = 1
     NameLabel.Text = Config.Name or "Keybind"
-    NameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    NameLabel.TextSize = 12
+    NameLabel.TextColor3 = Colors.White
+    NameLabel.TextSize = 11
     NameLabel.Font = Enum.Font.GothamMedium
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-    -- KEY BOX
     local KeyBox = Instance.new("TextButton")
     KeyBox.Parent = Row
     KeyBox.Size = UDim2.new(0, 75, 0, 25)
     KeyBox.Position = UDim2.new(1, -75, 0.5, -12)
-    KeyBox.BackgroundColor3 = Color3.fromRGB(105, 105, 105)
+    KeyBox.BackgroundColor3 = Colors.Element
     KeyBox.BorderSizePixel = 0
     KeyBox.Text = SelectedKey == "None" and "..." or SelectedKey
-    KeyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-    KeyBox.TextSize = 11
+    KeyBox.TextColor3 = Colors.White
+    KeyBox.TextSize = 10
     KeyBox.Font = Enum.Font.GothamMedium
-    KeyBox.AutoButtonColor = true
+    KeyBox.AutoButtonColor = false
 
     Instance.new("UICorner", KeyBox).CornerRadius =
         UDim.new(0, 5)
 
-    -- DESCRIPTION
-    local Description
+    local KeyStroke = Instance.new("UIStroke")
+    KeyStroke.Color = Colors.CardStroke
+    KeyStroke.Thickness = 1
+    KeyStroke.Transparency = 0.3
+    KeyStroke.Parent = KeyBox
 
     if Config.Description == true then
-
-        Description = Instance.new("TextLabel")
-        Description.Parent = Container
-        Description.Size = UDim2.new(1, 0, 0, 0)
-        Description.AutomaticSize = Enum.AutomaticSize.Y
-        Description.BackgroundTransparency = 1
-        Description.Text = Config.Desc or ""
-        Description.TextColor3 = Color3.fromRGB(175, 175, 175)
-        Description.TextSize = 10
-        Description.Font = Enum.Font.Gotham
-        Description.TextWrapped = true
-        Description.TextXAlignment = Enum.TextXAlignment.Left
-        Description.LayoutOrder = 2
-
+        CreateDescription(Container, Config.Desc, 2)
     end
 
-    -- STOP LISTENING
     local function StopListening()
-
         Listening = false
 
         if InputConnection then
@@ -1439,25 +1323,33 @@ local function CreateKeybind(Parent, Config)
 
         KeyBox.Text = SelectedKey == "None" and "..." or SelectedKey
 
+        TweenService:Create(
+            KeyStroke,
+            TweenInfo.new(0.15),
+            {Color = Colors.CardStroke}
+        ):Play()
     end
 
-    -- START LISTENING
     local function StartListening()
-
         if Listening then
             StopListening()
             return
         end
 
         Listening = true
-        KeyBox.Text = "Press a key..."
+        KeyBox.Text = "Press key..."
+
+        TweenService:Create(
+            KeyStroke,
+            TweenInfo.new(0.15),
+            {Color = Colors.Blue}
+        ):Play()
 
         if InputConnection then
             InputConnection:Disconnect()
         end
 
-        InputConnection = UserInputService.InputBegan:Connect(function(Input, GameProcessed)
-
+        InputConnection = UserInputService.InputBegan:Connect(function(Input)
             if not Listening then
                 return
             end
@@ -1470,7 +1362,6 @@ local function CreateKeybind(Parent, Config)
                 return
             end
 
-            -- CANCEL
             if Input.KeyCode == Enum.KeyCode.Escape then
                 StopListening()
                 return
@@ -1483,17 +1374,11 @@ local function CreateKeybind(Parent, Config)
             if Config.Callback then
                 Config.Callback(SelectedKey)
             end
-
         end)
-
     end
 
-    -- CLICK
-    KeyBox.MouseButton1Click:Connect(function()
-        StartListening()
-    end)
+    KeyBox.Activated:Connect(StartListening)
 
-    -- RETURN
     local KeybindObject = {}
 
     function KeybindObject:Get()
@@ -1511,113 +1396,9 @@ local function CreateKeybind(Parent, Config)
     end
 
     return KeybindObject
-
 end
 
---==================================================
--- SYSTEM: CREATE BUTTON
--- FOOTAGESUS ICONS V2 | LUCIDE
---==================================================
 
-local function CreateButton(Parent, Config)
-
-    Config = Config or {}
-
-    -- BASE
-    local Container = Instance.new("TextButton")
-    Container.Name = "Button"
-    Container.Parent = Parent
-    Container.Size = UDim2.new(1, 0, 0, 0)
-    Container.AutomaticSize = Enum.AutomaticSize.Y
-    Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
-    Container.BorderSizePixel = 0
-    Container.Text = ""
-    Container.AutoButtonColor = false
-
-    Instance.new("UICorner", Container).CornerRadius =
-        UDim.new(0, 8)
-
-    local Stroke = Instance.new("UIStroke")
-    Stroke.Parent = Container
-    Stroke.Color = Color3.fromRGB(65, 65, 65)
-    Stroke.Thickness = 1
-
-    local Padding = Instance.new("UIPadding")
-    Padding.Parent = Container
-    Padding.PaddingTop = UDim.new(0, 9)
-    Padding.PaddingBottom = UDim.new(0, 9)
-    Padding.PaddingLeft = UDim.new(0, 11)
-    Padding.PaddingRight = UDim.new(0, 11)
-
-    local Layout = Instance.new("UIListLayout")
-    Layout.Parent = Container
-    Layout.SortOrder = Enum.SortOrder.LayoutOrder
-    Layout.Padding = UDim.new(0, 5)
-
-    -- MAIN ROW
-    local Row = Instance.new("Frame")
-    Row.Parent = Container
-    Row.Size = UDim2.new(1, 0, 0, 30)
-    Row.BackgroundTransparency = 1
-    Row.LayoutOrder = 1
-
-    -- NAME
-    local NameLabel = Instance.new("TextLabel")
-    NameLabel.Parent = Row
-    NameLabel.Size = UDim2.new(1, -45, 1, 0)
-    NameLabel.BackgroundTransparency = 1
-    NameLabel.Text = Config.Name or "Button"
-    NameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    NameLabel.TextSize = 12
-    NameLabel.Font = Enum.Font.GothamMedium
-    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
-
-    -- FOOTAGESUS ICON V2
-    local IconLabel = CreateIcon(
-        Row,
-        "mouse-pointer-click",
-        UDim2.new(0, 18, 0, 18),
-        UDim2.new(1, -27, 0.5, -9)
-    )
-
-    -- DESCRIPTION
-    if Config.Description == true then
-
-        local Description = Instance.new("TextLabel")
-        Description.Parent = Container
-        Description.Size = UDim2.new(1, 0, 0, 0)
-        Description.AutomaticSize = Enum.AutomaticSize.Y
-        Description.BackgroundTransparency = 1
-        Description.Text = Config.Desc or ""
-        Description.TextColor3 = Color3.fromRGB(175, 175, 175)
-        Description.TextSize = 10
-        Description.Font = Enum.Font.Gotham
-        Description.TextWrapped = true
-        Description.TextXAlignment = Enum.TextXAlignment.Left
-        Description.LayoutOrder = 2
-
-    end
-
-    -- HOVER
-    Container.MouseEnter:Connect(function()
-        Container.BackgroundColor3 = Color3.fromRGB(58, 58, 58)
-    end)
-
-    Container.MouseLeave:Connect(function()
-        Container.BackgroundColor3 = Color3.fromRGB(49, 49, 49)
-    end)
-
-    -- CLICK
-    Container.Activated:Connect(function()
-
-        if Config.Callback then
-            Config.Callback()
-        end
-
-    end)
-
-    return Container
-end
 
 --==================================================
 -- ABA: INFO
@@ -1649,7 +1430,7 @@ local SilentAimToggle = CreateToggle(Pages["Sheriff"], {
 local WalkSpeedDropdown = CreateDropdown(Pages["Sheriff"], {
     Name = "Walk Speed",
     Description = true,
-    Desc = "Select an option from the list.",
+    Desc = "Choose a visual preset.",
 
     Options = {
         "Stop",
@@ -1672,7 +1453,7 @@ local WalkSpeedSlider = CreateSlider(Pages["Sheriff"], {
     Name = "Walk Speed",
 
     Description = true,
-    Desc = "Aumenta a velocidade de seu personagem.",
+    Desc = "Visual slider example. It does not change your character's speed.",
 
     Min = 0,
     Max = 100,
@@ -1684,26 +1465,6 @@ local WalkSpeedSlider = CreateSlider(Pages["Sheriff"], {
     end
 })
 
-local TestKeybind = CreateKeybind(Pages["Settings"], {
-    Name = "Keybind",
-    Description = true,
-    Desc = "Escolha uma tecla do teclado.",
-    Default = "None",
-
-    Callback = function(Key)
-        print("Selected Key:", Key)
-    end
-})
-
-CreateButton(Pages["Settings"], {
-    Name = "Test Button",
-    Description = true,
-    Desc = "Clique para executar a ação.",
-
-    Callback = function()
-        print("Button clicked!")
-    end
-})
 --==================================================
 -- ABA: ESP
 --==================================================
@@ -1738,7 +1499,26 @@ CreateButton(Pages["Settings"], {
 -- ABA: SETTINGS
 --==================================================
 
--- Add future elements here.
+local TestKeybind = CreateKeybind(Pages["Settings"], {
+    Name = "Keybind",
+    Description = true,
+    Desc = "Choose a keyboard key.",
+    Default = "None",
+
+    Callback = function(Key)
+        print("Selected Key:", Key)
+    end
+})
+
+CreateButton(Pages["Settings"], {
+    Name = "Test Button",
+    Description = true,
+    Desc = "Click to execute the action.",
+
+    Callback = function()
+        print("Button clicked!")
+    end
+})
 
 --==================================================
 -- DRAG WINDOW
@@ -1782,14 +1562,15 @@ UserInputService.InputChanged:Connect(function(Input)
         return
     end
 
-    if DragInput.UserInputType == Enum.UserInputType.MouseButton1
-        and Input.UserInputType == Enum.UserInputType.MouseMovement then
+    local IsMouse =
+        DragInput.UserInputType == Enum.UserInputType.MouseButton1
+        and Input.UserInputType == Enum.UserInputType.MouseMovement
 
-        UpdateWindowDrag(Input)
+    local IsTouch =
+        DragInput.UserInputType == Enum.UserInputType.Touch
+        and Input == DragInput
 
-    elseif DragInput.UserInputType == Enum.UserInputType.Touch
-        and Input == DragInput then
-
+    if IsMouse or IsTouch then
         UpdateWindowDrag(Input)
     end
 end)
@@ -1802,6 +1583,8 @@ UserInputService.InputEnded:Connect(function(Input)
     if Input == DragInput then
         Dragging = false
         DragInput = nil
+        DragStart = nil
+        StartPosition = nil
     end
 end)
 
@@ -1876,14 +1659,15 @@ UserInputService.InputChanged:Connect(function(Input)
         return
     end
 
-    if FloatingDragInput.UserInputType == Enum.UserInputType.MouseButton1
-        and Input.UserInputType == Enum.UserInputType.MouseMovement then
+    local IsMouse =
+        FloatingDragInput.UserInputType == Enum.UserInputType.MouseButton1
+        and Input.UserInputType == Enum.UserInputType.MouseMovement
 
-        UpdateFloatingDrag(Input)
+    local IsTouch =
+        FloatingDragInput.UserInputType == Enum.UserInputType.Touch
+        and Input == FloatingDragInput
 
-    elseif FloatingDragInput.UserInputType == Enum.UserInputType.Touch
-        and Input == FloatingDragInput then
-
+    if IsMouse or IsTouch then
         UpdateFloatingDrag(Input)
     end
 end)
@@ -1896,6 +1680,8 @@ UserInputService.InputEnded:Connect(function(Input)
     if Input == FloatingDragInput then
         FloatingDragging = false
         FloatingDragInput = nil
+        FloatingDragStart = nil
+        FloatingStartPosition = nil
     end
 end)
 
@@ -1925,7 +1711,7 @@ for _, Position in ipairs(DotPositions) do
     local Dot = Instance.new("Frame")
     Dot.Size = UDim2.fromOffset(3, 3)
     Dot.Position = Position
-    Dot.BackgroundColor3 = Colors.White
+    Dot.BackgroundColor3 = Colors.Gray
     Dot.BorderSizePixel = 0
     Dot.ZIndex = 6
     Dot.Parent = ResizeHandle
@@ -1993,6 +1779,7 @@ UserInputService.InputEnded:Connect(function(Input)
     if Input == ResizeInput then
         Resizing = false
         ResizeInput = nil
+        ResizeStart = nil
     end
 end)
 
@@ -2096,7 +1883,7 @@ Question.BackgroundTransparency = 1
 Question.Text = "Quer mesmo fechar o Hub por completo?"
 Question.TextColor3 = Colors.White
 Question.Font = Enum.Font.GothamMedium
-Question.TextSize = 12
+Question.TextSize = 11
 Question.TextWrapped = true
 Question.ZIndex = 11
 Question.Parent = Modal
@@ -2108,7 +1895,7 @@ local function CreateModalButton(Text, Position, Color)
     Button.BackgroundColor3 = Color
     Button.Text = Text
     Button.TextColor3 = Colors.White
-    Button.Font = Enum.Font.GothamBold
+    Button.Font = Enum.Font.GothamMedium
     Button.TextSize = 11
     Button.AutoButtonColor = true
     Button.ZIndex = 11
