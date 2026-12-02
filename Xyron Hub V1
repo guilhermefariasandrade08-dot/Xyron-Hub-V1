@@ -1398,7 +1398,68 @@ local function CreateKeybind(Parent, Config)
     return KeybindObject
 end
 
+--==================================================
+-- BUTTON SYSTEM
+--==================================================
 
+local function CreateButton(Parent, Config)
+    Config = Config or {}
+
+    local Container = CreateCard(Parent, "Button")
+
+    local Layout = Container:FindFirstChildOfClass("UIListLayout")
+    if Layout then
+        Layout.Padding = UDim.new(0, 3)
+    end
+
+    local Row = Instance.new("Frame")
+    Row.Name = "ButtonRow"
+    Row.Parent = Container
+    Row.Size = UDim2.new(1, 0, 0, 24)
+    Row.BackgroundTransparency = 1
+    Row.LayoutOrder = 1
+
+    local NameLabel = Instance.new("TextLabel")
+    NameLabel.Parent = Row
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.Position = UDim2.fromOffset(8, 0)
+    NameLabel.Size = UDim2.new(1, -40, 1, 0)
+    NameLabel.Font = Enum.Font.GothamMedium
+    NameLabel.Text = Config.Name or "Button"
+    NameLabel.TextSize = 11
+    NameLabel.TextColor3 = Colors.White
+    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    NameLabel.ZIndex = 5
+
+    local IconLabel = CreateIcon("mouse-pointer-click", 16, Row)
+
+    if IconLabel then
+        IconLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+        IconLabel.Position = UDim2.new(1, -15, 0.5, 0)
+        IconLabel.ZIndex = 6
+    end
+
+    if Config.Description == true then
+        CreateDescription(Container, Config.Desc, 2)
+    end
+
+    local ClickButton = Instance.new("TextButton")
+    ClickButton.Parent = Container
+    ClickButton.BackgroundTransparency = 1
+    ClickButton.BorderSizePixel = 0
+    ClickButton.Size = UDim2.fromScale(1, 1)
+    ClickButton.Text = ""
+    ClickButton.ZIndex = 10
+    ClickButton.LayoutOrder = 10
+
+    ClickButton.MouseButton1Click:Connect(function()
+        if Config.Callback then
+            Config.Callback()
+        end
+    end)
+
+    return Container
+end
 
 --==================================================
 -- ABA: INFO
@@ -1465,6 +1526,26 @@ local WalkSpeedSlider = CreateSlider(Pages["Sheriff"], {
     end
 })
 
+CreateButton(Pages["Sheriff"], {
+    Name = "Test Button",
+    Description = true,
+    Desc = "Click to execute the function",
+    Callback = function()
+        print("Button clicked!")
+    end
+})
+
+local TestKeybind = CreateKeybind(Pages["Sheriff"], {
+    Name = "Keybind",
+    Description = true,
+    Desc = "Choose a keyboard key.",
+    Default = "None",
+
+    Callback = function(Key)
+        print("Selected Key:", Key)
+    end
+})
+
 --==================================================
 -- ABA: ESP
 --==================================================
@@ -1498,27 +1579,6 @@ local WalkSpeedSlider = CreateSlider(Pages["Sheriff"], {
 --==================================================
 -- ABA: SETTINGS
 --==================================================
-
-local TestKeybind = CreateKeybind(Pages["Settings"], {
-    Name = "Keybind",
-    Description = true,
-    Desc = "Choose a keyboard key.",
-    Default = "None",
-
-    Callback = function(Key)
-        print("Selected Key:", Key)
-    end
-})
-
-CreateButton(Pages["Settings"], {
-    Name = "Test Button",
-    Description = true,
-    Desc = "Click to execute the action.",
-
-    Callback = function()
-        print("Button clicked!")
-    end
-})
 
 --==================================================
 -- DRAG WINDOW
