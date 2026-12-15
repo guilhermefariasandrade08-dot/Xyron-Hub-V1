@@ -896,6 +896,91 @@ end)
 
 
 
+--==============================================================--
+-- 12. SISTEMA DE CARGOS COMPARTILHADO (MM2)
+--==============================================================--
+
+local NameESPConfig = {
+    Active = false,
+    Mode = "Simple", -- "Simple" ou "Customized"
+    IncludeSelf = false,
+}
+
+local NameESPList = {}
+local DadosCargos = {}
+local UltimaChecagemCargo = 0
+
+local function PegarCargos()
+    if tick() - UltimaChecagemCargo < 1 then return end
+    UltimaChecagemCargo = tick()
+
+    task.spawn(function()
+        local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+        if not R or not R:IsA("RemoteFunction") then return end
+
+        local ok, d = pcall(function()
+            return R:InvokeServer()
+        end)
+
+        if ok and type(d) == "table" then
+            DadosCargos = d
+        end
+    end)
+end
+
+local function JogadorParticipandoAtivo(playerObj)
+    if not playerObj or not playerObj.Parent then
+        return false
+    end
+
+    local char = playerObj.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not char or not hum or not hrp or hum.Health <= 0 then
+        return false
+    end
+
+    local aliveAttr = playerObj:GetAttribute("Alive")
+    if aliveAttr == false then
+        return false
+    end
+
+    local info = DadosCargos[playerObj.Name]
+    if type(info) == "table" then
+        if info.Killed or info.Dead then
+            return false
+        end
+        if info.Role == nil or info.Role == "" or info.Role == "None" or info.Role == "Lobby" or info.Role == "Spectator" then
+            return false
+        end
+        return true
+    end
+
+    return false
+end
+
+local function ObterCorCargo(nomeJogador)
+    local CorBranca = Color3.fromRGB(255, 255, 255)
+    local playerObj = Players:FindFirstChild(nomeJogador)
+    if not JogadorParticipandoAtivo(playerObj) then
+        return CorBranca
+    end
+
+    local Info = DadosCargos[nomeJogador]
+    if Info and not Info.Killed and not Info.Dead then
+        if Info.Role == "Murderer" then
+            return Color3.fromRGB(220, 50, 50)
+        elseif Info.Role == "Sheriff" then
+            return Color3.fromRGB(0, 85, 255)
+        elseif Info.Role == "Hero" then
+            return Color3.fromRGB(255, 215, 0)
+        elseif Info.Role == "Innocent" then
+            return Color3.fromRGB(60, 200, 80)
+        end
+    end
+
+    return CorBranca
+end
 
 --==============================================================--
 -- SISTEMA DE NAME ESP / BILLBOARD
@@ -1048,8 +1133,6 @@ Players.PlayerRemoving:Connect(function(p)
         NameESPList[p] = nil
     end
 end)
-
-
 
 --==============================================================--
 -- INTERFACE NAME ESP (ABA ESP)
