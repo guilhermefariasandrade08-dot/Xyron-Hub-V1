@@ -894,205 +894,162 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
+--==============================================================--
+--                SISTEMA DE NAME ESP / BILLBOARD               --
+--==============================================================--
 
+function LimparNameESP()
+    for _, espObj in pairs(NameESPList) do
+        if espObj and espObj.Parent then 
+            espObj:Destroy() 
+        end
+    end
+    table.clear(NameESPList)
+end
 
---==================================================
--- ESP | HIGHLIGHT / OUTLINE BLINDADO
---==================================================
-local ESPConfig = {
-    Active = false,
-    Mode = "Highlight",
-    IncludeMyPlayer = false,
-    Transparency = 0.5,
-}
+local function CriarBillboardPlayer(p)
+    if NameESPList[p] then 
+        NameESPList[p]:Destroy() 
+        NameESPList[p] = nil 
+    end
 
-local Highlights = {}
+    if not NameESPConfig.Active then return end
+    if p == Player and not NameESPConfig.IncludeSelf then return end
 
-local function LimparHighlight(player)
-    if Highlights[player] then
-        pcall(function()
-            Highlights[player]:Destroy()
+    local char = p.Character
+    if not char or not char:FindFirstChild("Head") then return end
+
+    local head = char.Head
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "WalkNyx_NameESP"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.ResetOnSpawn = false
+
+    if NameESPConfig.Mode == "Simple" then
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "NameLabel"
+        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = p.Name
+        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextSize = 14
+        nameLabel.Font = Enum.Font.SourceSansBold
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.Parent = billboard
+
+    elseif NameESPConfig.Mode == "Customized" then
+        local container = Instance.new("Frame")
+        container.Name = "CustomContainer"
+        container.Size = UDim2.new(0, 0, 0, 30)
+        container.Position = UDim2.new(0.5, 0, 0.5, 0)
+        container.AnchorPoint = Vector2.new(0.5, 0.5)
+        container.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        container.BackgroundTransparency = 0.3
+        container.BorderSizePixel = 0
+        container.Parent = billboard
+
+        local uiCorner = Instance.new("UICorner")
+        uiCorner.CornerRadius = UDim.new(1, 0)
+        uiCorner.Parent = container
+
+        local avatarCircle = Instance.new("ImageLabel")
+        avatarCircle.Name = "AvatarCircle"
+        avatarCircle.Size = UDim2.new(0, 24, 0, 24)
+        avatarCircle.Position = UDim2.new(0, 3, 0.5, 0)
+        avatarCircle.AnchorPoint = Vector2.new(0, 0.5)
+        avatarCircle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+        avatarCircle.Parent = container
+
+        local avatarCorner = Instance.new("UICorner")
+        avatarCorner.CornerRadius = UDim.new(1, 0)
+        avatarCorner.Parent = avatarCircle
+
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "CustomNameLabel"
+        nameLabel.Size = UDim2.new(0, 0, 1, 0)
+        nameLabel.Position = UDim2.new(0, 32, 0, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = p.Name
+        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextSize = 13
+        nameLabel.Font = Enum.Font.GothamBold
+        nameLabel.AutomaticSize = Enum.AutomaticSize.X
+        nameLabel.Parent = container
+
+        task.spawn(function()
+            task.wait(0.05)
+            if container and nameLabel then 
+                container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28) 
+            end
         end)
-        Highlights[player] = nil
-    end
-end
-
-local function LimparTodosHighlights()
-    for player, highlight in pairs(Highlights) do
-        if highlight then
-            pcall(function()
-                highlight:Destroy()
-            end)
-        end
-        Highlights[player] = nil
-    end
-end
-
-local function PegarCorSegura(player)
-    if typeof(ObterCorCargo) == "function" then
-        local ok, cor = pcall(ObterCorCargo, player.Name)
-        if ok and cor then
-            return cor
-        end
     end
 
-    return Color3.fromRGB(255, 255, 255)
-end
-
-local function AtualizarHighlight(player, char)
-    local cor = PegarCorSegura(player)
-    local highlight = Highlights[player]
-
-    if not highlight or highlight.Parent ~= char then
-        LimparHighlight(player)
-
-        local ok, newHighlight = pcall(function()
-            local h = Instance.new("Highlight")
-            h.Name = "Xyron_ESP"
-            h.Adornee = char
-            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-            h.Parent = char
-            return h
-        end)
-
-        if not ok or not newHighlight then
-            return
-        end
-
-        highlight = newHighlight
-        Highlights[player] = highlight
-    end
-
-    pcall(function()
-        highlight.FillColor = cor
-        highlight.OutlineColor = cor
-
-        if ESPConfig.Mode == "Highlight" then
-            highlight.FillTransparency = ESPConfig.Transparency
-            highlight.OutlineTransparency = 1
-        else
-            highlight.FillTransparency = 1
-            highlight.OutlineTransparency = ESPConfig.Transparency
-        end
-    end)
+    billboard.Parent = head
+    NameESPList[p] = billboard
 end
 
 RunService.RenderStepped:Connect(function()
-    if not ESPConfig.Active then
-        LimparTodosHighlights()
+    if not NameESPConfig.Active then
+        LimparNameESP()
         return
     end
 
-    if typeof(PegarCargos) == "function" then
-        pcall(PegarCargos)
-    end
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        local ehEu = player == LocalPlayer
-
-        if ehEu and not ESPConfig.IncludeMyPlayer then
-            LimparHighlight(player)
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == Player and not NameESPConfig.IncludeSelf then
+            if NameESPList[p] then 
+                NameESPList[p]:Destroy() 
+                NameESPList[p] = nil 
+            end
             continue
         end
 
-        local char = player.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
 
-        if not char or not hum or hum.Health <= 0 then
-            LimparHighlight(player)
-            continue
+            if hum and hum.Health > 0 and hrp then
+                local billboard = NameESPList[p]
+                local novaCor = ObterCorCargo(p.Name)
+
+                -- Se não existe ou foi limpo pela mudança do dropdown, recria na hora
+                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
+                    CriarBillboardPlayer(p)
+                else
+                    -- Atualiza a cor em tempo real instantaneamente
+                    if NameESPConfig.Mode == "Simple" then
+                        local lbl = billboard:FindFirstChild("NameLabel")
+                        if lbl then lbl.TextColor3 = novaCor end
+                    elseif NameESPConfig.Mode == "Customized" then
+                        local cont = billboard:FindFirstChild("CustomContainer")
+                        if cont then
+                            local lbl = cont:FindFirstChild("CustomNameLabel")
+                            if lbl then lbl.TextColor3 = novaCor end
+                        end
+                    end
+                end
+            else
+                if NameESPList[p] then 
+                    NameESPList[p]:Destroy() 
+                    NameESPList[p] = nil 
+                end
+            end
         end
-
-        AtualizarHighlight(player, char)
     end
 end)
 
-Players.PlayerRemoving:Connect(function(player)
-    LimparHighlight(player)
+Players.PlayerRemoving:Connect(function(p)
+    if NameESPList[p] then
+        NameESPList[p]:Destroy()
+        NameESPList[p] = nil
+    end
 end)
 
-LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(0.3)
-    LimparHighlight(LocalPlayer)
-end)
 
---==================================================
--- INTERFACE
---==================================================
-local HighlightSection = Tabs.ESP:Section({
-    Title = "Highlight / Outline",
-    Desc = "Configura o contorno dos jogadores.",
-    Box = true,
-    BoxBorder = true,
-    Opened = true,
-})
-
-HighlightSection:Dropdown({
-    Title = "Modo",
-    Desc = "Escolha Highlight ou Outline.",
-    Values = { "Highlight", "Outline" },
-    Value = "Highlight",
-    Callback = function(value)
-        ESPConfig.Mode = value
-
-        if value == "Outline" then
-            if TransparencySlider and TransparencySlider.Lock then
-                pcall(function()
-                    TransparencySlider:Lock()
-                end)
-            end
-        else
-            if TransparencySlider and TransparencySlider.Unlock then
-                pcall(function()
-                    TransparencySlider:Unlock()
-                end)
-            end
-        end
-    end,
-})
-
-HighlightSection:Dropdown({
-    Title = "Meu Jogador",
-    Desc = "Inclui ou não você no ESP.",
-    Values = { "Não incluir", "Incluir" },
-    Value = "Não incluir",
-    Callback = function(value)
-        ESPConfig.IncludeMyPlayer = value == "Incluir"
-
-        if not ESPConfig.IncludeMyPlayer then
-            LimparHighlight(LocalPlayer)
-        end
-    end,
-})
-
-HighlightSection:Toggle({
-    Title = "Ativar ESP",
-    Desc = "Liga ou desliga o Highlight / Outline.",
-    Value = false,
-    Callback = function(value)
-        ESPConfig.Active = value
-
-        if not value then
-            LimparTodosHighlights()
-        end
-    end,
-})
-
-local TransparencySlider = HighlightSection:Slider({
-    Title = "Transparência",
-    Desc = "Define a transparência do Highlight.",
-    Step = 0.05,
-    Value = {
-        Min = 0,
-        Max = 1,
-        Default = 0.5,
-    },
-    IsTooltip = true,
-    IsTextbox = true,
-    Callback = function(value)
-        ESPConfig.Transparency = value
-    end,
-})
 
 
 
