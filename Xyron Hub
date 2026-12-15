@@ -896,6 +896,168 @@ end)
 
 
 
+--==================================================
+-- ESP | HIGHLIGHT / OUTLINE (SEM OBTER CARGO)
+--==================================================
+local ESPConfig = {
+    Active = false,
+    Mode = "Highlight",
+    IncludeMyPlayer = false,
+    Transparency = 0.5,
+    Cor = Color3.fromRGB(255, 40, 40),
+}
+
+local Highlights = {}
+
+local function LimparHighlight(player)
+    if Highlights[player] then
+        Highlights[player]:Destroy()
+        Highlights[player] = nil
+    end
+end
+
+local function LimparTodosHighlights()
+    for player, highlight in pairs(Highlights) do
+        if highlight then
+            highlight:Destroy()
+        end
+        Highlights[player] = nil
+    end
+end
+
+local function AtualizarHighlight(player, char)
+    local highlight = Highlights[player]
+
+    if not highlight or highlight.Parent ~= char then
+        LimparHighlight(player)
+
+        highlight = Instance.new("Highlight")
+        highlight.Name = "Xyron_ESP"
+        highlight.Adornee = char
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.Parent = char
+
+        Highlights[player] = highlight
+    end
+
+    highlight.FillColor = ESPConfig.Cor
+    highlight.OutlineColor = ESPConfig.Cor
+
+    if ESPConfig.Mode == "Highlight" then
+        highlight.FillTransparency = ESPConfig.Transparency
+        highlight.OutlineTransparency = 1
+    else
+        highlight.FillTransparency = 1
+        highlight.OutlineTransparency = ESPConfig.Transparency
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if not ESPConfig.Active then
+        LimparTodosHighlights()
+        return
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        local ehEu = player == LocalPlayer
+
+        if ehEu and not ESPConfig.IncludeMyPlayer then
+            LimparHighlight(player)
+            continue
+        end
+
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        if not char or not hum or hum.Health <= 0 then
+            LimparHighlight(player)
+            continue
+        end
+
+        AtualizarHighlight(player, char)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    LimparHighlight(player)
+end)
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.3)
+    LimparHighlight(LocalPlayer)
+end)
+
+--==================================================
+-- INTERFACE
+--==================================================
+local HighlightSection = Tabs.ESP:Section({
+    Title = "Highlight / Outline",
+    Desc = "Configura o contorno dos jogadores.",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+
+HighlightSection:Dropdown({
+    Title = "Modo",
+    Desc = "Escolha Highlight ou Outline.",
+    Values = { "Highlight", "Outline" },
+    Value = "Highlight",
+    Callback = function(value)
+        ESPConfig.Mode = value
+
+        if value == "Outline" then
+            TransparencySlider:Lock()
+            TransparencySlider:SetDesc("Apenas linha ativa.")
+        else
+            TransparencySlider:Unlock()
+            TransparencySlider:SetDesc("Define a transparência do preenchimento.")
+        end
+    end,
+})
+
+HighlightSection:Dropdown({
+    Title = "Meu Jogador",
+    Desc = "Inclui ou não você no ESP.",
+    Values = { "Não incluir", "Incluir" },
+    Value = "Não incluir",
+    Callback = function(value)
+        ESPConfig.IncludeMyPlayer = value == "Incluir"
+
+        if not ESPConfig.IncludeMyPlayer then
+            LimparHighlight(LocalPlayer)
+        end
+    end,
+})
+
+HighlightSection:Toggle({
+    Title = "Ativar ESP",
+    Desc = "Liga ou desliga o Highlight / Outline.",
+    Value = false,
+    Callback = function(value)
+        ESPConfig.Active = value
+
+        if not value then
+            LimparTodosHighlights()
+        end
+    end,
+})
+
+local TransparencySlider = HighlightSection:Slider({
+    Title = "Transparência",
+    Desc = "Define a transparência do Highlight.",
+    Step = 0.05,
+    Value = {
+        Min = 0,
+        Max = 1,
+        Default = 0.5,
+    },
+    IsTooltip = true,
+    IsTextbox = true,
+    Callback = function(value)
+        ESPConfig.Transparency = value
+    end,
+})
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
