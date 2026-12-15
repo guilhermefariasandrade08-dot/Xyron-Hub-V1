@@ -895,6 +895,323 @@ LogService.MessageOut:Connect(function(message, messageType)
 end)
 
 
+-- =========================================================================
+-- 🏷️ NAME ESP / BILLBOARD SYSTEM
+-- =========================================================================
+
+local NameESPConfig = {
+    Active = false,
+    Mode = "Simple", -- "Simple" ou "Customized"
+    IncludeSelf = false,
+}
+
+local NameESP_CargosCache = {}
+local NameESP_UltimaChecagem = 0
+local NameESP_Atualizando = false
+local NameESPList = {}
+
+local NameESP_RoleColors = {
+    Murderer = Color3.fromRGB(255, 45, 45),
+    Sheriff = Color3.fromRGB(55, 145, 255),
+    Hero = Color3.fromRGB(255, 215, 0),
+    Innocent = Color3.fromRGB(50, 230, 120),
+    Default = Color3.fromRGB(255, 255, 255),
+}
+
+local function NameESP_PegarCargos()
+    if NameESP_Atualizando then return end
+    if tick() - NameESP_UltimaChecagem < 2 then return end
+
+    NameESP_UltimaChecagem = tick()
+    NameESP_Atualizando = true
+
+    task.spawn(function()
+        pcall(function()
+            local remote = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+            if remote and remote:IsA("RemoteFunction") then
+                local ok, dados = pcall(function()
+                    return remote:InvokeServer()
+                end)
+                if ok and type(dados) == "table" then
+                    NameESP_CargosCache = dados
+                end
+            end
+        end)
+        NameESP_Atualizando = false
+    end)
+end
+
+local function ObterCorCargoNameESP(playerObj)
+    if not playerObj then
+        return NameESP_RoleColors.Default
+    end
+
+    local okAttr, attrRole = pcall(function()
+        return playerObj:GetAttribute("Role")
+    end)
+    if okAttr and type(attrRole) == "string" and NameESP_RoleColors[attrRole] then
+        return NameESP_RoleColors[attrRole]
+    end
+
+    local info = NameESP_CargosCache[playerObj.Name]
+    if type(info) == "table" and type(info.Role) == "string" and NameESP_RoleColors[info.Role] then
+        return NameESP_RoleColors[info.Role]
+    end
+
+    local char = playerObj.Character
+    local backpack = playerObj:FindFirstChild("Backpack")
+    if (char and char:FindFirstChild("Knife")) or (backpack and backpack:FindFirstChild("Knife")) then
+        return NameESP_RoleColors.Murderer
+    end
+    if (char and char:FindFirstChild("Gun")) or (backpack and backpack:FindFirstChild("Gun")) then
+        return NameESP_RoleColors.Sheriff
+    end
+
+    return NameESP_RoleColors.Innocent
+end
+
+local function LimparNameESP()
+    for _, espObj in pairs(NameESPList) do
+        if espObj then
+            pcall(function()
+                espObj:Destroy()
+            end)
+        end
+    end
+    table.clear(NameESPList)
+end
+
+local function CriarBillboardPlayer(p)
+    if NameESPList[p] then
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
+        NameESPList[p] = nil
+    end
+
+    if not NameESPConfig.Active then return end
+    if p == LocalPlayer and not NameESPConfig.IncludeSelf then return end
+
+    local char = p.Character
+    local head = char and char:FindFirstChild("Head")
+    if not head or not head:IsA("BasePart") then return end
+
+    local okCreate, billboard = pcall(function()
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "XyronHub_NameESP"
+        bb.Adornee = head
+        bb.Size = UDim2.new(0, 220, 0, 46)
+        bb.StudsOffset = Vector3.new(0, 2.5, 0)
+        bb.AlwaysOnTop = true
+        bb.ResetOnSpawn = false
+
+        local cor = ObterCorCargoNameESP(p)
+
+        if NameESPConfig.Mode == "Simple" then
+            local nameLabel = Instance.new("TextLabel")
+            nameLabel.Name = "NameLabel"
+            nameLabel.Size = UDim2.new(1, 0, 1, 0)
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.Text = p.Name
+            nameLabel.TextColor3 = cor
+            nameLabel.TextSize = 14
+            nameLabel.Font = Enum.Font.SourceSansBold
+            nameLabel.TextStrokeTransparency = 0
+            nameLabel.Parent = bb
+        else
+            local container = Instance.new("Frame")
+            container.Name = "CustomContainer"
+            container.Size = UDim2.new(0, 0, 0, 30)
+            container.Position = UDim2.new(0.5, 0, 0.5, 0)
+            container.AnchorPoint = Vector2.new(0.5, 0.5)
+            container.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+            container.BackgroundTransparency = 0.3
+            container.BorderSizePixel = 0
+            container.Parent = bb
+
+            local uiCorner = Instance.new("UICorner")
+            uiCorner.CornerRadius = UDim.new(1, 0)
+            uiCorner.Parent = container
+
+            local avatarCircle = Instance.new("ImageLabel")
+            avatarCircle.Name = "AvatarCircle"
+            avatarCircle.Size = UDim2.new(0, 24, 0, 24)
+            avatarCircle.Position = UDim2.new(0, 3, 0.5, 0)
+            avatarCircle.AnchorPoint = Vector2.new(0, 0.5)
+            avatarCircle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+            avatarCircle.Parent = container
+
+            local avatarCorner = Instance.new("UICorner")
+            avatarCorner.CornerRadius = UDim.new(1, 0)
+            avatarCorner.Parent = avatarCircle
+
+            local nameLabel = Instance.new("TextLabel")
+            nameLabel.Name = "CustomNameLabel"
+            nameLabel.Size = UDim2.new(0, 0, 1, 0)
+            nameLabel.Position = UDim2.new(0, 32, 0, 0)
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.Text = p.Name
+            nameLabel.TextColor3 = cor
+            nameLabel.TextSize = 13
+            nameLabel.Font = Enum.Font.GothamBold
+            nameLabel.AutomaticSize = Enum.AutomaticSize.X
+            nameLabel.Parent = container
+
+            task.spawn(function()
+                task.wait(0.05)
+                if container and container.Parent and nameLabel and nameLabel.Parent then
+                    container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28)
+                end
+            end)
+        end
+
+        bb.Parent = head
+        return bb
+    end)
+
+    if okCreate and billboard then
+        NameESPList[p] = billboard
+    end
+end
+
+local function AtualizarTodosNameESP()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer and not NameESPConfig.IncludeSelf then
+            if NameESPList[p] then
+                pcall(function()
+                    NameESPList[p]:Destroy()
+                end)
+                NameESPList[p] = nil
+            end
+            continue
+        end
+
+        local char = p.Character
+        local head = char and char:FindFirstChild("Head")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+        if head and hum and hum.Health > 0 and hrp then
+            local billboard = NameESPList[p]
+            local novaCor = ObterCorCargoNameESP(p)
+
+            if not billboard or billboard.Parent ~= head then
+                CriarBillboardPlayer(p)
+            else
+                pcall(function()
+                    if NameESPConfig.Mode == "Simple" then
+                        local lbl = billboard:FindFirstChild("NameLabel")
+                        if lbl then
+                            lbl.TextColor3 = novaCor
+                        end
+                    else
+                        local cont = billboard:FindFirstChild("CustomContainer")
+                        if cont then
+                            local lbl = cont:FindFirstChild("CustomNameLabel")
+                            if lbl then
+                                lbl.TextColor3 = novaCor
+                            end
+                        end
+                    end
+                end)
+            end
+        elseif NameESPList[p] then
+            pcall(function()
+                NameESPList[p]:Destroy()
+            end)
+            NameESPList[p] = nil
+        end
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if not NameESPConfig.Active then
+        LimparNameESP()
+        return
+    end
+
+    NameESP_PegarCargos()
+    AtualizarTodosNameESP()
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if NameESPList[p] then
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
+        NameESPList[p] = nil
+    end
+end)
+
+pcall(function()
+    if not Tabs or not Tabs.ESP then return end
+
+    local NameESPSection = Tabs.ESP:Section({
+        Title = "Name ESP",
+        Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if not NameESPSection then return end
+
+    NameESPSection:Dropdown({
+        Title = "Name Style",
+        Desc = "Escolha entre Simple ou Customized.",
+        Values = { "Simple", "Customized" },
+        Value = NameESPConfig.Mode,
+        Callback = function(Value)
+            NameESPConfig.Mode = Value
+            if NameESPConfig.Active then
+                LimparNameESP()
+                AtualizarTodosNameESP()
+            end
+        end,
+    })
+
+    NameESPSection:Toggle({
+        Title = "Enable Name ESP",
+        Desc = "Liga ou desliga o Name ESP nos jogadores.",
+        Value = false,
+        Callback = function(Value)
+            NameESPConfig.Active = Value
+            if not Value then
+                LimparNameESP()
+            else
+                AtualizarTodosNameESP()
+            end
+        end,
+    })
+
+    NameESPSection:Button({
+        Title = "Refresh Name ESP",
+        Desc = "Recria os nomes na hora.",
+        Icon = "refresh-cw",
+        Callback = function()
+            LimparNameESP()
+            if NameESPConfig.Active then
+                AtualizarTodosNameESP()
+            end
+            if type(Notify) == "function" then
+                Notify("Name ESP", "Name ESP refreshed!", "check")
+            end
+        end,
+    })
+
+    NameESPSection:Button({
+        Title = "Clear Name ESP",
+        Desc = "Remove todos os nomes da tela.",
+        Icon = "trash-2",
+        Callback = function()
+            LimparNameESP()
+            if type(Notify) == "function" then
+                Notify("Name ESP", "Name ESP cleared!", "trash-2")
+            end
+        end,
+    })
+end)
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
