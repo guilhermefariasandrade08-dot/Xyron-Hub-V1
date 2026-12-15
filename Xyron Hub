@@ -5,7 +5,7 @@
 
 
 --==================================================
--- 01. CARREGAMENTO DA BIBLIOTECA
+-- 01. LOADING LIBRARY
 --==================================================
 
 local Version = "1.6.66"
@@ -17,7 +17,7 @@ local WindUI = loadstring(game:HttpGet(
 
 
 --==================================================
--- 02. SERVIÇOS E CONFIGURAÇÕES
+-- 02. SERVICES AND CONFIGURATIONS
 --==================================================
 
 local Players = game:GetService("Players")
@@ -60,7 +60,7 @@ local FloatingButtonTheme = "Dark"
 
 
 --==================================================
--- 03. CORES E IMAGENS
+-- 03. COLORS AND IMAGES
 --==================================================
 
 local WHITE = Color3.fromRGB(255,255,255)
@@ -78,18 +78,18 @@ local BackgroundImages = {
     ["None"] = nil,
 
     ["Xyron Hub"] = "rbxassetid://104841770128527",
-    ["Imagem 1"] = "rbxassetid://108415753563589",
-    ["Imagem 2"] = "rbxassetid://85221317864464",
-    ["Imagem 3"] = "rbxassetid://89179755130648",
-    ["Imagem 4"] = "rbxassetid://129579114713968",
-    ["Imagem 5"] = "rbxassetid://95753350199160",
+    ["Image 1"] = "rbxassetid://108415753563589",
+    ["Image 2"] = "rbxassetid://85221317864464",
+    ["Image 3"] = "rbxassetid://89179755130648",
+    ["Image 4"] = "rbxassetid://129579114713968",
+    ["Image 5"] = "rbxassetid://95753350199160",
 }
 
 local SelectedBackground = "Xyron Hub"
 
 
 --==================================================
--- 04. TEMAS DA INTERFACE
+-- 04. INTERFACE THEMES
 --==================================================
 
 local Themes = {
@@ -155,7 +155,7 @@ end
 
 
 --==================================================
--- 05. CRIAÇÃO DA JANELA
+-- 05. WINDOW CREATION
 --==================================================
 
 local Window = WindUI:CreateWindow({
@@ -213,7 +213,7 @@ local Window = WindUI:CreateWindow({
 
 
 --==================================================
--- 06. BOTÃO NATIVO E ANIMAÇÃO
+-- 06. NATIVE BUTTON AND ANIMATION
 --==================================================
 
 local function GetNativeButtonGradient()
@@ -318,7 +318,7 @@ end)
 
 
 --==================================================
--- 07. IDENTIFICAÇÃO DA JANELA
+-- 07. WINDOW TAGS
 --==================================================
 
 Window:Tag({
@@ -337,7 +337,7 @@ Window:Tag({
 
 
 --==================================================
--- 08. CRIAÇÃO DAS ABAS
+-- 08. TABS CREATION
 --==================================================
 
 local Tabs = {}
@@ -389,7 +389,7 @@ Tabs.Settings = Window:Tab({
 
 
 --==================================================
--- 09. VARIÁVEIS GLOBAIS DO HUB
+-- 09. GLOBAL HUB VARIABLES
 --==================================================
 
 local ThemeDropdown
@@ -412,7 +412,7 @@ local NotificationControls = {}
 
 
 --==================================================
--- 10. SISTEMA DE NOTIFICAÇÕES
+-- 10. NOTIFICATION SYSTEM
 --==================================================
 
 local function Notify(title, content, icon)
@@ -455,7 +455,7 @@ end
 
 
 --==================================================
--- 11. SISTEMA DE FUNDO
+-- 11. BACKGROUND SYSTEM
 --==================================================
 
 local function ApplyBackgroundTransparency()
@@ -516,7 +516,7 @@ local function ApplyBackgroundImage(imageName)
 
             Notify(
                 "Background Applied",
-                imageName .. " selecionada!",
+                imageName .. " applied!",
                 "image"
             )
 
@@ -545,7 +545,7 @@ end
 
 
 --==================================================
--- 12. SISTEMA DO CONSOLE
+-- 12. CONSOLE SYSTEM
 --==================================================
 
 local function ClearConsole()
@@ -629,7 +629,7 @@ end
 
 
 --==================================================
--- 13. MONITORAMENTO DE DESEMPENHO
+-- 13. PERFORMANCE MONITORING
 --==================================================
 
 local function GetPing()
@@ -655,7 +655,7 @@ end)
 
 
 --==================================================
--- 14. MONITORAMENTO DE JOGADORES
+-- 14. PLAYER MONITORING
 --==================================================
 
 Players.PlayerAdded:Connect(function(player)
@@ -664,7 +664,7 @@ Players.PlayerAdded:Connect(function(player)
 
         Notify(
             "Player Joined",
-            player.Name .. " entrou no servidor.",
+            player.Name .. " joined the server.",
             "user-plus"
         )
 
@@ -677,7 +677,7 @@ Players.PlayerRemoving:Connect(function(player)
 
         Notify(
             "Player Left",
-            player.Name .. " saiu do servidor.",
+            player.Name .. " left the server.",
             "user-minus"
         )
 
@@ -686,7 +686,7 @@ end)
 
 
 --==================================================
--- 15. ATUALIZAÇÃO DAS INFORMAÇÕES
+-- 15. INFO UPDATES
 --==================================================
 
 task.spawn(function()
@@ -765,11 +765,12 @@ end)
 
 
 --==================================================
--- 16. ABA INFORMATION
+-- 16. INFORMATION TAB
 --==================================================
 
 local HubInfo = Tabs.Informations:Section({
     Title = "Hub Information",
+    Desc = "Informações gerais do Hub.",
     Box = true,
     BoxBorder = true,
     Opened = true,
@@ -812,11 +813,12 @@ SessionInfo = HubInfo:Paragraph({
 
 
 --==================================================
--- ABA INFORMATION: SERVER
+-- INFORMATION TAB: SERVER
 --==================================================
 
 local ServerInfo = Tabs.Informations:Section({
     Title = "Server",
+    Desc = "Detalhes do servidor atual.",
     Box = true,
     BoxBorder = true,
     Opened = true,
@@ -839,7 +841,7 @@ ServerInfo:Paragraph({
 
 
 --==================================================
--- ABA INFORMATION: PERFORMANCE
+-- INFORMATION TAB: PERFORMANCE
 --==================================================
 
 local Performance = Tabs.Informations:Section({
@@ -872,7 +874,7 @@ SendInfo = Performance:Paragraph({
 
 
 --==================================================
--- ABA INFORMATION: CONSOLE
+-- INFORMATION TAB: CONSOLE
 --==================================================
 
 ConsoleSection = Tabs.Informations:Section({
@@ -892,9 +894,8 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
-
 -- =========================================================================
--- 🌾 SISTEMA DE AUTO FARM DE COINS (Sem Erros de Console)
+-- 🌾 COIN AUTO FARM LOGIC (Clean Console)
 -- =========================================================================
 
 local CONFIG_FARM = {
@@ -902,7 +903,7 @@ local CONFIG_FARM = {
     Speed = 22,
     MaxDistance = 500,
     MurdererDangerRadius = 25,
-    Posture = "Levantado",
+    Posture = "Standing",
     FullDestination = "Lobby",
 }
 
@@ -926,40 +927,10 @@ local cachedCoinContainer = nil
 local HitboxOriginal = {}
 local StoppedUntilNewRound = false
 local bagFullByEvent = false
+local BolsaCheia = false
+local TeleportadoParaDestinoBolsaCheia = false
 local lastBagCheck = 0
 local lastBagCheckResult = false
-
-local FARM_MAP_POSITIONS = {
-    ["Spaceship"]        = Vector3.new(-80.54, 270.30, 9101.09),
-    ["Mineshaft"]        = Vector3.new(-49.44, 301.91, 8900.25),
-    ["Mansion2"]         = Vector3.new(75.37, 277.62, 8987.54),
-    ["Hotel2014"]        = Vector3.new(414.55, 7.59, 722.01),
-    ["Factory"]          = Vector3.new(-62.90, 291.94, 8961.11),
-    ["House2"]           = Vector3.new(40.27, 264.20, 9057.93),
-    ["MilBase"]          = Vector3.new(-22.30, 242.23, 9109.38),
-    ["BioLab"]           = Vector3.new(552.83, 283.26, 9677.74),
-    ["Hospital2014"]     = Vector3.new(458.15, 7.59, 436.82),
-    ["PoliceStation"]    = Vector3.new(11.45, 288.95, 8928.50),
-    ["ResearchFacility"] = Vector3.new(-73.92, 287.35, 8922.85),
-    ["Office3"]          = Vector3.new(550.27, 562.75, 40.65),
-    ["Office2014"]       = Vector3.new(558.72, 3.90, 626.95),
-    ["Bank2"]            = Vector3.new(-0.57, 311.13, 9022.47),
-    ["Workplace"]        = Vector3.new(-58.88, 291.47, 9055.98),
-}
-
-local function ObterMapaAtualParaFarm()
-    for MapName in pairs(FARM_MAP_POSITIONS) do
-        if workspace:FindFirstChild(MapName, true) then return MapName end
-    end
-    local CoinContainer = workspace:FindFirstChild("CoinContainer", true)
-    if CoinContainer then
-        local ParentFolder = CoinContainer.Parent
-        if ParentFolder and ParentFolder ~= workspace and FARM_MAP_POSITIONS[ParentFolder.Name] then
-            return ParentFolder.Name
-        end
-    end
-    return nil
-end
 
 local function GetMurderer()
     for _, p in ipairs(Players:GetPlayers()) do
@@ -981,6 +952,8 @@ local function ResetFarmState()
     table.clear(HitboxOriginal)
     StoppedUntilNewRound = false
     bagFullByEvent = false
+    BolsaCheia = false
+    TeleportadoParaDestinoBolsaCheia = false
     RestaurarColisoes()
     local c = LocalPlayer and LocalPlayer.Character
     local hum = c and c:FindFirstChildOfClass("Humanoid")
@@ -1000,7 +973,9 @@ task.spawn(function()
                 remote.OnClientEvent:Connect(function(collector, current, maximum)
                     if collector == LocalPlayer or (typeof(collector) == "string" and collector == LocalPlayer.Name) then
                         if tonumber(current) and tonumber(maximum) then
-                            bagFullByEvent = (tonumber(current) >= tonumber(maximum))
+                            local cheia = (tonumber(current) >= tonumber(maximum))
+                            bagFullByEvent = cheia
+                            BolsaCheia = cheia
                             if bagFullByEvent then StoppedUntilNewRound = true end
                         end
                     end
@@ -1011,7 +986,10 @@ task.spawn(function()
 end)
 
 local function CheckBagFullText()
-    if bagFullByEvent then return true end
+    if bagFullByEvent or BolsaCheia then
+        BolsaCheia = true
+        return true
+    end
     local now = os.clock()
     if now - lastBagCheck < 0.3 then return lastBagCheckResult end
     lastBagCheck = now
@@ -1027,13 +1005,27 @@ local function CheckBagFullText()
             local text = string.lower(gui.Text)
             if (string.find(text, "bag") and string.find(text, "full")) or
                string.find(text, "full coin") or string.find(text, "max coins") or
-               (string.find(text, "saco") and string.find(text, "cheio")) then
+               (string.find(text, "saco") and string.find(text, "cheio")) or
+               (string.find(text, "bolsa") and string.find(text, "cheia")) then
                 lastBagCheckResult = true
+                BolsaCheia = true
                 return true
             end
         end
     end
     lastBagCheckResult = false
+    return false
+end
+
+local function EstaNoLobbyFisico(char)
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return true end
+    if workspace:FindFirstChild("Lobby") then
+        local lobbyPos = workspace.Lobby:GetPivot().Position
+        if (hrp.Position - lobbyPos).Magnitude < 100 then
+            return true
+        end
+    end
     return false
 end
 
@@ -1046,20 +1038,8 @@ local function InGame()
     if aliveAttr ~= nil and aliveAttr == false then return false end
     local coinContainer = workspace:FindFirstChild("CoinContainer", true)
     if not coinContainer or not coinContainer.Parent then return false end
-    if workspace:FindFirstChild("Lobby") then
-        local lobbyDist = (c.HumanoidRootPart.Position - workspace.Lobby:GetPivot().Position).Magnitude
-        if lobbyDist < 100 then return false end
-    end
+    if EstaNoLobbyFisico(c) then return false end
     return true
-end
-
-local function GetSafeMapSpawn()
-    local mapaAtual = ObterMapaAtualParaFarm()
-    if mapaAtual and FARM_MAP_POSITIONS[mapaAtual] then
-        local pos = FARM_MAP_POSITIONS[mapaAtual]
-        return CFrame.new(pos) + Vector3.new(0, 3.5, 0)
-    end
-    return CFrame.new(LOBBY_SAFE_POS)
 end
 
 local function GetNearestCoin(myPos)
@@ -1071,6 +1051,8 @@ local function GetNearestCoin(myPos)
         table.clear(collectedCoins)
         StoppedUntilNewRound = false
         bagFullByEvent = false
+        BolsaCheia = false
+        TeleportadoParaDestinoBolsaCheia = false
     end
 
     if not cachedCoinContainer then return nil end
@@ -1082,7 +1064,7 @@ local function GetNearestCoin(myPos)
         if coin:IsA("BasePart") and coin.Name == "Coin_Server" and coin:FindFirstChild("TouchInterest") and not collectedCoins[coin] and not coin:GetAttribute("Collected") then
             if not HitboxOriginal[coin] then HitboxOriginal[coin] = coin.Size end
             
-            if CONFIG_FARM.Posture == "Deitado" then
+            if CONFIG_FARM.Posture == "Lying" then
                 coin.Size = Vector3.new(5, 20, 5)
             else
                 coin.Size = Vector3.new(1, 1, 1)
@@ -1103,6 +1085,49 @@ local function GetNearestCoin(myPos)
     return bestCoin
 end
 
+local function ObterArma()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    
+    local arma = char:FindFirstChild("Gun")
+    if not arma then
+        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        if backpack then
+            arma = backpack:FindFirstChild("Gun")
+            if not arma then
+                for _, item in ipairs(backpack:GetChildren()) do
+                    if item:IsA("Tool") and string.find(string.lower(item.Name), "gun") then
+                        arma = item
+                        break
+                    end
+                end
+            end
+        end
+    end
+    if not arma then
+        for _, item in ipairs(char:GetChildren()) do
+            if item:IsA("Tool") and string.find(string.lower(item.Name), "gun") then
+                arma = item
+                break
+            end
+        end
+    end
+    return arma
+end
+
+local function GetSafeMapSpawn()
+    if type(EncontrarRaizDoMapa) == "function" and type(EscolherLugarSeguroNoMapa) == "function" then
+        local mapRoot = EncontrarRaizDoMapa()
+        if mapRoot then
+            local posSegura = EscolherLugarSeguroNoMapa(mapRoot)
+            if posSegura then
+                return CFrame.new(posSegura)
+            end
+        end
+    end
+    return CFrame.new(LOBBY_SAFE_POS)
+end
+
 task.spawn(function()
     local toggleAnterior = false
     while true do
@@ -1111,21 +1136,31 @@ task.spawn(function()
         if CONFIG_FARM.Active and not toggleAnterior then
             StoppedUntilNewRound = false
             bagFullByEvent = false
+            BolsaCheia = false
+            TeleportadoParaDestinoBolsaCheia = false
         end
         toggleAnterior = CONFIG_FARM.Active
 
-        if not InGame() then continue end
+        if not InGame() then
+            bagFullByEvent = false
+            BolsaCheia = false
+            TeleportadoParaDestinoBolsaCheia = false
+            continue
+        end
 
         local isBagFull = CheckBagFullText()
         local currentCoinContainer = workspace:FindFirstChild("CoinContainer", true)
         if currentCoinContainer ~= cachedCoinContainer then
-            cachedCoinContainer = currentCoinContainer
+            cachedCoinContainer = currentContainer
             StoppedUntilNewRound = false
             bagFullByEvent = false
+            BolsaCheia = false
+            TeleportadoParaDestinoBolsaCheia = false
         end
 
         if not StoppedUntilNewRound and isBagFull then
             StoppedUntilNewRound = true
+            TeleportadoParaDestinoBolsaCheia = false
             if CONFIG_FARM.Active then
                 RestaurarColisoes()
                 local char = LocalPlayer and LocalPlayer.Character
@@ -1133,10 +1168,10 @@ task.spawn(function()
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
                 
                 local finalDestination = nil
-                if CONFIG_FARM.FullDestination == "Mapa" then finalDestination = GetSafeMapSpawn()
+                if CONFIG_FARM.FullDestination == "Map" then finalDestination = GetSafeMapSpawn()
                 elseif CONFIG_FARM.FullDestination == "Lobby" then finalDestination = CFrame.new(LOBBY_SAFE_POS)
-                elseif CONFIG_FARM.FullDestination == "Em cima do lobby" then finalDestination = CFrame.new(ACIMA_LOBBY_POS)
-                elseif CONFIG_FARM.FullDestination == "Plataforma" then finalDestination = CFrame.new(PLATAFORMA_FARM_POS)
+                elseif CONFIG_FARM.FullDestination == "Above Lobby" then finalDestination = CFrame.new(ACIMA_LOBBY_POS)
+                elseif CONFIG_FARM.FullDestination == "Platform" then finalDestination = CFrame.new(PLATAFORMA_FARM_POS)
                 else finalDestination = CFrame.new(LOBBY_SAFE_POS) end
 
                 if finalDestination and hrp then
@@ -1151,7 +1186,14 @@ task.spawn(function()
                 end
 
                 StoppedUntilNewRound = true
+                if InGame() then
+                    TeleportadoParaDestinoBolsaCheia = true
+                end
                 RestaurarColisoes()
+            else
+                if InGame() then
+                    TeleportadoParaDestinoBolsaCheia = true
+                end
             end
         end
     end
@@ -1165,6 +1207,8 @@ task.spawn(function()
             table.clear(collectedCoins)
             StoppedUntilNewRound = false
             bagFullByEvent = false
+            BolsaCheia = false
+            TeleportadoParaDestinoBolsaCheia = false
         end
 
         if CONFIG_FARM.Active and not StoppedUntilNewRound and not CheckBagFullText() and InGame() then
@@ -1183,7 +1227,7 @@ task.spawn(function()
             if target and not StoppedUntilNewRound and not CheckBagFullText() then
                 humanoid.PlatformStand = true
 
-                local heightOffset = (CONFIG_FARM.Posture == "Deitado") and Vector3.new(0, 4, 0) or Vector3.new(0, 0, 0)
+                local heightOffset = (CONFIG_FARM.Posture == "Lying") and Vector3.new(0, 4, 0) or Vector3.new(0, 0, 0)
                 local targetPos = target.Position - heightOffset
                 local currentPos = hrp.Position
                 local direction = (targetPos - currentPos)
@@ -1197,7 +1241,7 @@ task.spawn(function()
                     local step = math.min(currentSpeed * dt, distance)
                     local newPos = currentPos + (direction.Unit * step)
 
-                    if CONFIG_FARM.Posture == "Deitado" then
+                    if CONFIG_FARM.Posture == "Lying" then
                         hrp.CFrame = CFrame.new(newPos) * CFrame.Angles(math.rad(90), 0, 0)
                     else
                         hrp.CFrame = CFrame.new(newPos)
@@ -1220,52 +1264,213 @@ task.spawn(function()
     end
 end)
 
+-- ==================================
+-- 🔪 AUTO KILL ALL (MURDERER + FULL BAG)
+-- ==================================
 
+KillAllAoEncher = KillAllAoEncher or false
+local TempoKillAll = 0.3
+local JaDisparouNestaRodada = false
 
--- =========================================================================
--- 🎯 AUTO SHOOT + SISTEMA LÓGICO DE INVISIBILIDADE (INTEGRADO AO XYRON HUB)
--- =========================================================================
+local function EquiparFaca()
+    local Char = LocalPlayer.Character
+    if not Char then return nil end
+
+    local Faca = Char:FindFirstChild("Knife") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Knife"))
+    if Faca then
+        if Faca.Parent ~= Char then
+            pcall(function()
+                local hum = Char:FindFirstChildOfClass("Humanoid")
+                if hum then hum:EquipTool(Faca) end
+            end)
+            if Faca.Parent ~= Char then
+                Faca.Parent = Char
+            end
+            task.wait(0.1)
+        end
+        return Faca
+    end
+    return nil
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.3)
+
+        local estaComBolsaCheia = bagFullByEvent or CheckBagFullText() or BolsaCheia
+        local estaEmPartida = InGame()
+
+        if not estaEmPartida or not estaComBolsaCheia then
+            JaDisparouNestaRodada = false
+        end
+
+        if KillAllAoEncher and not JaDisparouNestaRodada and estaEmPartida and estaComBolsaCheia then
+            local facaEquipada = EquiparFaca()
+
+            if facaEquipada then
+                JaDisparouNestaRodada = true
+                local espera = math.max(0, tonumber(TempoKillAll) or 0)
+                if espera > 0 then
+                    task.wait(espera)
+                end
+
+                if InGame() then
+                    local Faca = EquiparFaca()
+                    if Faca then
+                        local Eventos = Faca:FindFirstChild("Events")
+                        for _, Alvo in ipairs(Players:GetPlayers()) do
+                            if Alvo ~= LocalPlayer and Alvo.Character and Alvo.Character:FindFirstChild("Head") then
+                                local hum = Alvo.Character:FindFirstChildOfClass("Humanoid")
+                                if hum and hum.Health > 0 then
+                                    pcall(function()
+                                        if Eventos then
+                                            if Eventos:FindFirstChild("KnifeStabbed") then
+                                                Eventos.KnifeStabbed:FireServer()
+                                            end
+                                            if Eventos:FindFirstChild("HandleTouched") then
+                                                Eventos.HandleTouched:FireServer(Alvo.Character.Head)
+                                            end
+                                        end
+                                    end)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ==================================
+-- 🔄 AUTO RESET ON FULL BAG
+-- ==================================
+AutoResetAoEncher = AutoResetAoEncher or false
+local TempoAteReset = 3.0
+local JaResetouNestaRodada = false
+local AssassinoFoiVistoNestaRodada = false
+local AssassinoMorreuNestaRodada = false
+
+local function AssassinoEstaVivo()
+    return GetMurderer() ~= nil
+end
+
+local function TemArmaEAutoShootLigado()
+    return AutoShootAtivo and (ObterArma() ~= nil)
+end
+
+local function RodadaAindaEmAndamento()
+    local char = LocalPlayer.Character
+    if not InGame() then return false end
+    if EstaNoLobbyFisico(char) then return false end
+    local coinContainer = workspace:FindFirstChild("CoinContainer", true)
+    if not coinContainer or not coinContainer.Parent then return false end
+    return true
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.2)
+
+        local rodadaAtiva = RodadaAindaEmAndamento()
+
+        if not rodadaAtiva then
+            JaResetouNestaRodada = false
+            AssassinoFoiVistoNestaRodada = false
+            AssassinoMorreuNestaRodada = false
+            bagFullByEvent = false
+            BolsaCheia = false
+            TeleportadoParaDestinoBolsaCheia = false
+            continue
+        end
+
+        if AssassinoEstaVivo() then
+            AssassinoFoiVistoNestaRodada = true
+            AssassinoMorreuNestaRodada = false
+        elseif AssassinoFoiVistoNestaRodada then
+            AssassinoMorreuNestaRodada = true
+        end
+
+        local estaComBolsaCheia = bagFullByEvent or CheckBagFullText() or BolsaCheia
+
+        if not estaComBolsaCheia then
+            JaResetouNestaRodada = false
+        end
+
+        local prontoParaContar = estaComBolsaCheia
+            and not AssassinoMorreuNestaRodada
+            and AssassinoEstaVivo()
+            and (TeleportadoParaDestinoBolsaCheia or not CONFIG_FARM.Active)
+
+        if AutoResetAoEncher and not JaResetouNestaRodada and prontoParaContar then
+            JaResetouNestaRodada = true
+
+            local espera = math.max(0, tonumber(TempoAteReset) or 3.0)
+            local inicio = os.clock()
+
+            while (os.clock() - inicio) < espera do
+                if AssassinoEstaVivo() then
+                    AssassinoFoiVistoNestaRodada = true
+                elseif AssassinoFoiVistoNestaRodada then
+                    AssassinoMorreuNestaRodada = true
+                end
+
+                if not AutoResetAoEncher or not RodadaAindaEmAndamento() or AssassinoMorreuNestaRodada then
+                    break
+                end
+                task.wait(0.05)
+            end
+
+            while AutoResetAoEncher and RodadaAindaEmAndamento() and not AssassinoMorreuNestaRodada and TemArmaEAutoShootLigado() do
+                if not AssassinoEstaVivo() and AssassinoFoiVistoNestaRodada then
+                    AssassinoMorreuNestaRodada = true
+                    break
+                end
+                task.wait(0.1)
+            end
+
+            if AutoResetAoEncher
+                and RodadaAindaEmAndamento()
+                and not AssassinoMorreuNestaRodada
+                and AssassinoEstaVivo()
+                and not TemArmaEAutoShootLigado() then
+                local char = LocalPlayer.Character
+                local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+                if humanoid and humanoid.Health > 0 then
+                    humanoid.Health = 0
+                end
+            end
+        end
+    end
+end)
+
+-- ==================================
+-- 🎯 AUTO SHOOT + INVISIBILITY
+-- ==================================
+local player = LocalPlayer
 
 AutoShootAtivo = false
 InvisivelAtivo = InvisivelAtivo or false
-
+local TempoAteTeleportarAtirar = 3.0
 local ExecutandoShoot = false
 local PRECISAO_FIXA = 50
+local ESPERA_ANTES_DE_ATIRAR = 1.0
 
 local Personagem = nil
 local Humanoid = nil
 local Raiz = nil
 local PartesCorpo = {}
-local CamOffsetPadrao = Vector3.zero
 
-local function EstaEmPartida()
-    if type(InGame) == "function" then
-        return InGame()
-    end
-    return true
-end
-
-local function BolsaEstaCheia()
-    if bagFullByEvent then
-        return true
-    end
-    if type(CheckBagFullText) == "function" then
-        return CheckBagFullText()
-    end
-    return BolsaCheia == true
-end
-
--- 🔍 BUSCAR MURDERER NA PARTIDA
 local function ObterMurderer()
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+        if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
             local char = p.Character
             local hum = char:FindFirstChild("Humanoid")
-
+            
             if hum and hum.Health > 0 then
                 local temFaca = char:FindFirstChild("Knife") or (p:FindFirstChild("Backpack") and p.Backpack:FindFirstChild("Knife"))
                 local eMurder = p:GetAttribute("Role") == "Murderer" or temFaca
-
+                
                 if eMurder then
                     return char
                 end
@@ -1275,181 +1480,187 @@ local function ObterMurderer()
     return nil
 end
 
--- 🔍 BUSCAR A ARMA (MÃO OU BACKPACK)
-local function ObterArma()
-    local char = LocalPlayer.Character
-    if not char then return nil end
+local function VoarComLerpAteAlvo(getDestinoCFrame, humMurderer, charMurderer)
+    local duracaoVoo = 0.65
+    local inicioVoo = os.clock()
 
-    local arma = char:FindFirstChild("Gun")
-    if not arma then
-        local backpack = LocalPlayer:FindFirstChild("Backpack")
-        if backpack then
-            arma = backpack:FindFirstChild("Gun")
+    while AutoShootAtivo and InGame() and humMurderer and humMurderer.Health > 0 and charMurderer.Parent do
+        local char = player.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum or hum.Health <= 0 then
+            return false
         end
+
+        local alvoCF = getDestinoCFrame()
+        if not alvoCF then
+            return false
+        end
+
+        local decorrido = os.clock() - inicioVoo
+        local alpha = math.clamp(decorrido / duracaoVoo, 0, 1)
+        local suave = 1 - ((1 - alpha) ^ 2)
+
+        hrp.CFrame = hrp.CFrame:Lerp(alvoCF, math.max(suave, 0.25))
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+
+        if (hrp.Position - alvoCF.Position).Magnitude <= 3.5 or alpha >= 1 then
+            hrp.CFrame = alvoCF
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+            return true
+        end
+
+        RunService.Heartbeat:Wait()
     end
-    return arma
+
+    return false
 end
 
--- ⚙️ CONFIGURAÇÃO E LIMPEZA DE INVISIBILIDADE
-local function RestaurarVisibilidadeCorpo()
-    if Humanoid then
-        pcall(function()
-            Humanoid.CameraOffset = CamOffsetPadrao
-        end)
-    end
-
-    for _, parte in ipairs(PartesCorpo) do
-        if parte and parte.Parent and parte:IsA("BasePart") then
-            if parte.Name ~= "HumanoidRootPart" then
-                parte.Transparency = 0
-            end
-        end
-    end
-end
-
-local function ConfigurarPersonagem()
-    Personagem = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-    Humanoid = Personagem:WaitForChild("Humanoid")
-    Raiz = Personagem:WaitForChild("HumanoidRootPart")
-    CamOffsetPadrao = Humanoid.CameraOffset
-
-    table.clear(PartesCorpo)
-    for _, obj in ipairs(Personagem:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            table.insert(PartesCorpo, obj)
-        end
-    end
-end
-
-LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(0.5)
-    ConfigurarPersonagem()
-end)
-
--- Loop principal da invisibilidade
-RunService.Heartbeat:Connect(function()
-    if not InvisivelAtivo then return end
-
-    if not Personagem or not Personagem.Parent or not Raiz or not Humanoid or Humanoid.Health <= 0 then
-        ConfigurarPersonagem()
-        return
-    end
-
-    for _, parte in ipairs(PartesCorpo) do
-        if parte and parte.Parent then
-            if parte.Name == "HumanoidRootPart" then
-                parte.Transparency = 1
-            else
-                parte.Transparency = 0.5
-            end
-        end
-    end
-
-    local PosOriginal = Raiz.CFrame
-    local CamOffsetAtual = Humanoid.CameraOffset
-
-    Raiz.CFrame = PosOriginal * CFrame.new(0, -200000, 0)
-    Humanoid.CameraOffset = Raiz.CFrame:ToObjectSpace(CFrame.new(PosOriginal.Position)).Position
-
-    RunService.RenderStepped:Wait()
-
-    if Raiz and Raiz.Parent then
-        Raiz.CFrame = PosOriginal
-        if Humanoid and Humanoid.Parent then
-            Humanoid.CameraOffset = CamOffsetAtual
-        end
-    end
-end)
-
-task.spawn(function()
-    while true do
-        task.wait(0.2)
-        if not InvisivelAtivo and Personagem and Humanoid and Humanoid.Health > 0 then
-            RestaurarVisibilidadeCorpo()
-        end
-    end
-end)
-
-if LocalPlayer.Character then
-    ConfigurarPersonagem()
-end
-
--- 🚀 LÓGICA PRINCIPAL DO AUTO SHOOT
 local function IniciarSequenciaShoot()
     if ExecutandoShoot then return end
 
-    if not (BolsaEstaCheia() and EstaEmPartida()) then
+    local bolsaEncheu = (bagFullByEvent or BolsaCheia or CheckBagFullText())
+    local emJogo = InGame()
+
+    if not (bolsaEncheu and emJogo) then
+        return
+    end
+
+    if CONFIG_FARM.Active and not TeleportadoParaDestinoBolsaCheia then
         return
     end
 
     local arma = ObterArma()
     if not arma then return end
 
-    local char = LocalPlayer.Character
+    local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    local backpack = player:FindFirstChild("Backpack")
     if not hrp or not hum or not backpack then return end
 
     local charMurderer = ObterMurderer()
     if not charMurderer then return end
-
+    
     local hrpMurderer = charMurderer:FindFirstChild("HumanoidRootPart")
     local humMurderer = charMurderer:FindFirstChild("Humanoid")
     if not hrpMurderer or not humMurderer then return end
 
     ExecutandoShoot = true
 
-    -- PASSO 1: Aguarda 3s para o destino seguro do Auto Farm
-    task.wait(3.0)
+    local espera = math.max(0, tonumber(TempoAteTeleportarAtirar) or 3.0)
+    local inicioEspera = os.clock()
+    while (os.clock() - inicioEspera) < espera do
+        if not AutoShootAtivo or not InGame() then
+            ExecutandoShoot = false
+            return
+        end
+        task.wait(0.05)
+    end
 
-    if not AutoShootAtivo then
+    char = player.Character
+    hrp = char and char:FindFirstChild("HumanoidRootPart")
+    hum = char and char:FindFirstChildOfClass("Humanoid")
+    backpack = player:FindFirstChild("Backpack")
+    charMurderer = ObterMurderer()
+    hrpMurderer = charMurderer and charMurderer:FindFirstChild("HumanoidRootPart")
+    humMurderer = charMurderer and charMurderer:FindFirstChild("Humanoid")
+    arma = ObterArma()
+
+    if not hrp or not hum or not backpack or not charMurderer or not hrpMurderer or not humMurderer or not arma then
         ExecutandoShoot = false
         return
     end
 
-    -- PASSO 2: Salva posição atual após o TP seguro
     local posOriginal = hrp.CFrame
 
-    -- PASSO 3: Ativa invisibilidade e equipa a arma
     InvisivelAtivo = true
     hum.PlatformStand = false
 
-    arma = ObterArma()
-    if arma and arma.Parent ~= char then
-        arma.Parent = char
+    pcall(function()
+        if arma.Parent ~= char then
+            hum:EquipTool(arma)
+            if arma.Parent ~= char then
+                arma.Parent = char
+            end
+        end
+    end)
+
+    local chegouNoAssassino = VoarComLerpAteAlvo(function()
+        if charMurderer and charMurderer.Parent and hrpMurderer and hrpMurderer.Parent then
+            return hrpMurderer.CFrame * CFrame.new(0, 1, 5)
+        end
+        return nil
+    end, humMurderer, charMurderer)
+
+    if not chegouNoAssassino then
+        InvisivelAtivo = false
+        char = player.Character
+        hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp and posOriginal then
+            hrp.CFrame = posOriginal
+        end
+        ExecutandoShoot = false
+        return
     end
 
-    task.wait(0.1)
+    local inicioDelayTiro = os.clock()
+    while (os.clock() - inicioDelayTiro) < ESPERA_ANTES_DE_ATIRAR do
+        if not AutoShootAtivo or not InGame() or not humMurderer or humMurderer.Health <= 0 or not charMurderer.Parent then
+            break
+        end
+        char = player.Character
+        hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp and hrpMurderer and hrpMurderer.Parent then
+            hrp.CFrame = hrp.CFrame:Lerp(hrpMurderer.CFrame * CFrame.new(0, 1, 5), 0.5)
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+        end
+        RunService.Heartbeat:Wait()
+    end
 
     local tempoComArma = 0
     local tempoSemArma = 0
     local estaComArma = true
 
-    -- PASSO 4: Loop de ataque enquanto o Murderer estiver vivo e o toggle ligado
     while AutoShootAtivo and humMurderer and humMurderer.Health > 0 and charMurderer.Parent do
-        if hrp and hrp.Parent and hrpMurderer and hrpMurderer.Parent then
-            hrp.CFrame = hrpMurderer.CFrame * CFrame.new(0, 1, 5)
-            hrp.AssemblyLinearVelocity = Vector3.zero
-            hrp.AssemblyAngularVelocity = Vector3.zero
-        end
+        char = player.Character
+        hrp = char and char:FindFirstChild("HumanoidRootPart")
+        hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum or hum.Health <= 0 then break end
+
+        local destinoAtual = hrpMurderer.CFrame * CFrame.new(0, 1, 5)
+        hrp.CFrame = hrp.CFrame:Lerp(destinoAtual, 0.65)
+        hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+        hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
 
         arma = ObterArma()
 
         if estaComArma then
             if arma and arma.Parent ~= char then
-                arma.Parent = char
+                pcall(function()
+                    hum:EquipTool(arma)
+                    if arma.Parent ~= char then arma.Parent = char end
+                end)
             end
 
             if arma then
-                local shootEvent = arma:FindFirstChild("Shoot")
-                    or arma:FindFirstChild("ShootEvent")
-                    or ReplicatedStorage:FindFirstChild("Shoot", true)
+                pcall(function()
+                    if arma.Parent == char then
+                        arma:Activate()
+                    end
+                end)
 
-                if shootEvent and shootEvent:IsA("RemoteEvent") and hrpMurderer and hrpMurderer.Parent then
+                local shootEvent = arma:FindFirstChild("Shoot") 
+                    or arma:FindFirstChild("ShootEvent") 
+                    or ReplicatedStorage:FindFirstChild("Shoot", true)
+                
+                if shootEvent and shootEvent:IsA("RemoteEvent") then
                     local veloc = hrpMurderer.AssemblyLinearVelocity
                     local posComPrevisao = hrpMurderer.Position + (veloc * (PRECISAO_FIXA / 100))
-
+                    
                     pcall(function()
                         shootEvent:FireServer(hrp.CFrame, CFrame.new(posComPrevisao))
                     end)
@@ -1470,8 +1681,9 @@ local function IniciarSequenciaShoot()
             tempoSemArma = tempoSemArma + 0.15
 
             if tempoSemArma >= 1.0 then
-                if arma and arma.Parent ~= char then
-                    arma.Parent = char
+                if arma and backpack then
+                    arma.Parent = backpack
+                    pcall(function() hum:EquipTool(arma) end)
                 end
                 estaComArma = true
                 tempoSemArma = 0
@@ -1481,26 +1693,24 @@ local function IniciarSequenciaShoot()
         task.wait(0.15)
     end
 
-    -- PASSO 5: Desliga invisibilidade e retorna à posição salva
     InvisivelAtivo = false
-    RestaurarVisibilidadeCorpo()
 
-    if hrp and hrp.Parent and posOriginal then
+    char = player.Character
+    hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hrp and posOriginal then
         hrp.CFrame = posOriginal
     end
 
-    -- PASSO 6: Aguarda reset da bolsa / rodada
     repeat
         RunService.Heartbeat:Wait()
-    until not AutoShootAtivo
-       or not EstaEmPartida()
-       or not BolsaEstaCheia()
-       or LocalPlayer:GetAttribute("Alive") ~= true
+    until not AutoShootAtivo 
+       or not InGame() 
+       or not (bagFullByEvent or BolsaCheia or CheckBagFullText()) 
+       or player:GetAttribute("Alive") ~= true
 
     ExecutandoShoot = false
 end
 
--- 🔄 LOOP DE EXECUÇÃO CONTÍNUA
 task.spawn(function()
     while true do
         if AutoShootAtivo and not ExecutandoShoot then
@@ -1510,165 +1720,234 @@ task.spawn(function()
     end
 end)
 
--- =========================================================================
--- 👻 AUTO INVISIBLE POR PROXIMIDADE (10 STUDS DO ASSASSINO)
--- =========================================================================
-
-AutoInvisibleAtivo = false
-local DISTANCIA_INVISIVEL = 10
-local InvisivelPorProximidade = false
-
-local function ObterAssassinoProximo()
-    if type(GetMurderer) == "function" then
-        return GetMurderer()
+local function ConfigurarPersonagem()
+    Personagem = player.Character or player.CharacterAdded:Wait()
+    Humanoid = Personagem:WaitForChild("Humanoid")
+    Raiz = Personagem:WaitForChild("HumanoidRootPart")
+    
+    PartesCorpo = {}
+    for _, obj in ipairs(Personagem:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            table.insert(PartesCorpo, obj)
+        end
     end
-    if type(ObterMurderer) == "function" then
-        return ObterMurderer()
-    end
-    return nil
 end
+
+player.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    ConfigurarPersonagem()
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not InvisivelAtivo then return end
+    
+    if not Personagem or not Personagem.Parent or not Raiz or not Humanoid or Humanoid.Health <= 0 then
+        ConfigurarPersonagem()
+        return
+    end
+
+    for _, parte in ipairs(PartesCorpo) do
+        if parte and parte.Parent then
+            if parte.Name == "HumanoidRootPart" then
+                parte.Transparency = 1
+            else
+                parte.Transparency = 0.5
+            end
+        end
+    end
+
+    local PosOriginal = Raiz.CFrame
+    local CamOffset = Humanoid.CameraOffset
+    
+    Raiz.CFrame = PosOriginal * CFrame.new(0, -200000, 0)
+    Humanoid.CameraOffset = Raiz.CFrame:ToObjectSpace(CFrame.new(PosOriginal.Position)).Position
+    
+    RunService.RenderStepped:Wait()
+    
+    if Raiz and Raiz.Parent then
+        Raiz.CFrame = PosOriginal
+        Humanoid.CameraOffset = CamOffset
+    end
+end)
 
 task.spawn(function()
     while true do
-        RunService.Heartbeat:Wait()
-
-        if not AutoInvisibleAtivo then
-            if InvisivelPorProximidade then
-                InvisivelPorProximidade = false
-                if not ExecutandoShoot then
-                    InvisivelAtivo = false
-                    if type(RestaurarVisibilidadeCorpo) == "function" then
-                        RestaurarVisibilidadeCorpo()
-                    end
-                end
-            end
-            continue
-        end
-
-        local char = LocalPlayer.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local murdererChar = ObterAssassinoProximo()
-        local murdererHrp = murdererChar and murdererChar:FindFirstChild("HumanoidRootPart")
-
-        if hrp and hum and hum.Health > 0 and murdererHrp then
-            local distancia = (hrp.Position - murdererHrp.Position).Magnitude
-
-            if distancia <= DISTANCIA_INVISIVEL then
-                InvisivelPorProximidade = true
-                InvisivelAtivo = true
-            else
-                if InvisivelPorProximidade then
-                    InvisivelPorProximidade = false
-                    if not ExecutandoShoot then
-                        InvisivelAtivo = false
-                        if type(RestaurarVisibilidadeCorpo) == "function" then
-                            RestaurarVisibilidadeCorpo()
-                        end
-                    end
-                end
-            end
-        else
-            if InvisivelPorProximidade then
-                InvisivelPorProximidade = false
-                if not ExecutandoShoot then
-                    InvisivelAtivo = false
-                    if type(RestaurarVisibilidadeCorpo) == "function" then
-                        RestaurarVisibilidadeCorpo()
-                    end
+        task.wait(0.2)
+        if not InvisivelAtivo and Personagem and Humanoid and Humanoid.Health > 0 then
+            for _, parte in ipairs(PartesCorpo) do
+                if parte and parte.Parent and parte.Name ~= "HumanoidRootPart" then
+                    parte.Transparency = 0
                 end
             end
         end
     end
 end)
 
--- 🌾 Interface na Aba Auto Farm
-local FarmSection = Tabs.AutoFarm:Section({ Title = "Coin Auto Farm", Desc = "Coleta automática de moedas.", Box = true, BoxBorder = true, Opened = true })
+if player.Character then
+    ConfigurarPersonagem()
+end
+
+-- =========================================================================
+-- 🎛️ AUTO FARM TAB INTERFACE
+-- =========================================================================
+
+local FarmSection = Tabs.AutoFarm:Section({
+    Title = "Coin Auto Farm",
+    Desc = "Coleta automática de moedas.",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
 
 FarmSection:Toggle({
-    Title = "Ativar Auto Farm",
+    Title = "Enable Auto Farm",
     Desc = "Inicia a coleta de moedas.",
     Value = false,
     Callback = function(Value)
         CONFIG_FARM.Active = Value
-        if Value then Notify("Auto Farm", "Auto Farm ativado!", "check")
-        else ResetFarmState(); Notify("Auto Farm", "Auto Farm desativado!", "info") end
+        if Value then
+            Notify("Auto Farm", "Auto Farm enabled!", "check")
+        else
+            ResetFarmState()
+            Notify("Auto Farm", "Auto Farm disabled!", "info")
+        end
     end,
 })
 
 FarmSection:Dropdown({
-    Title = "Destino ao Encher o Saco",
+    Title = "Full Bag Destination",
     Desc = "Para onde ir ao terminar as moedas.",
-    Values = { "Mapa", "Lobby", "Em cima do lobby", "Plataforma" },
+    Values = { "Map", "Lobby", "Above Lobby", "Platform" },
     Value = "Lobby",
-    Callback = function(Value) CONFIG_FARM.FullDestination = Value end,
+    Callback = function(Value)
+        CONFIG_FARM.FullDestination = Value
+    end,
 })
 
 FarmSection:Dropdown({
-    Title = "Postura de Coleta",
+    Title = "Farming Posture",
     Desc = "Como o personagem vai até a moeda.",
-    Values = { "Levantado", "Deitado" },
-    Value = "Levantado",
-    Callback = function(Value) CONFIG_FARM.Posture = Value end,
+    Values = { "Standing", "Lying" },
+    Value = "Standing",
+    Callback = function(Value)
+        CONFIG_FARM.Posture = Value
+    end,
 })
 
 FarmSection:Slider({
-    Title = "Velocidade do Farm",
+    Title = "Farm Speed",
     Desc = "Velocidade de movimento.",
     Step = 1,
     Value = { Min = 16, Max = 25, Default = 22 },
-    IsTooltip = true, IsTextbox = true,
-    Callback = function(Value) CONFIG_FARM.Speed = Value end,
+    IsTooltip = true,
+    IsTextbox = true,
+    Callback = function(Value)
+        CONFIG_FARM.Speed = Value
+    end,
 })
 
-local FarmSettings = Tabs.AutoFarm:Section({ Title = "Coin Auto Farm", Desc = "Coleta automática de moedas.", Box = true, BoxBorder = true, Opened = true })
+local FarmSettings = Tabs.AutoFarm:Section({
+    Title = "Coin Auto Farm Settings",
+    Desc = "Configurações extras ao encher a bolsa.",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
 
--- 🎛️ TOGGLE NA ABA AUTO FARM
-if FarmSettings then
-    FarmSettings:Toggle({
-        Title = "Auto Shoot ao Encher",
-        Desc = "Usa invisibilidade e atira no Murderer quando a bolsa encher.",
-        Value = false,
-        Callback = function(Value)
-            AutoShootAtivo = Value
-            if Value then
-                Notify("Auto Shoot", "Auto Shoot ativado!", "check")
-            else
-                InvisivelAtivo = false
-                ExecutandoShoot = false
-                RestaurarVisibilidadeCorpo()
-                Notify("Auto Shoot", "Auto Shoot desativado!", "info")
-            end
-        end,
-    })
-end
+FarmSettings:Toggle({
+    Title = "Kill All on Full Bag",
+    Desc = "Quando a bolsa encher e você for o Assassino, espera o tempo escolhido e executa o Kill All.",
+    Value = false,
+    Callback = function(Value)
+        KillAllAoEncher = Value
+        if Value then
+            JaDisparouNestaRodada = false
+            Notify("Kill All", "Kill All on Full Bag enabled!", "check")
+        else
+            Notify("Kill All", "Kill All on Full Bag disabled!", "info")
+        end
+    end,
+})
 
--- 🎛️ TOGGLE AUTO INVISIBLE (NA ABA AUTO FARM)
-if FarmSettings then
-    FarmSettings:Toggle({
-        Title = "Auto Invisible (10 Studs)",
-        Desc = "Fica invisível automaticamente quando o Assassino chega a 10 studs ou menos.",
-        Value = false,
-        Callback = function(Value)
-            AutoInvisibleAtivo = Value
-            if Value then
-                Notify("Auto Invisible", "Auto Invisible (10 studs) ativado!", "eye-off")
-            else
-                InvisivelPorProximidade = false
-                if not ExecutandoShoot then
-                    InvisivelAtivo = false
-                    if type(RestaurarVisibilidadeCorpo) == "function" then
-                        RestaurarVisibilidadeCorpo()
-                    end
-                end
-                Notify("Auto Invisible", "Auto Invisible desativado!", "info")
-            end
-        end,
-    })
-end
+FarmSettings:Input({
+    Title = "Kill All Delay",
+    Desc = "Tempo em segundos que ele espera após confirmar a bolsa cheia e a faca antes de atacar.",
+    Value = tostring(TempoKillAll),
+    Placeholder = "Ex: 0.3",
+    Numeric = true,
+    Finished = true,
+    Callback = function(Value)
+        local numero = tonumber(Value)
+        if numero and numero >= 0 then
+            TempoKillAll = numero
+        end
+    end,
+})
+
+FarmSettings:Toggle({
+    Title = "Auto Shoot on Full Bag",
+    Desc = "Espera no destino, vai com Lerp até o assassino invisível, aguarda 1s e atira, voltando ao matar.",
+    Value = false,
+    Callback = function(Value)
+        AutoShootAtivo = Value
+        if Value then
+            Notify("Auto Shoot", "Auto Shoot enabled!", "check")
+        else
+            InvisivelAtivo = false
+            ExecutandoShoot = false
+            Notify("Auto Shoot", "Auto Shoot disabled!", "info")
+        end
+    end,
+})
+
+FarmSettings:Input({
+    Title = "Shoot Teleport Delay",
+    Desc = "Tempo em segundos que ele espera após chegar no destino antes de ir até o assassino.",
+    Value = tostring(TempoAteTeleportarAtirar),
+    Placeholder = "Ex: 3.0",
+    Numeric = true,
+    Finished = true,
+    Callback = function(Value)
+        local numero = tonumber(Value)
+        if numero and numero >= 0 then
+            TempoAteTeleportarAtirar = numero
+        end
+    end,
+})
+
+FarmSettings:Toggle({
+    Title = "Auto Reset on Full Bag",
+    Desc = "Reseta após ir ao destino e esperar o tempo (não reseta se o assassino morrer na rodada, se tiver arma com Auto Shoot ou ao fim da partida).",
+    Value = false,
+    Callback = function(Value)
+        AutoResetAoEncher = Value
+        if Value then
+            JaResetouNestaRodada = false
+            Notify("Auto Reset", "Auto Reset on Full Bag enabled!", "check")
+        else
+            Notify("Auto Reset", "Auto Reset on Full Bag disabled!", "info")
+        end
+    end,
+})
+
+FarmSettings:Input({
+    Title = "Reset Delay",
+    Desc = "Tempo em segundos que ele espera após chegar no destino antes de resetar.",
+    Value = tostring(TempoAteReset),
+    Placeholder = "Ex: 3.0",
+    Numeric = true,
+    Finished = true,
+    Callback = function(Value)
+        local numero = tonumber(Value)
+        if numero and numero >= 0 then
+            TempoAteReset = numero
+        end
+    end,
+})
+
 
 -- =========================================================================
--- PLAYER MOVEMENT SYSTEM (Com Proteção de Equip/Itens + Speed Glitch Unificado)
+-- PLAYER MOVEMENT SYSTEM
 -- =========================================================================
 
 local SpeedEnabled = false
@@ -1677,7 +1956,6 @@ local JumpEnabled = false
 local SpeedValue = 16
 local JumpValue = 50
 
--- 🚀 Variáveis do Sistema de Velocidade no Ar (Speed Glitch)
 _G.SpeedNoPulo = false
 local VelocidadeNoPulo = 25  
 local VelocidadePadrao = 16   
@@ -1731,8 +2009,6 @@ local FlyVelocidade = 16
 local bv = nil
 local bg = nil
 local con = nil
-
-local player = LocalPlayer
 
 local controls = require(
     player.PlayerScripts:WaitForChild("PlayerModule")
@@ -1866,7 +2142,7 @@ end)
 
 
 -- =========================================================================
--- 🛡️ VARIÁVEIS DE ANTI-FLING E WALK FLING
+-- 🛡️ ANTI-FLING AND WALK FLING VARIABLES
 -- =========================================================================
 _G.AntiFling = false
 _G.WalkFlingAtivo = false
@@ -1950,7 +2226,7 @@ end)
 
 
 --==================================================
--- SISTEMA DE TELEPORT PARA JOGADOR
+-- PLAYER TELEPORT SYSTEM
 --==================================================
 
 local SelectedPlayer = nil
@@ -1972,7 +2248,7 @@ end
 
 local function TeleportarParaJogador()
     if not SelectedPlayer or not SelectedPlayer.Parent then
-        Notify("Teleport", "Selecione um jogador válido!", "alert-circle")
+        Notify("Teleport", "Select a valid player!", "alert-circle")
         return
     end
 
@@ -1983,13 +2259,13 @@ local function TeleportarParaJogador()
     local TargetRoot = TargetCharacter and TargetCharacter:FindFirstChild("HumanoidRootPart")
 
     if not Root or not TargetRoot then
-        Notify("Teleport", "Personagem não encontrado!", "alert-circle")
+        Notify("Teleport", "Character not found!", "alert-circle")
         return
     end
 
     Root.CFrame = TargetRoot.CFrame * CFrame.new(0, 0, 4)
 
-    Notify("Teleport", "Teleport realizado!", "check")
+    Notify("Teleport", "Teleported to player!", "check")
 end
 
 local function SeguirJogador(Value)
@@ -2004,7 +2280,7 @@ local function SeguirJogador(Value)
 
     if not SelectedPlayer or not SelectedPlayer.Parent then
         FollowingPlayer = false
-        Notify("Perseguição", "Selecione um jogador primeiro!", "alert-circle")
+        Notify("Follow", "Select a player first!", "alert-circle")
         return
     end
 
@@ -2062,7 +2338,7 @@ end)
 
 
 --==================================================
--- TELEPORT POR CARGO | SISTEMA COMPLETO
+-- ROLE TELEPORT SYSTEM
 --==================================================
 
 local DadosCargos = {}
@@ -2133,7 +2409,7 @@ local function TeleportarParaCargo(Cargo)
     local Alvo = EncontrarJogadorCargo(Cargo)
 
     if not Alvo then
-        Notify("Teleport", "Jogador indisponível ou morto!", "alert-circle")
+        Notify("Teleport", "Target unavailable or dead!", "alert-circle")
         return
     end
 
@@ -2144,13 +2420,13 @@ local function TeleportarParaCargo(Cargo)
     local TargetRoot = TargetCharacter and TargetCharacter:FindFirstChild("HumanoidRootPart")
 
     if not Root or not TargetRoot then
-        Notify("Teleport", "Personagem não encontrado!", "alert-circle")
+        Notify("Teleport", "Character not found!", "alert-circle")
         return
     end
 
     Root.CFrame = TargetRoot.CFrame * CFrame.new(0, 0, 4)
 
-    Notify("Teleport", "Teleport realizado!", "check")
+    Notify("Teleport", "Teleported!", "check")
 end
 
 local function AtualizarBotoesCargo()
@@ -2162,7 +2438,7 @@ local function AtualizarBotoesCargo()
         if Alvo then
             Botao:Unlock()
         else
-            Botao:Lock()
+            Botao:Lock("Loading")
         end
     end
 end
@@ -2183,7 +2459,7 @@ end)
 
 
 --==================================================
--- TELEPORT LOBBY E CIMA DO LOBBY
+-- LOBBY AND ABOVE LOBBY TELEPORT
 --==================================================
 
 local POSICAO_LOBBY = LOBBY_SAFE_POS
@@ -2200,47 +2476,48 @@ local function TeleportarParaCimaDoLobby()
 
     Notify(
         "Teleport Lobby",
-        "Teleportado para cima do lobby!",
+        "Teleported above lobby!",
         "check"
     )
 end
 
 
 -- =========================================================================
--- 🗺️ SISTEMA TELEPORT MAPA
+-- 🗺️ MAP TELEPORT SYSTEM (MAP SCANNER + ANTI-MURDERER + LOCK)
 -- =========================================================================
 
-local MAP_SAFE_POSITIONS = {
-    ["Spaceship"]        = Vector3.new(-80.54, 270.30, 9101.09),
-    ["Mineshaft"]         = Vector3.new(-49.44, 301.91, 8900.25),
-    ["Mansion2"]         = Vector3.new(75.37, 277.62, 8987.54),
-    ["Hotel2014"]        = Vector3.new(414.55, 7.59, 722.01),
-    ["Factory"]           = Vector3.new(-62.90, 291.94, 8961.11),
-    ["House2"]           = Vector3.new(40.27, 264.20, 9057.93),
-    ["MilBase"]           = Vector3.new(-22.30, 242.23, 9109.38),
-    ["BioLab"]            = Vector3.new(22.58, 284.12, 8921.93),
-    ["Hospital2014"]     = Vector3.new(458.15, 7.59, 436.82),
-    ["PoliceStation"]     = Vector3.new(11.45, 288.95, 8928.50),
-    ["ResearchFacility"]  = Vector3.new(-73.92, 287.35, 8922.85),
-    ["Office3"]           = Vector3.new(550.27, 562.75, 40.65),
-    ["Office2014"]       = Vector3.new(558.72, 3.90, 626.95),
-    ["Bank2"]             = Vector3.new(-0.57, 311.13, 9022.47),
-    ["Workplace"]        = Vector3.new(-58.88, 291.47, 9055.98),
-}
+local DISTANCIA_MINIMA_ASSASSINO = 35
+local MapTeleportButton = nil
 
-local function ObterMapaAtual()
-    for MapName in pairs(MAP_SAFE_POSITIONS) do
-        if workspace:FindFirstChild(MapName, true) then
-            return MapName
+local function EncontrarRaizDoMapa()
+    local CoinContainer = workspace:FindFirstChild("CoinContainer", true)
+    if CoinContainer and CoinContainer.Parent and CoinContainer.Parent ~= workspace then
+        local candidato = CoinContainer.Parent
+        if string.lower(candidato.Name) ~= "lobby" and candidato:FindFirstChildWhichIsA("BasePart", true) then
+            return candidato
         end
     end
 
-    local CoinContainer = workspace:FindFirstChild("CoinContainer", true)
-    if CoinContainer then
-        local ParentFolder = CoinContainer.Parent
-        if ParentFolder and ParentFolder ~= workspace then
-            if MAP_SAFE_POSITIONS[ParentFolder.Name] then
-                return ParentFolder.Name
+    for _, obj in ipairs(workspace:GetChildren()) do
+        local nameLower = string.lower(obj.Name)
+        if (obj:IsA("Model") or obj:IsA("Folder"))
+            and nameLower ~= "lobby"
+            and nameLower ~= "camera"
+            and nameLower ~= "debris"
+            and nameLower ~= "terrain"
+            and not Players:GetPlayerFromCharacter(obj)
+            and not obj:FindFirstChildOfClass("Humanoid") then
+            local hasCoin = obj:FindFirstChild("CoinContainer", true) ~= nil
+            local hasSpawn = obj:FindFirstChildWhichIsA("SpawnLocation", true) ~= nil
+            local partCount = 0
+            for _, d in ipairs(obj:GetDescendants()) do
+                if d:IsA("BasePart") then
+                    partCount += 1
+                    if partCount >= 15 then break end
+                end
+            end
+            if (hasCoin or hasSpawn or partCount >= 15) then
+                return obj
             end
         end
     end
@@ -2248,35 +2525,185 @@ local function ObterMapaAtual()
     return nil
 end
 
-local function TeleportarParaSpawnDoMapa()
-    local MapaAtual = ObterMapaAtual()
+local function PontoTemEspacoSeguro(pos)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignoreList = {}
+    if LocalPlayer.Character then
+        table.insert(ignoreList, LocalPlayer.Character)
+    end
+    local murder = GetMurderer()
+    if murder then
+        table.insert(ignoreList, murder)
+    end
+    params.FilterDescendantsInstances = ignoreList
 
-    if not MapaAtual then
-        Notify("Teleport Mapa", "Nenhum mapa conhecido foi detectado!", "alert-circle")
-        return
+    local teto = workspace:Raycast(pos, Vector3.new(0, 6, 0), params)
+    if teto then
+        return false
     end
 
-    local Posicao = MAP_SAFE_POSITIONS[MapaAtual]
-    if not Posicao then
-        Notify("Teleport Mapa", "Mapa não cadastrado!", "alert-circle")
+    return true
+end
+
+local function ColetarPontosCandidatosDoMapa(mapRoot)
+    local candidatos = {}
+    local seen = {}
+
+    local function adicionarPonto(cfOrPos)
+        local pos = typeof(cfOrPos) == "CFrame" and cfOrPos.Position or cfOrPos
+        if typeof(pos) ~= "Vector3" then return end
+        if pos.Y < -50 or pos.Y > 5000 then return end
+
+        local key = string.format("%d_%d_%d", math.floor(pos.X / 4), math.floor(pos.Y / 4), math.floor(pos.Z / 4))
+        if seen[key] then return end
+        seen[key] = true
+
+        local safePos = pos + Vector3.new(0, 3.2, 0)
+        if PontoTemEspacoSeguro(safePos) then
+            table.insert(candidatos, safePos)
+        end
+    end
+
+    for _, desc in ipairs(mapRoot:GetDescendants()) do
+        local n = string.lower(desc.Name)
+        if desc:IsA("SpawnLocation") or string.find(n, "spawn") then
+            if desc:IsA("BasePart") then
+                adicionarPonto(desc.Position + Vector3.new(0, desc.Size.Y * 0.5 + 1, 0))
+            elseif desc:IsA("Attachment") then
+                adicionarPonto(desc.WorldPosition)
+            end
+        end
+    end
+
+    if #candidatos < 8 then
+        local parts = {}
+        for _, desc in ipairs(mapRoot:GetDescendants()) do
+            if desc:IsA("BasePart") and desc.CanCollide and desc.Transparency < 0.95 then
+                local n = string.lower(desc.Name)
+                if not string.find(n, "coin")
+                    and not string.find(n, "kill")
+                    and not string.find(n, "lava")
+                    and not string.find(n, "laser")
+                    and not string.find(n, "barrier")
+                    and not string.find(n, "glass")
+                    and desc.Size.X >= 4 and desc.Size.Z >= 4 and desc.Size.Y <= 12 then
+                    table.insert(parts, desc)
+                end
+            end
+        end
+
+        local step = math.max(1, math.floor(#parts / 35))
+        for i = 1, #parts, step do
+            local p = parts[i]
+            local topY = p.Position.Y + (p.Size.Y * 0.5)
+            adicionarPonto(Vector3.new(p.Position.X, topY, p.Position.Z))
+        end
+    end
+
+    return candidatos
+end
+
+local function EscolherLugarSeguroNoMapa(mapRoot)
+    local candidatos = ColetarPontosCandidatosDoMapa(mapRoot)
+    if #candidatos == 0 then
+        return nil, nil, false
+    end
+
+    local murderChar = GetMurderer()
+    local murderHRP = murderChar and murderChar:FindFirstChild("HumanoidRootPart")
+    local murderPos = murderHRP and murderHRP.Position or nil
+
+    local melhorLongeDoAssassino = nil
+    local maiorDistanciaAssassino = -1
+
+    local melhorSemAssassino = nil
+    local maiorAltura = -math.huge
+
+    for _, pos in ipairs(candidatos) do
+        if pos.Y > maiorAltura then
+            maiorAltura = pos.Y
+            melhorSemAssassino = pos
+        end
+
+        if murderPos then
+            local distMurder = (pos - murderPos).Magnitude
+            if distMurder > maiorDistanciaAssassino then
+                maiorDistanciaAssassino = distMurder
+                melhorLongeDoAssassino = pos
+            end
+        end
+    end
+
+    local escolhido = melhorSemAssassino
+    local desviouAssassino = false
+
+    if murderPos and melhorLongeDoAssassino then
+        escolhido = melhorLongeDoAssassino
+        if maiorDistanciaAssassino >= DISTANCIA_MINIMA_ASSASSINO then
+            desviouAssassino = true
+        end
+    end
+
+    return escolhido, (mapRoot and mapRoot.Name or "Map"), desviouAssassino
+end
+
+local function AtualizarBotaoMapa()
+    if not MapTeleportButton then return end
+    local mapRoot = EncontrarRaizDoMapa()
+    if mapRoot then
+        pcall(function()
+            MapTeleportButton:Unlock()
+        end)
+    else
+        pcall(function()
+            MapTeleportButton:Lock("Loading")
+        end)
+    end
+end
+
+task.spawn(function()
+    while true do
+        AtualizarBotaoMapa()
+        task.wait(0.4)
+    end
+end)
+
+local function TeleportarParaSpawnDoMapa()
+    local mapRoot = EncontrarRaizDoMapa()
+
+    if not mapRoot then
+        AtualizarBotaoMapa()
         return
     end
 
     local Char = LocalPlayer.Character
     if not Char then
-        Notify("Teleport Mapa", "Personagem não carregado!", "alert-circle")
+        Notify("Teleport Map", "Character not loaded!", "alert-circle")
         return
     end
 
     local HRP = Char:FindFirstChild("HumanoidRootPart")
     if not HRP then
-        Notify("Teleport Mapa", "HumanoidRootPart não encontrado!", "alert-circle")
+        Notify("Teleport Map", "HumanoidRootPart not found!", "alert-circle")
         return
     end
 
-    HRP.CFrame = CFrame.new(Posicao)
+    local posSegura, nomeMapa, desviouAssassino = EscolherLugarSeguroNoMapa(mapRoot)
 
-    Notify("Teleport Mapa", "Mapa detectado: " .. MapaAtual, "check")
+    if not posSegura then
+        Notify("Teleport Map", "No safe spot found on map!", "alert-circle")
+        return
+    end
+
+    HRP.CFrame = CFrame.new(posSegura)
+    HRP.AssemblyLinearVelocity = Vector3.zero
+
+    if desviouAssassino then
+        Notify("Teleport Map", "Map: " .. tostring(nomeMapa) .. " (furthest spot from Murderer)", "shield")
+    else
+        Notify("Teleport Map", "Map: " .. tostring(nomeMapa) .. " (safe spot)", "check")
+    end
 end
 
 local Plataforma = nil
@@ -2291,7 +2718,7 @@ local function TeleportarParaPlataforma()
 
     if not Plataforma or not Plataforma.Parent then
         Plataforma = Instance.new("Part")
-        Plataforma.Name = "XyronHub_Plataforma"
+        Plataforma.Name = "XyronHub_Platform"
         Plataforma.Size = Vector3.new(30, 1, 30)
         Plataforma.Position = POSICAO_PLATAFORMA
         Plataforma.Anchored = true
@@ -2312,7 +2739,7 @@ local function TeleportarParaPlataforma()
         POSICAO_PLATAFORMA + Vector3.new(0, 4, 0)
     )
 
-    Notify("Teleport Plataforma", "Teleportado para a plataforma!", "check")
+    Notify("Teleport Platform", "Teleported to platform!", "check")
 end
 
 
@@ -2615,14 +3042,14 @@ end)
 
 
 --==================================================
--- 17. ABAS DE SISTEMAS
+-- 17. SYSTEM TABS
 --==================================================
 
 --==================================================
 -- PLAYER | MOVEMENT
 --==================================================
 
-local MovementSection= Tabs.Player:Section({
+local MovementSection = Tabs.Player:Section({
     Title = "Movement",
     Desc = "Mude a velocidade/pulo de seu personagem",
     Box = true,
@@ -2735,9 +3162,9 @@ ExtrasSection:Toggle({
     Callback = function(Ativado)
         _G.SpeedNoPulo = Ativado
         if Ativado then
-            Notify("LocalPlayer", "Velocidade no ar ativada!", "check")
+            Notify("LocalPlayer", "Air speed enabled!", "check")
         else
-            Notify("LocalPlayer", "Velocidade no ar desativada!", "info")
+            Notify("LocalPlayer", "Air speed disabled!", "info")
             local Char = player.Character
             if Char and Char:FindFirstChild("Humanoid") then
                 Char.Humanoid.WalkSpeed = VelocidadePadrao
@@ -2747,7 +3174,7 @@ ExtrasSection:Toggle({
 })
 
 ExtrasSection:Slider({
-    Title = "Glitch speed",
+    Title = "Glitch Speed",
     Desc = "Define qual será a velocidade no ar.",
     Step = 1,
 
@@ -2782,9 +3209,9 @@ ExtrasSection:Toggle({
     Callback = function(Ativado)
         _G.NoclipAtivo = Ativado
         if Ativado then
-            Notify("LocalPlayer", "Noclip ativado!", "check")
+            Notify("LocalPlayer", "Noclip enabled!", "check")
         else
-            Notify("LocalPlayer", "Noclip desativado!", "info")
+            Notify("LocalPlayer", "Noclip disabled!", "info")
             local Char = player.Character
             if Char then
                 for _, parte in ipairs(Char:GetDescendants()) do
@@ -2805,9 +3232,9 @@ ExtrasSection:Toggle({
     Callback = function(Ativado)
         _G.AntiFling = Ativado
         if Ativado then
-            Notify("Proteção", "Anti-Fling ativado!", "check")
+            Notify("Protection", "Anti-Fling enabled!", "check")
         else
-            Notify("Proteção", "Anti-Fling desativado!", "info")
+            Notify("Protection", "Anti-Fling disabled!", "info")
         end
     end,
 })
@@ -2820,21 +3247,21 @@ ExtrasSection:Toggle({
     Callback = function(Ativado)
         ToggleWalkFling(Ativado)
         if Ativado then
-            Notify("Ataque", "Walk Fling ativado!", "check")
+            Notify("Attack", "Walk Fling enabled!", "check")
         else
-            Notify("Ataque", "Walk Fling desativado!", "info")
+            Notify("Attack", "Walk Fling disabled!", "info")
         end
     end,
 })
 
 
 -- =========================================================================
--- 🚀 ABA TELEPORT 
+-- 🚀 TELEPORT TAB
 -- =========================================================================
 
 local PlayerTeleport = Tabs.Teleport:Section({
     Title = "Player Teleports",
-    Desc = "Selecione jogadores para teleporta ou acompanhar",
+    Desc = "Selecione jogadores para teleportar ou acompanhar",
     Box = true,
     BoxBorder = true,
     Opened = true,
@@ -2855,7 +3282,7 @@ PlayerDropdown = PlayerTeleport:Dropdown({
 
 PlayerTeleport:Button({
     Title = "Teleport to Player",
-    Desc = "Teleporta seu personagem para atras do jogador selecionado",
+    Desc = "Teleporta seu personagem para trás do jogador selecionado",
     Icon = "user-round",
 
     Callback = function()
@@ -2886,7 +3313,7 @@ RoleButtons.Murderer = RoleTeleport:Button({
     Desc = "Teleporta até o Assassino vivo",
     Icon = "skull",
     Locked = true,
-    LockedTitle = "Murderer indisponível",
+    LockedTitle = "Loading",
 
     Callback = function()
         TeleportarParaCargo("Murderer")
@@ -2898,7 +3325,7 @@ RoleButtons.Sheriff = RoleTeleport:Button({
     Desc = "Teleporta até o Xerife vivo",
     Icon = "shield",
     Locked = true,
-    LockedTitle = "Sheriff indisponível",
+    LockedTitle = "Loading",
 
     Callback = function()
         TeleportarParaCargo("Sheriff")
@@ -2906,11 +3333,11 @@ RoleButtons.Sheriff = RoleTeleport:Button({
 })
 
 RoleButtons.Hero = RoleTeleport:Button({
-    Title = "Teleport Herói",
+    Title = "Teleport Hero",
     Desc = "Teleporta até o Herói vivo",
     Icon = "star",
     Locked = true,
-    LockedTitle = "Herói indisponível",
+    LockedTitle = "Loading",
 
     Callback = function()
         TeleportarParaCargo("Hero")
@@ -2918,7 +3345,7 @@ RoleButtons.Hero = RoleTeleport:Button({
 })
 
 local TeleportLobbySection = Tabs.Teleport:Section({
-    Title = "Quick teleports",
+    Title = "Quick Teleports",
     Desc = "Teleporte para lugares salvos.",
     Box = true,
     BoxBorder = true,
@@ -2928,29 +3355,29 @@ local TeleportLobbySection = Tabs.Teleport:Section({
 local function IrParaLobby()
     local Char = LocalPlayer.Character
     if not Char then
-        Notify("Teleport", "Personagem não carregado!", "alert-circle")
+        Notify("Teleport", "Character not loaded!", "alert-circle")
         return
     end
     
     local HRP = Char:FindFirstChild("HumanoidRootPart")
     if not HRP then
-        Notify("Teleport", "Não foi possível encontrar seu personagem!", "alert-circle")
+        Notify("Teleport", "Character root not found!", "alert-circle")
         return
     end
     
     HRP.CFrame = CFrame.new(POSICAO_LOBBY)
-    Notify("Teleport", "Teleportado para o lobby", "house")
+    Notify("Teleport", "Teleported to Lobby!", "house")
 end
 
 TeleportLobbySection:Button({
-    Title = "Teleport to Lobby",
+    Title = "Teleport Lobby",
     Desc = "Teleporta seu personagem para o spawn do Lobby",
     Icon = "house",
     Callback = IrParaLobby,
 })
 
 TeleportLobbySection:Button({
-    Title = "Teleport above Lobby",
+    Title = "Teleport Above Lobby",
     Desc = "Teleportar para cima do lobby",
     Icon = "house",
     Callback = function()
@@ -2958,18 +3385,24 @@ TeleportLobbySection:Button({
     end
 })
 
-TeleportLobbySection:Button({
-    Title = "Teleport to Map Spawn",
-    Desc = "Teleporta seu personagem para o mapa atual",
+MapTeleportButton = TeleportLobbySection:Button({
+    Title = "Teleport Map",
+    Desc = "Teleporta para um lugar seguro do mapa atual longe do assassino",
     Icon = "map-pin",
+    Locked = true,
+    LockedTitle = "Loading",
 
     Callback = function()
         TeleportarParaSpawnDoMapa()
     end
 })
 
+pcall(function()
+    MapTeleportButton:Lock("Loading")
+end)
+
 TeleportLobbySection:Button({
-    Title = "Teleport Sky Platform",
+    Title = "Teleport Platform",
     Desc = "Teleporta seu personagem para uma plataforma",
     Icon = "layers",
     Callback = function()
@@ -3209,7 +3642,7 @@ end)
 
 
 --==================================================
--- 18. ABA SETTINGS
+-- 18. SETTINGS TAB
 --==================================================
 
 local Appearance = Tabs.Settings:Section({
@@ -3382,11 +3815,11 @@ Appearance:Dropdown({
     Values = {
         "None",
         "Xyron Hub",
-        "Imagem 1",
-        "Imagem 2",
-        "Imagem 3",
-        "Imagem 4",
-        "Imagem 5",
+        "Image 1",
+        "Image 2",
+        "Image 3",
+        "Image 4",
+        "Image 5",
     },
 
     Value = SelectedBackground,
@@ -3433,7 +3866,7 @@ local FloatingButtonThemeDropdown = ButtonSettings:Dropdown({
 
         Notify(
             "Floating Button",
-            "Cor selecionada: " .. value,
+            "Selected color: " .. value,
             "palette"
         )
 
@@ -3547,7 +3980,7 @@ UpdateNotificationControls()
 
 
 --==================================================
--- 19. CONTROLES DO CONSOLE
+-- 19. CONSOLE CONTROLS
 --==================================================
 
 ConsoleSection:Toggle({
@@ -3587,7 +4020,7 @@ ConsoleSection:Button({
 
 
 --==================================================
--- 20. FINALIZAÇÃO
+-- 20. FINALIZATION
 --==================================================
 
 Notify(
