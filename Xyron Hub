@@ -895,8 +895,9 @@ LogService.MessageOut:Connect(function(message, messageType)
 end)
 
 
+
 --==================================================
--- ESP | HIGHLIGHT / OUTLINE (COM CARGOS)
+-- ESP | HIGHLIGHT / OUTLINE BLINDADO
 --==================================================
 local ESPConfig = {
     Active = false,
@@ -909,7 +910,9 @@ local Highlights = {}
 
 local function LimparHighlight(player)
     if Highlights[player] then
-        Highlights[player]:Destroy()
+        pcall(function()
+            Highlights[player]:Destroy()
+        end)
         Highlights[player] = nil
     end
 end
@@ -917,38 +920,61 @@ end
 local function LimparTodosHighlights()
     for player, highlight in pairs(Highlights) do
         if highlight then
-            highlight:Destroy()
+            pcall(function()
+                highlight:Destroy()
+            end)
         end
         Highlights[player] = nil
     end
 end
 
+local function PegarCorSegura(player)
+    if typeof(ObterCorCargo) == "function" then
+        local ok, cor = pcall(ObterCorCargo, player.Name)
+        if ok and cor then
+            return cor
+        end
+    end
+
+    return Color3.fromRGB(255, 255, 255)
+end
+
 local function AtualizarHighlight(player, char)
-    local cor = ObterCorCargo(player.Name)
+    local cor = PegarCorSegura(player)
     local highlight = Highlights[player]
 
     if not highlight or highlight.Parent ~= char then
         LimparHighlight(player)
 
-        highlight = Instance.new("Highlight")
-        highlight.Name = "Xyron_ESP"
-        highlight.Adornee = char
-        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        highlight.Parent = char
+        local ok, newHighlight = pcall(function()
+            local h = Instance.new("Highlight")
+            h.Name = "Xyron_ESP"
+            h.Adornee = char
+            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            h.Parent = char
+            return h
+        end)
 
+        if not ok or not newHighlight then
+            return
+        end
+
+        highlight = newHighlight
         Highlights[player] = highlight
     end
 
-    highlight.FillColor = cor
-    highlight.OutlineColor = cor
+    pcall(function()
+        highlight.FillColor = cor
+        highlight.OutlineColor = cor
 
-    if ESPConfig.Mode == "Highlight" then
-        highlight.FillTransparency = ESPConfig.Transparency
-        highlight.OutlineTransparency = 1
-    else
-        highlight.FillTransparency = 1
-        highlight.OutlineTransparency = ESPConfig.Transparency
-    end
+        if ESPConfig.Mode == "Highlight" then
+            highlight.FillTransparency = ESPConfig.Transparency
+            highlight.OutlineTransparency = 1
+        else
+            highlight.FillTransparency = 1
+            highlight.OutlineTransparency = ESPConfig.Transparency
+        end
+    end)
 end
 
 RunService.RenderStepped:Connect(function()
@@ -957,7 +983,9 @@ RunService.RenderStepped:Connect(function()
         return
     end
 
-    PegarCargos()
+    if typeof(PegarCargos) == "function" then
+        pcall(PegarCargos)
+    end
 
     for _, player in ipairs(Players:GetPlayers()) do
         local ehEu = player == LocalPlayer
@@ -1008,11 +1036,17 @@ HighlightSection:Dropdown({
         ESPConfig.Mode = value
 
         if value == "Outline" then
-            TransparencySlider:Lock()
-            TransparencySlider:SetDesc("Apenas linha ativa.")
+            if TransparencySlider and TransparencySlider.Lock then
+                pcall(function()
+                    TransparencySlider:Lock()
+                end)
+            end
         else
-            TransparencySlider:Unlock()
-            TransparencySlider:SetDesc("Define a transparência do preenchimento.")
+            if TransparencySlider and TransparencySlider.Unlock then
+                pcall(function()
+                    TransparencySlider:Unlock()
+                end)
+            end
         end
     end,
 })
@@ -1059,6 +1093,7 @@ local TransparencySlider = HighlightSection:Slider({
         ESPConfig.Transparency = value
     end,
 })
+
 
 
 -- =========================================================================
