@@ -895,16 +895,14 @@ LogService.MessageOut:Connect(function(message, messageType)
 end)
 
 
-
 --==================================================
--- ESP | HIGHLIGHT / OUTLINE (SEM OBTER CARGO)
+-- ESP | HIGHLIGHT / OUTLINE (COM CARGOS)
 --==================================================
 local ESPConfig = {
     Active = false,
     Mode = "Highlight",
     IncludeMyPlayer = false,
     Transparency = 0.5,
-    Cor = Color3.fromRGB(255, 40, 40),
 }
 
 local Highlights = {}
@@ -926,6 +924,7 @@ local function LimparTodosHighlights()
 end
 
 local function AtualizarHighlight(player, char)
+    local cor = ObterCorCargo(player.Name)
     local highlight = Highlights[player]
 
     if not highlight or highlight.Parent ~= char then
@@ -940,8 +939,8 @@ local function AtualizarHighlight(player, char)
         Highlights[player] = highlight
     end
 
-    highlight.FillColor = ESPConfig.Cor
-    highlight.OutlineColor = ESPConfig.Cor
+    highlight.FillColor = cor
+    highlight.OutlineColor = cor
 
     if ESPConfig.Mode == "Highlight" then
         highlight.FillTransparency = ESPConfig.Transparency
@@ -957,6 +956,8 @@ RunService.RenderStepped:Connect(function()
         LimparTodosHighlights()
         return
     end
+
+    PegarCargos()
 
     for _, player in ipairs(Players:GetPlayers()) do
         local ehEu = player == LocalPlayer
@@ -1058,6 +1059,7 @@ local TransparencySlider = HighlightSection:Slider({
         ESPConfig.Transparency = value
     end,
 })
+
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
