@@ -27,7 +27,6 @@ local RunService = game:GetService("RunService")
 local LogService = game:GetService("LogService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -3058,7 +3057,7 @@ local MovementSection = Tabs.Player:Section({
     Opened = true,
 })
 
-local SpeedToggle = MovementSection:Toggle({
+MovementSection:Toggle({
     Title = "Speed",
     Desc = "Ativa ou desativa o aumento de velocidade.",
     Value = false,
@@ -3068,7 +3067,7 @@ local SpeedToggle = MovementSection:Toggle({
     end
 })
 
-local SpeedSlider = MovementSection:Slider({
+MovementSection:Slider({
     Title = "Speed Amount",
     Desc = "Escolha a velocidade de caminhada.",
     Step = 1,
@@ -3088,7 +3087,7 @@ local SpeedSlider = MovementSection:Slider({
     end
 })
 
-local JumpToggle = MovementSection:Toggle({
+MovementSection:Toggle({
     Title = "Jump Power",
     Desc = "Ativa ou desativa o aumento do salto.",
     Value = false,
@@ -3098,7 +3097,7 @@ local JumpToggle = MovementSection:Toggle({
     end
 })
 
-local JumpSlider = MovementSection:Slider({
+MovementSection:Slider({
     Title = "Jump Amount",
     Desc = "Escolha a força do salto.",
     Step = 1,
@@ -3126,7 +3125,7 @@ local ExtrasSection = Tabs.Player:Section({
     Opened = true,
 })
 
-local FlyToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Fly",
     Desc = "Ativa ou desativa o modo de voo.",
     Value = false,
@@ -3136,7 +3135,7 @@ local FlyToggle = ExtrasSection:Toggle({
     end
 })
 
-local FlySpeedSlider = ExtrasSection:Slider({
+ExtrasSection:Slider({
     Title = "Fly Speed",
     Desc = "Escolha a velocidade do voo.",
     Step = 1,
@@ -3155,7 +3154,7 @@ local FlySpeedSlider = ExtrasSection:Slider({
     end
 })
 
-local SpeedGlitchToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Speed Glitch",
     Desc = "Muda a velocidade enquanto você estiver pulando/no ar.",
     Value = false,
@@ -3174,7 +3173,7 @@ local SpeedGlitchToggle = ExtrasSection:Toggle({
     end,
 })
 
-local GlitchSpeedSlider = ExtrasSection:Slider({
+ExtrasSection:Slider({
     Title = "Glitch Speed",
     Desc = "Define qual será a velocidade no ar.",
     Step = 1,
@@ -3193,7 +3192,7 @@ local GlitchSpeedSlider = ExtrasSection:Slider({
     end,
 })
 
-local InfiniteJumpToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Infinite Jump",
     Desc = "Permite pular novamente mesmo estando no ar.",
     Value = false,
@@ -3202,7 +3201,7 @@ local InfiniteJumpToggle = ExtrasSection:Toggle({
     end
 })
 
-local NoclipToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Noclip",
     Desc = "Permite atravessar paredes e objetos.",
     Value = false,
@@ -3225,7 +3224,7 @@ local NoclipToggle = ExtrasSection:Toggle({
     end,
 })
 
-local AntiFlingToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Anti-Fling",
     Desc = "Impede que outros jogadores te joguem longe travando as colisões deles.",
     Value = false,
@@ -3240,7 +3239,7 @@ local AntiFlingToggle = ExtrasSection:Toggle({
     end,
 })
 
-local WalkFlingToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Walk Fling",
     Desc = "Gira o personagem invisivelmente para empurrar quem tocar em você.",
     Value = false,
@@ -3254,226 +3253,6 @@ local WalkFlingToggle = ExtrasSection:Toggle({
         end
     end,
 })
-
--- =========================================================================
--- 💾 PLAYER SAVE BY USER ID SYSTEM
--- =========================================================================
-
-local PLAYER_SAVE_FOLDER = "XyronHub_Config/PlayerSaves"
-
-local function GetPlayerSaveFilePath()
-    return PLAYER_SAVE_FOLDER .. "/" .. tostring(LocalPlayer.UserId) .. ".json"
-end
-
-local function EnsurePlayerSaveFolder()
-    if type(makefolder) ~= "function" then
-        return false
-    end
-
-    local ok = pcall(function()
-        if type(isfolder) == "function" then
-            if not isfolder("XyronHub_Config") then
-                makefolder("XyronHub_Config")
-            end
-            if not isfolder(PLAYER_SAVE_FOLDER) then
-                makefolder(PLAYER_SAVE_FOLDER)
-            end
-        else
-            makefolder("XyronHub_Config")
-            makefolder(PLAYER_SAVE_FOLDER)
-        end
-    end)
-
-    return ok
-end
-
-local function ApplyPlayerSettingsData(data)
-    if type(data) ~= "table" then return end
-
-    local speedVal = tonumber(data.SpeedValue) or 16
-    local jumpVal = tonumber(data.JumpValue) or 50
-    local flyVal = tonumber(data.FlyVelocidade) or 16
-    local glitchVal = tonumber(data.VelocidadeNoPulo) or 25
-
-    SpeedValue = speedVal
-    JumpValue = jumpVal
-    FlyVelocidade = flyVal
-    VelocidadeNoPulo = glitchVal
-
-    SpeedEnabled = data.SpeedEnabled == true
-    JumpEnabled = data.JumpEnabled == true
-    FlyAtivo = data.FlyAtivo == true
-    _G.SpeedNoPulo = data.SpeedGlitch == true
-    InfiniteJumpEnabled = data.InfiniteJumpEnabled == true
-    _G.NoclipAtivo = data.NoclipAtivo == true
-    _G.AntiFling = data.AntiFling == true
-    _G.WalkFlingAtivo = data.WalkFlingAtivo == true
-
-    pcall(function() if SpeedSlider and SpeedSlider.Set then SpeedSlider:Set(speedVal) end end)
-    pcall(function() if JumpSlider and JumpSlider.Set then JumpSlider:Set(jumpVal) end end)
-    pcall(function() if FlySpeedSlider and FlySpeedSlider.Set then FlySpeedSlider:Set(flyVal) end end)
-    pcall(function() if GlitchSpeedSlider and GlitchSpeedSlider.Set then GlitchSpeedSlider:Set(glitchVal) end end)
-
-    pcall(function() if SpeedToggle and SpeedToggle.Set then SpeedToggle:Set(SpeedEnabled) end end)
-    pcall(function() if JumpToggle and JumpToggle.Set then JumpToggle:Set(JumpEnabled) end end)
-    pcall(function() if FlyToggle and FlyToggle.Set then FlyToggle:Set(FlyAtivo) end end)
-    pcall(function() if SpeedGlitchToggle and SpeedGlitchToggle.Set then SpeedGlitchToggle:Set(_G.SpeedNoPulo) end end)
-    pcall(function() if InfiniteJumpToggle and InfiniteJumpToggle.Set then InfiniteJumpToggle:Set(InfiniteJumpEnabled) end end)
-    pcall(function() if NoclipToggle and NoclipToggle.Set then NoclipToggle:Set(_G.NoclipAtivo) end end)
-    pcall(function() if AntiFlingToggle and AntiFlingToggle.Set then AntiFlingToggle:Set(_G.AntiFling) end end)
-    pcall(function() if WalkFlingToggle and WalkFlingToggle.Set then WalkFlingToggle:Set(_G.WalkFlingAtivo) end end)
-
-    UpdateMovement()
-    ToggleFly(FlyAtivo)
-    ToggleWalkFling(_G.WalkFlingAtivo)
-
-    if not _G.NoclipAtivo then
-        local char = player.Character
-        if char then
-            for _, parte in ipairs(char:GetDescendants()) do
-                if parte:IsA("BasePart") and parte.Name ~= "HumanoidRootPart" then
-                    parte.CanCollide = true
-                end
-            end
-        end
-    end
-end
-
-local function SavePlayerSettingsById()
-    if type(writefile) ~= "function" then
-        Notify("Player Save", "Executor does not support file saving!", "alert-circle")
-        return
-    end
-
-    EnsurePlayerSaveFolder()
-
-    local payload = {
-        UserId = LocalPlayer.UserId,
-        SpeedEnabled = SpeedEnabled == true,
-        SpeedValue = tonumber(SpeedValue) or 16,
-        JumpEnabled = JumpEnabled == true,
-        JumpValue = tonumber(JumpValue) or 50,
-        FlyAtivo = FlyAtivo == true,
-        FlyVelocidade = tonumber(FlyVelocidade) or 16,
-        SpeedGlitch = _G.SpeedNoPulo == true,
-        VelocidadeNoPulo = tonumber(VelocidadeNoPulo) or 25,
-        InfiniteJumpEnabled = InfiniteJumpEnabled == true,
-        NoclipAtivo = _G.NoclipAtivo == true,
-        AntiFling = _G.AntiFling == true,
-        WalkFlingAtivo = _G.WalkFlingAtivo == true,
-    }
-
-    local ok, encoded = pcall(function()
-        return HttpService:JSONEncode(payload)
-    end)
-
-    if not ok or not encoded then
-        Notify("Player Save", "Failed to encode settings!", "alert-circle")
-        return
-    end
-
-    local savedOk = pcall(function()
-        writefile(GetPlayerSaveFilePath(), encoded)
-    end)
-
-    if savedOk then
-        Notify("Player Save", "Saved for ID " .. tostring(LocalPlayer.UserId) .. "!", "check")
-    else
-        Notify("Player Save", "Error saving file!", "alert-circle")
-    end
-end
-
-local function ResetPlayerSettingsToDefault()
-    local defaults = {
-        UserId = LocalPlayer.UserId,
-        SpeedEnabled = false,
-        SpeedValue = 16,
-        JumpEnabled = false,
-        JumpValue = 50,
-        FlyAtivo = false,
-        FlyVelocidade = 16,
-        SpeedGlitch = false,
-        VelocidadeNoPulo = 25,
-        InfiniteJumpEnabled = false,
-        NoclipAtivo = false,
-        AntiFling = false,
-        WalkFlingAtivo = false,
-    }
-
-    ApplyPlayerSettingsData(defaults)
-
-    if type(writefile) == "function" then
-        EnsurePlayerSaveFolder()
-        pcall(function()
-            writefile(GetPlayerSaveFilePath(), HttpService:JSONEncode(defaults))
-        end)
-    end
-
-    Notify("Player Reset", "Reset to default for ID " .. tostring(LocalPlayer.UserId) .. "!", "rotate-ccw")
-end
-
-local function LoadPlayerSettingsById()
-    if type(readfile) ~= "function" then
-        return
-    end
-
-    local filePath = GetPlayerSaveFilePath()
-    local exists = false
-
-    if type(isfile) == "function" then
-        local okIsFile, res = pcall(function()
-            return isfile(filePath)
-        end)
-        exists = okIsFile and res == true
-    else
-        exists = pcall(function()
-            readfile(filePath)
-        end)
-    end
-
-    if not exists then
-        return
-    end
-
-    local okRead, rawContent = pcall(function()
-        return readfile(filePath)
-    end)
-
-    if not okRead or not rawContent or rawContent == "" then
-        return
-    end
-
-    local okDecode, decoded = pcall(function()
-        return HttpService:JSONDecode(rawContent)
-    end)
-
-    if okDecode and type(decoded) == "table" then
-        task.defer(function()
-            ApplyPlayerSettingsData(decoded)
-            Notify("Player Load", "Loaded saved settings for ID " .. tostring(LocalPlayer.UserId) .. "!", "check")
-        end)
-    end
-end
-
-ExtrasSection:Button({
-    Title = "Save Player Settings",
-    Desc = "Salva as funções ligadas e valores do jogador pelo seu ID.",
-    Icon = "save",
-    Callback = function()
-        SavePlayerSettingsById()
-    end
-})
-
-ExtrasSection:Button({
-    Title = "Reset Default Settings",
-    Desc = "Volta todas as funções do jogador para o padrão do Hub.",
-    Icon = "rotate-ccw",
-    Callback = function()
-        ResetPlayerSettingsToDefault()
-    end
-})
-
-LoadPlayerSettingsById()
 
 
 -- =========================================================================
