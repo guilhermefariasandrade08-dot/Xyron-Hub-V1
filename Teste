@@ -27,7 +27,6 @@ local RunService = game:GetService("RunService")
 local LogService = game:GetService("LogService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -895,6 +894,571 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
+
+--==============================================================--
+-- SISTEMA DE CARGOS — NAME ESP / BILLBOARD
+--==============================================================--
+
+local NameESPConfig = {
+    Active = false,
+    Mode = "Simple", -- "Simple" ou "Customized"
+    IncludeSelf = false,
+}
+
+local NameESPList = {}
+local NameESP_DadosCargos = {}
+local NameESP_UltimaChecagem = 0
+local NameESP_Atualizando = false
+
+local function NameESP_PegarCargos()
+    if NameESP_Atualizando then return end
+    if tick() - NameESP_UltimaChecagem < 1 then return end
+    NameESP_UltimaChecagem = tick()
+    NameESP_Atualizando = true
+
+    task.spawn(function()
+        pcall(function()
+            local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+            if R and R:IsA("RemoteFunction") then
+                local ok, d = pcall(function()
+                    return R:InvokeServer()
+                end)
+                if ok and type(d) == "table" then
+                    NameESP_DadosCargos = d
+                end
+            end
+        end)
+        NameESP_Atualizando = false
+    end)
+end
+
+local function JogadorParticipandoAtivo(playerObj)
+    if not playerObj or not playerObj.Parent then
+        return false
+    end
+
+    local char = playerObj.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not char or not hum or not hrp or hum.Health <= 0 then
+        return false
+    end
+
+    local aliveAttr = playerObj:GetAttribute("Alive")
+    if aliveAttr == false then
+        return false
+    end
+
+    local info = NameESP_DadosCargos[playerObj.Name]
+    if type(info) == "table" then
+        if info.Killed or info.Dead then
+            return false
+        end
+        if info.Role == nil or info.Role == "" or info.Role == "None" or info.Role == "Lobby" or info.Role == "Spectator" then
+            return false
+        end
+        return true
+    end
+
+    return false
+end
+
+local function ObterCorCargo(nomeJogador)
+    local CorBranca = Color3.fromRGB(255, 255, 255)
+    local playerObj = Players:FindFirstChild(nomeJogador)
+    if not JogadorParticipandoAtivo(playerObj) then
+        return CorBranca
+    end
+
+    local Info = NameESP_DadosCargos[nomeJogador]
+    if Info and not Info.Killed and not Info.Dead then
+        if Info.Role == "Murderer" then
+            return Color3.fromRGB(220, 50, 50)
+        elseif Info.Role == "Sheriff" then
+            return Color3.fromRGB(0, 85, 255)
+        elseif Info.Role == "Hero" then
+            return Color3.fromRGB(255, 215, 0)
+        elseif Info.Role == "Innocent" then
+            return Color3.fromRGB(60, 200, 80)
+        end
+    end
+
+    return CorBranca
+end
+
+-- =========================================================================
+-- 🔦 HIGHLIGHT & OUTLINE ESP SYSTEM (SISTEMA DE CARGO PRÓPRIO)
+-- =========================================================================
+
+local HighlightConfig = {
+    Active = false,
+    Target = "No My ESP", -- "No My ESP" ou "My ESP"
+    Mode = "Highlight", -- "Highlight" ou "Outline"
+    FillTransparency = 0.5,
+}
+
+local Highlight_DadosCargos = {}
+local Highlight_UltimaChecagem = 0
+local Highlight_Atualizando = false
+local HighlightObjects = {}
+local HighlightTransparencySlider = nil
+
+local HighlightRoleColors = {
+    Murderer = Color3.fromRGB(220, 50, 50),
+    Sheriff = Color3.fromRGB(0, 85, 255),
+    Hero = Color3.fromRGB(255, 215, 0),
+    Innocent = Color3.fromRGB(60, 200, 80),
+    Default = Color3.fromRGB(255, 255, 255),
+}
+
+local function AtualizarEstadoSliderHighlight()
+    if not HighlightTransparencySlider then return end
+
+    pcall(function()
+        if HighlightConfig.Mode == "Outline" then
+            if type(HighlightTransparencySlider.Lock) == "function" then
+                HighlightTransparencySlider:Lock("OUTLINE")
+            end
+            if type(HighlightTransparencySlider.SetDesc) == "function" then
+                HighlightTransparencySlider:SetDesc("Bloqueado no modo Outline (apenas contorno).")
+            end
+        else
+            if type(HighlightTransparencySlider.Unlock) == "function" then
+                HighlightTransparencySlider:Unlock()
+            end
+            if type(HighlightTransparencySlider.SetDesc) == "function" then
+                HighlightTransparencySlider:SetDesc("Altera apenas a transparência interna do Highlight.")
+            end
+        end
+    end)
+end
+
+local function Highlight_PegarCargos()
+    if Highlight_Atualizando then return end
+    if tick() - Highlight_UltimaChecagem < 1 then return end
+
+    Highlight_UltimaChecagem = tick()
+    Highlight_Atualizando = true
+
+    task.spawn(function()
+        pcall(function()
+            local remote = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+            if remote and remote:IsA("RemoteFunction") then
+                local ok, dados = pcall(function()
+                    return remote:InvokeServer()
+                end)
+                if ok and type(dados) == "table" then
+                    Highlight_DadosCargos = dados
+                end
+            end
+        end)
+        Highlight_Atualizando = false
+    end)
+end
+
+local function Highlight_JogadorAtivo(playerObj)
+    if not playerObj or not playerObj.Parent then
+        return false
+    end
+
+    local char = playerObj.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not char or not hum or not hrp or hum.Health <= 0 then
+        return false
+    end
+
+    if playerObj:GetAttribute("Alive") == false then
+        return false
+    end
+
+    local info = Highlight_DadosCargos[playerObj.Name]
+    if type(info) == "table" then
+        if info.Killed or info.Dead then
+            return false
+        end
+        if info.Role == nil or info.Role == "" or info.Role == "None" or info.Role == "Lobby" or info.Role == "Spectator" then
+            return false
+        end
+        return true
+    end
+
+    return false
+end
+
+local function Highlight_ObterCor(playerObj)
+    if not Highlight_JogadorAtivo(playerObj) then
+        return HighlightRoleColors.Default
+    end
+
+    local info = Highlight_DadosCargos[playerObj.Name]
+    if type(info) == "table" and type(info.Role) == "string" and HighlightRoleColors[info.Role] then
+        return HighlightRoleColors[info.Role]
+    end
+
+    return HighlightRoleColors.Default
+end
+
+local function LimparHighlightESP()
+    for _, h in pairs(HighlightObjects) do
+        if h then
+            pcall(function()
+                h:Destroy()
+            end)
+        end
+    end
+    table.clear(HighlightObjects)
+end
+
+local function AplicarEstiloHighlight(h, cor)
+    if not h or not h.Parent then return end
+
+    pcall(function()
+        h.Adornee = h.Parent
+        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        h.FillColor = cor
+        h.OutlineColor = cor
+
+        if HighlightConfig.Mode == "Outline" then
+            h.FillTransparency = 1
+            h.OutlineTransparency = 0
+        else
+            h.FillTransparency = HighlightConfig.FillTransparency
+            h.OutlineTransparency = 1
+        end
+    end)
+end
+
+RunService.RenderStepped:Connect(function()
+    if not HighlightConfig.Active then
+        LimparHighlightESP()
+        return
+    end
+
+    Highlight_PegarCargos()
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if HighlightConfig.Target == "No My ESP" and p == LocalPlayer then
+            if HighlightObjects[p] then
+                pcall(function()
+                    HighlightObjects[p]:Destroy()
+                end)
+                HighlightObjects[p] = nil
+            end
+            continue
+        end
+
+        local char = p.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+        if char and hum and hrp and hum.Health > 0 then
+            local cor = Highlight_ObterCor(p)
+            local h = HighlightObjects[p]
+
+            if not h or h.Parent ~= char then
+                if h then
+                    pcall(function()
+                        h:Destroy()
+                    end)
+                end
+
+                local okNew, novo = pcall(function()
+                    local obj = Instance.new("Highlight")
+                    obj.Name = "XyronHub_HighlightESP"
+                    obj.Parent = char
+                    return obj
+                end)
+
+                if okNew and novo then
+                    AplicarEstiloHighlight(novo, cor)
+                    HighlightObjects[p] = novo
+                end
+            else
+                AplicarEstiloHighlight(h, cor)
+            end
+        elseif HighlightObjects[p] then
+            pcall(function()
+                HighlightObjects[p]:Destroy()
+            end)
+            HighlightObjects[p] = nil
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if HighlightObjects[p] then
+        pcall(function()
+            HighlightObjects[p]:Destroy()
+        end)
+        HighlightObjects[p] = nil
+    end
+end)
+
+--==============================================================--
+-- SISTEMA DE NAME ESP / BILLBOARD
+--==============================================================--
+
+local function LimparNameESP()
+    for _, espObj in pairs(NameESPList) do
+        if espObj and espObj.Parent then
+            espObj:Destroy()
+        end
+    end
+    table.clear(NameESPList)
+end
+
+local function CriarBillboardPlayer(p)
+    if NameESPList[p] then
+        NameESPList[p]:Destroy()
+        NameESPList[p] = nil
+    end
+    if not NameESPConfig.Active then return end
+    if p == LocalPlayer and not NameESPConfig.IncludeSelf then return end
+
+    local char = p.Character
+    if not char or not char:FindFirstChild("Head") then return end
+
+    local head = char.Head
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "XyronHub_NameESP"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.ResetOnSpawn = false
+
+    if NameESPConfig.Mode == "Simple" then
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "NameLabel"
+        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = p.Name
+        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextSize = 14
+        nameLabel.Font = Enum.Font.SourceSansBold
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.Parent = billboard
+    elseif NameESPConfig.Mode == "Customized" then
+        local container = Instance.new("Frame")
+        container.Name = "CustomContainer"
+        container.Size = UDim2.new(0, 0, 0, 30)
+        container.Position = UDim2.new(0.5, 0, 0.5, 0)
+        container.AnchorPoint = Vector2.new(0.5, 0.5)
+        container.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        container.BackgroundTransparency = 0.3
+        container.BorderSizePixel = 0
+        container.Parent = billboard
+
+        local uiCorner = Instance.new("UICorner")
+        uiCorner.CornerRadius = UDim.new(1, 0)
+        uiCorner.Parent = container
+
+        local avatarCircle = Instance.new("ImageLabel")
+        avatarCircle.Name = "AvatarCircle"
+        avatarCircle.Size = UDim2.new(0, 24, 0, 24)
+        avatarCircle.Position = UDim2.new(0, 3, 0.5, 0)
+        avatarCircle.AnchorPoint = Vector2.new(0, 0.5)
+        avatarCircle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+        avatarCircle.Parent = container
+
+        local avatarCorner = Instance.new("UICorner")
+        avatarCorner.CornerRadius = UDim.new(1, 0)
+        avatarCorner.Parent = avatarCircle
+
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "CustomNameLabel"
+        nameLabel.Size = UDim2.new(0, 0, 1, 0)
+        nameLabel.Position = UDim2.new(0, 32, 0, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = p.Name
+        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextSize = 13
+        nameLabel.Font = Enum.Font.GothamBold
+        nameLabel.AutomaticSize = Enum.AutomaticSize.X
+        nameLabel.Parent = container
+
+        task.spawn(function()
+            task.wait(0.05)
+            if container and nameLabel then
+                container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28)
+            end
+        end)
+    end
+
+    billboard.Parent = head
+    NameESPList[p] = billboard
+end
+
+RunService.RenderStepped:Connect(function()
+    if not NameESPConfig.Active then
+        LimparNameESP()
+        return
+    end
+
+    NameESP_PegarCargos()
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer and not NameESPConfig.IncludeSelf then
+            if NameESPList[p] then
+                NameESPList[p]:Destroy()
+                NameESPList[p] = nil
+            end
+            continue
+        end
+
+        if p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hum and hum.Health > 0 and hrp then
+                local billboard = NameESPList[p]
+                local novaCor = ObterCorCargo(p.Name)
+
+                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
+                    CriarBillboardPlayer(p)
+                else
+                    if NameESPConfig.Mode == "Simple" then
+                        local lbl = billboard:FindFirstChild("NameLabel")
+                        if lbl then lbl.TextColor3 = novaCor end
+                    elseif NameESPConfig.Mode == "Customized" then
+                        local cont = billboard:FindFirstChild("CustomContainer")
+                        if cont then
+                            local lbl = cont:FindFirstChild("CustomNameLabel")
+                            if lbl then lbl.TextColor3 = novaCor end
+                        end
+                    end
+                end
+            else
+                if NameESPList[p] then
+                    NameESPList[p]:Destroy()
+                    NameESPList[p] = nil
+                end
+            end
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if NameESPList[p] then
+        NameESPList[p]:Destroy()
+        NameESPList[p] = nil
+    end
+end)
+
+-- =========================================================================
+-- 🎛️ HIGHLIGHT & OUTLINE INTERFACE (ABA ESP)
+-- =========================================================================
+
+pcall(function()
+    if not Tabs or not Tabs.ESP then return end
+
+    local HighlightSection = Tabs.ESP:Section({
+        Title = "Highlight ESP",
+        Desc = "Destaque visual nos jogadores no modo Highlight ou Outline.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if not HighlightSection then return end
+
+    HighlightSection:Dropdown({
+        Title = "ESP Target",
+        Desc = "Escolha entre No My ESP ou My ESP.",
+        Values = { "No My ESP", "My ESP" },
+        Value = HighlightConfig.Target,
+        Callback = function(Value)
+            HighlightConfig.Target = Value
+        end,
+    })
+
+    HighlightSection:Dropdown({
+        Title = "ESP Mode",
+        Desc = "Escolha entre Highlight ou Outline.",
+        Values = { "Highlight", "Outline" },
+        Value = HighlightConfig.Mode,
+        Callback = function(Value)
+            HighlightConfig.Mode = Value
+            AtualizarEstadoSliderHighlight()
+        end,
+    })
+
+    HighlightTransparencySlider = HighlightSection:Slider({
+        Title = "Fill Transparency",
+        Desc = "Altera apenas a transparência interna do Highlight.",
+        Step = 0.05,
+        Value = {
+            Min = 0,
+            Max = 1,
+            Default = 0.5,
+        },
+        IsTooltip = true,
+        IsTextbox = true,
+        Callback = function(Value)
+            HighlightConfig.FillTransparency = Value
+        end,
+    })
+
+    HighlightSection:Toggle({
+        Title = "Enable Highlight",
+        Desc = "Liga ou desliga o Highlight / Outline.",
+        Value = false,
+        Callback = function(Value)
+            HighlightConfig.Active = Value
+            if not Value then
+                LimparHighlightESP()
+            end
+        end,
+    })
+
+    AtualizarEstadoSliderHighlight()
+end)
+
+--==============================================================--
+-- INTERFACE NAME ESP (ABA ESP)
+--==============================================================--
+
+pcall(function()
+    if not Tabs or not Tabs.ESP then return end
+
+    local NameSection = Tabs.ESP:Section({
+        Title = "Name ESP",
+        Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if not NameSection then return end
+
+    NameSection:Dropdown({
+        Title = "Name Style",
+        Desc = "Escolha entre Simple ou Customized.",
+        Values = { "Simple", "Customized" },
+        Value = NameESPConfig.Mode,
+        Callback = function(Value)
+            NameESPConfig.Mode = Value
+            if NameESPConfig.Active then
+                LimparNameESP()
+            end
+        end,
+    })
+
+    NameSection:Toggle({
+        Title = "Enable Name ESP",
+        Desc = "Liga ou desliga o Name ESP.",
+        Value = false,
+        Callback = function(Value)
+            NameESPConfig.Active = Value
+            if not Value then
+                LimparNameESP()
+            end
+        end,
+    })
+end)
+
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
 -- =========================================================================
@@ -910,7 +1474,9 @@ local CONFIG_FARM = {
 
 local LOBBY_SAFE_POS = Vector3.new(13.43, 504.82, -10.03)
 local ACIMA_LOBBY_POS = Vector3.new(7.92, 609.87, -86.65)
-local PLATAFORMA_FARM_POS = Vector3.new(27399.39, 239156.52, 209485.08)
+local POSICAO_PLATAFORMA = Vector3.new(27399.39, 239153.03, 209485.08)
+local PLATAFORMA_FARM_POS = POSICAO_PLATAFORMA + Vector3.new(0, 4, 0)
+local Plataforma = nil
 
 local function RestaurarColisoes()
     local char = LocalPlayer.Character
@@ -945,6 +1511,28 @@ local function GetMurderer()
         end
     end
     return nil
+end
+
+local function GarantirPlataforma()
+    if not Plataforma or not Plataforma.Parent then
+        Plataforma = Instance.new("Part")
+        Plataforma.Name = "XyronHub_Platform"
+        Plataforma.Size = Vector3.new(30, 1, 30)
+        Plataforma.Position = POSICAO_PLATAFORMA
+        Plataforma.Anchored = true
+        Plataforma.CanCollide = true
+        Plataforma.Material = Enum.Material.SmoothPlastic
+        Plataforma.Color = Color3.fromRGB(15, 15, 15)
+        Plataforma.Transparency = 0
+        Plataforma.Parent = workspace
+
+        local Borda = Instance.new("SelectionBox")
+        Borda.Adornee = Plataforma
+        Borda.Color3 = Color3.fromRGB(255, 255, 255)
+        Borda.LineThickness = 0.04
+        Borda.Parent = Plataforma
+    end
+    return CFrame.new(PLATAFORMA_FARM_POS)
 end
 
 local function ResetFarmState()
@@ -1126,7 +1714,7 @@ local function GetSafeMapSpawn()
             end
         end
     end
-    return CFrame.new(LOBBY_SAFE_POS)
+    return nil
 end
 
 task.spawn(function()
@@ -1169,11 +1757,17 @@ task.spawn(function()
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
                 
                 local finalDestination = nil
-                if CONFIG_FARM.FullDestination == "Map" then finalDestination = GetSafeMapSpawn()
-                elseif CONFIG_FARM.FullDestination == "Lobby" then finalDestination = CFrame.new(LOBBY_SAFE_POS)
-                elseif CONFIG_FARM.FullDestination == "Above Lobby" then finalDestination = CFrame.new(ACIMA_LOBBY_POS)
-                elseif CONFIG_FARM.FullDestination == "Platform" then finalDestination = CFrame.new(PLATAFORMA_FARM_POS)
-                else finalDestination = CFrame.new(LOBBY_SAFE_POS) end
+                if CONFIG_FARM.FullDestination == "Map" then
+                    finalDestination = GetSafeMapSpawn() or (hrp and hrp.CFrame)
+                elseif CONFIG_FARM.FullDestination == "Lobby" then
+                    finalDestination = CFrame.new(LOBBY_SAFE_POS)
+                elseif CONFIG_FARM.FullDestination == "Above Lobby" then
+                    finalDestination = CFrame.new(ACIMA_LOBBY_POS)
+                elseif CONFIG_FARM.FullDestination == "Platform" then
+                    finalDestination = GarantirPlataforma()
+                else
+                    finalDestination = CFrame.new(LOBBY_SAFE_POS)
+                end
 
                 if finalDestination and hrp then
                     if hum then hum.PlatformStand = true end
@@ -1269,7 +1863,7 @@ end)
 -- 🔪 AUTO KILL ALL (MURDERER + FULL BAG)
 -- ==================================
 
-KillAllAoEncher = KillAllAoEncher or false
+local KillAllAoEncher = false
 local TempoKillAll = 0.3
 local JaDisparouNestaRodada = false
 
@@ -1346,11 +1940,12 @@ end)
 -- ==================================
 -- 🔄 AUTO RESET ON FULL BAG
 -- ==================================
-AutoResetAoEncher = AutoResetAoEncher or false
+local AutoResetAoEncher = false
 local TempoAteReset = 3.0
 local JaResetouNestaRodada = false
 local AssassinoFoiVistoNestaRodada = false
 local AssassinoMorreuNestaRodada = false
+local AutoShootAtivo = false
 
 local function AssassinoEstaVivo()
     return GetMurderer() ~= nil
@@ -1450,8 +2045,7 @@ end)
 -- ==================================
 local player = LocalPlayer
 
-AutoShootAtivo = false
-InvisivelAtivo = InvisivelAtivo or false
+local InvisivelAtivo = false
 local TempoAteTeleportarAtirar = 3.0
 local ExecutandoShoot = false
 local PRECISAO_FIXA = 50
@@ -2490,7 +3084,7 @@ end
 local DISTANCIA_MINIMA_ASSASSINO = 35
 local MapTeleportButton = nil
 
-local function EncontrarRaizDoMapa()
+function EncontrarRaizDoMapa()
     local CoinContainer = workspace:FindFirstChild("CoinContainer", true)
     if CoinContainer and CoinContainer.Parent and CoinContainer.Parent ~= workspace then
         local candidato = CoinContainer.Parent
@@ -2605,7 +3199,7 @@ local function ColetarPontosCandidatosDoMapa(mapRoot)
     return candidatos
 end
 
-local function EscolherLugarSeguroNoMapa(mapRoot)
+function EscolherLugarSeguroNoMapa(mapRoot)
     local candidatos = ColetarPontosCandidatosDoMapa(mapRoot)
     if #candidatos == 0 then
         return nil, nil, false
@@ -2707,9 +3301,6 @@ local function TeleportarParaSpawnDoMapa()
     end
 end
 
-local Plataforma = nil
-local POSICAO_PLATAFORMA = Vector3.new(27399.39, 239153.03, 209485.08)
-
 local function TeleportarParaPlataforma()
     local Character = LocalPlayer.Character
     if not Character then return end
@@ -2717,28 +3308,9 @@ local function TeleportarParaPlataforma()
     local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
     if not HumanoidRootPart then return end
 
-    if not Plataforma or not Plataforma.Parent then
-        Plataforma = Instance.new("Part")
-        Plataforma.Name = "XyronHub_Platform"
-        Plataforma.Size = Vector3.new(30, 1, 30)
-        Plataforma.Position = POSICAO_PLATAFORMA
-        Plataforma.Anchored = true
-        Plataforma.CanCollide = true
-        Plataforma.Material = Enum.Material.SmoothPlastic
-        Plataforma.Color = Color3.fromRGB(15, 15, 15)
-        Plataforma.Transparency = 0
-        Plataforma.Parent = workspace
-
-        local Borda = Instance.new("SelectionBox")
-        Borda.Adornee = Plataforma
-        Borda.Color3 = Color3.fromRGB(255, 255, 255)
-        Borda.LineThickness = 0.04
-        Borda.Parent = Plataforma
-    end
-
-    HumanoidRootPart.CFrame = CFrame.new(
-        POSICAO_PLATAFORMA + Vector3.new(0, 4, 0)
-    )
+    local destino = GarantirPlataforma()
+    HumanoidRootPart.CFrame = destino
+    HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
 
     Notify("Teleport Platform", "Teleported to platform!", "check")
 end
@@ -2860,13 +3432,13 @@ local function StartFling()
     task.spawn(function()
         while FlingActive do
             local validTargets = {}
-            for name, player in pairs(SelectedTargets) do
-                if player and player.Parent then validTargets[name] = player
+            for name, targetPlayer in pairs(SelectedTargets) do
+                if targetPlayer and targetPlayer.Parent then validTargets[name] = targetPlayer
                 else SelectedTargets[name] = nil end
             end
-            for _, player in pairs(validTargets) do
+            for _, targetPlayer in pairs(validTargets) do
                 if not FlingActive then break end
-                SkidFling(player)
+                SkidFling(targetPlayer)
                 task.wait(0.1)
             end
             task.wait(0.5)
@@ -3058,7 +3630,7 @@ local MovementSection = Tabs.Player:Section({
     Opened = true,
 })
 
-local SpeedToggle = MovementSection:Toggle({
+MovementSection:Toggle({
     Title = "Speed",
     Desc = "Ativa ou desativa o aumento de velocidade.",
     Value = false,
@@ -3068,7 +3640,7 @@ local SpeedToggle = MovementSection:Toggle({
     end
 })
 
-local SpeedSlider = MovementSection:Slider({
+MovementSection:Slider({
     Title = "Speed Amount",
     Desc = "Escolha a velocidade de caminhada.",
     Step = 1,
@@ -3088,7 +3660,7 @@ local SpeedSlider = MovementSection:Slider({
     end
 })
 
-local JumpToggle = MovementSection:Toggle({
+MovementSection:Toggle({
     Title = "Jump Power",
     Desc = "Ativa ou desativa o aumento do salto.",
     Value = false,
@@ -3098,7 +3670,7 @@ local JumpToggle = MovementSection:Toggle({
     end
 })
 
-local JumpSlider = MovementSection:Slider({
+MovementSection:Slider({
     Title = "Jump Amount",
     Desc = "Escolha a força do salto.",
     Step = 1,
@@ -3126,7 +3698,7 @@ local ExtrasSection = Tabs.Player:Section({
     Opened = true,
 })
 
-local FlyToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Fly",
     Desc = "Ativa ou desativa o modo de voo.",
     Value = false,
@@ -3136,7 +3708,7 @@ local FlyToggle = ExtrasSection:Toggle({
     end
 })
 
-local FlySpeedSlider = ExtrasSection:Slider({
+ExtrasSection:Slider({
     Title = "Fly Speed",
     Desc = "Escolha a velocidade do voo.",
     Step = 1,
@@ -3155,7 +3727,7 @@ local FlySpeedSlider = ExtrasSection:Slider({
     end
 })
 
-local SpeedGlitchToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Speed Glitch",
     Desc = "Muda a velocidade enquanto você estiver pulando/no ar.",
     Value = false,
@@ -3174,7 +3746,7 @@ local SpeedGlitchToggle = ExtrasSection:Toggle({
     end,
 })
 
-local GlitchSpeedSlider = ExtrasSection:Slider({
+ExtrasSection:Slider({
     Title = "Glitch Speed",
     Desc = "Define qual será a velocidade no ar.",
     Step = 1,
@@ -3193,7 +3765,7 @@ local GlitchSpeedSlider = ExtrasSection:Slider({
     end,
 })
 
-local InfiniteJumpToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Infinite Jump",
     Desc = "Permite pular novamente mesmo estando no ar.",
     Value = false,
@@ -3202,7 +3774,7 @@ local InfiniteJumpToggle = ExtrasSection:Toggle({
     end
 })
 
-local NoclipToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Noclip",
     Desc = "Permite atravessar paredes e objetos.",
     Value = false,
@@ -3225,7 +3797,7 @@ local NoclipToggle = ExtrasSection:Toggle({
     end,
 })
 
-local AntiFlingToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Anti-Fling",
     Desc = "Impede que outros jogadores te joguem longe travando as colisões deles.",
     Value = false,
@@ -3240,7 +3812,7 @@ local AntiFlingToggle = ExtrasSection:Toggle({
     end,
 })
 
-local WalkFlingToggle = ExtrasSection:Toggle({
+ExtrasSection:Toggle({
     Title = "Walk Fling",
     Desc = "Gira o personagem invisivelmente para empurrar quem tocar em você.",
     Value = false,
@@ -3254,226 +3826,6 @@ local WalkFlingToggle = ExtrasSection:Toggle({
         end
     end,
 })
-
--- =========================================================================
--- 💾 PLAYER SAVE BY USER ID SYSTEM
--- =========================================================================
-
-local PLAYER_SAVE_FOLDER = "XyronHub_Config/PlayerSaves"
-
-local function GetPlayerSaveFilePath()
-    return PLAYER_SAVE_FOLDER .. "/" .. tostring(LocalPlayer.UserId) .. ".json"
-end
-
-local function EnsurePlayerSaveFolder()
-    if type(makefolder) ~= "function" then
-        return false
-    end
-
-    local ok = pcall(function()
-        if type(isfolder) == "function" then
-            if not isfolder("XyronHub_Config") then
-                makefolder("XyronHub_Config")
-            end
-            if not isfolder(PLAYER_SAVE_FOLDER) then
-                makefolder(PLAYER_SAVE_FOLDER)
-            end
-        else
-            makefolder("XyronHub_Config")
-            makefolder(PLAYER_SAVE_FOLDER)
-        end
-    end)
-
-    return ok
-end
-
-local function ApplyPlayerSettingsData(data)
-    if type(data) ~= "table" then return end
-
-    local speedVal = tonumber(data.SpeedValue) or 16
-    local jumpVal = tonumber(data.JumpValue) or 50
-    local flyVal = tonumber(data.FlyVelocidade) or 16
-    local glitchVal = tonumber(data.VelocidadeNoPulo) or 25
-
-    SpeedValue = speedVal
-    JumpValue = jumpVal
-    FlyVelocidade = flyVal
-    VelocidadeNoPulo = glitchVal
-
-    SpeedEnabled = data.SpeedEnabled == true
-    JumpEnabled = data.JumpEnabled == true
-    FlyAtivo = data.FlyAtivo == true
-    _G.SpeedNoPulo = data.SpeedGlitch == true
-    InfiniteJumpEnabled = data.InfiniteJumpEnabled == true
-    _G.NoclipAtivo = data.NoclipAtivo == true
-    _G.AntiFling = data.AntiFling == true
-    _G.WalkFlingAtivo = data.WalkFlingAtivo == true
-
-    pcall(function() if SpeedSlider and SpeedSlider.Set then SpeedSlider:Set(speedVal) end end)
-    pcall(function() if JumpSlider and JumpSlider.Set then JumpSlider:Set(jumpVal) end end)
-    pcall(function() if FlySpeedSlider and FlySpeedSlider.Set then FlySpeedSlider:Set(flyVal) end end)
-    pcall(function() if GlitchSpeedSlider and GlitchSpeedSlider.Set then GlitchSpeedSlider:Set(glitchVal) end end)
-
-    pcall(function() if SpeedToggle and SpeedToggle.Set then SpeedToggle:Set(SpeedEnabled) end end)
-    pcall(function() if JumpToggle and JumpToggle.Set then JumpToggle:Set(JumpEnabled) end end)
-    pcall(function() if FlyToggle and FlyToggle.Set then FlyToggle:Set(FlyAtivo) end end)
-    pcall(function() if SpeedGlitchToggle and SpeedGlitchToggle.Set then SpeedGlitchToggle:Set(_G.SpeedNoPulo) end end)
-    pcall(function() if InfiniteJumpToggle and InfiniteJumpToggle.Set then InfiniteJumpToggle:Set(InfiniteJumpEnabled) end end)
-    pcall(function() if NoclipToggle and NoclipToggle.Set then NoclipToggle:Set(_G.NoclipAtivo) end end)
-    pcall(function() if AntiFlingToggle and AntiFlingToggle.Set then AntiFlingToggle:Set(_G.AntiFling) end end)
-    pcall(function() if WalkFlingToggle and WalkFlingToggle.Set then WalkFlingToggle:Set(_G.WalkFlingAtivo) end end)
-
-    UpdateMovement()
-    ToggleFly(FlyAtivo)
-    ToggleWalkFling(_G.WalkFlingAtivo)
-
-    if not _G.NoclipAtivo then
-        local char = player.Character
-        if char then
-            for _, parte in ipairs(char:GetDescendants()) do
-                if parte:IsA("BasePart") and parte.Name ~= "HumanoidRootPart" then
-                    parte.CanCollide = true
-                end
-            end
-        end
-    end
-end
-
-local function SavePlayerSettingsById()
-    if type(writefile) ~= "function" then
-        Notify("Player Save", "Executor does not support file saving!", "alert-circle")
-        return
-    end
-
-    EnsurePlayerSaveFolder()
-
-    local payload = {
-        UserId = LocalPlayer.UserId,
-        SpeedEnabled = SpeedEnabled == true,
-        SpeedValue = tonumber(SpeedValue) or 16,
-        JumpEnabled = JumpEnabled == true,
-        JumpValue = tonumber(JumpValue) or 50,
-        FlyAtivo = FlyAtivo == true,
-        FlyVelocidade = tonumber(FlyVelocidade) or 16,
-        SpeedGlitch = _G.SpeedNoPulo == true,
-        VelocidadeNoPulo = tonumber(VelocidadeNoPulo) or 25,
-        InfiniteJumpEnabled = InfiniteJumpEnabled == true,
-        NoclipAtivo = _G.NoclipAtivo == true,
-        AntiFling = _G.AntiFling == true,
-        WalkFlingAtivo = _G.WalkFlingAtivo == true,
-    }
-
-    local ok, encoded = pcall(function()
-        return HttpService:JSONEncode(payload)
-    end)
-
-    if not ok or not encoded then
-        Notify("Player Save", "Failed to encode settings!", "alert-circle")
-        return
-    end
-
-    local savedOk = pcall(function()
-        writefile(GetPlayerSaveFilePath(), encoded)
-    end)
-
-    if savedOk then
-        Notify("Player Save", "Saved for ID " .. tostring(LocalPlayer.UserId) .. "!", "check")
-    else
-        Notify("Player Save", "Error saving file!", "alert-circle")
-    end
-end
-
-local function ResetPlayerSettingsToDefault()
-    local defaults = {
-        UserId = LocalPlayer.UserId,
-        SpeedEnabled = false,
-        SpeedValue = 16,
-        JumpEnabled = false,
-        JumpValue = 50,
-        FlyAtivo = false,
-        FlyVelocidade = 16,
-        SpeedGlitch = false,
-        VelocidadeNoPulo = 25,
-        InfiniteJumpEnabled = false,
-        NoclipAtivo = false,
-        AntiFling = false,
-        WalkFlingAtivo = false,
-    }
-
-    ApplyPlayerSettingsData(defaults)
-
-    if type(writefile) == "function" then
-        EnsurePlayerSaveFolder()
-        pcall(function()
-            writefile(GetPlayerSaveFilePath(), HttpService:JSONEncode(defaults))
-        end)
-    end
-
-    Notify("Player Reset", "Reset to default for ID " .. tostring(LocalPlayer.UserId) .. "!", "rotate-ccw")
-end
-
-local function LoadPlayerSettingsById()
-    if type(readfile) ~= "function" then
-        return
-    end
-
-    local filePath = GetPlayerSaveFilePath()
-    local exists = false
-
-    if type(isfile) == "function" then
-        local okIsFile, res = pcall(function()
-            return isfile(filePath)
-        end)
-        exists = okIsFile and res == true
-    else
-        exists = pcall(function()
-            readfile(filePath)
-        end)
-    end
-
-    if not exists then
-        return
-    end
-
-    local okRead, rawContent = pcall(function()
-        return readfile(filePath)
-    end)
-
-    if not okRead or not rawContent or rawContent == "" then
-        return
-    end
-
-    local okDecode, decoded = pcall(function()
-        return HttpService:JSONDecode(rawContent)
-    end)
-
-    if okDecode and type(decoded) == "table" then
-        task.defer(function()
-            ApplyPlayerSettingsData(decoded)
-            Notify("Player Load", "Loaded saved settings for ID " .. tostring(LocalPlayer.UserId) .. "!", "check")
-        end)
-    end
-end
-
-ExtrasSection:Button({
-    Title = "Save Player Settings",
-    Desc = "Salva as funções ligadas e valores do jogador pelo seu ID.",
-    Icon = "save",
-    Callback = function()
-        SavePlayerSettingsById()
-    end
-})
-
-ExtrasSection:Button({
-    Title = "Reset Default Settings",
-    Desc = "Volta todas as funções do jogador para o padrão do Hub.",
-    Icon = "rotate-ccw",
-    Callback = function()
-        ResetPlayerSettingsToDefault()
-    end
-})
-
-LoadPlayerSettingsById()
 
 
 -- =========================================================================
@@ -3646,15 +3998,15 @@ local FlingSection = Tabs.Fling:Section({
 
 local function GetPlayerNames()
     local Names = {}
-    for _, Player in ipairs(Players:GetPlayers()) do
-        if Player ~= LocalPlayer then table.insert(Names, Player.Name) end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(Names, p.Name) end
     end
     table.sort(Names)
     return Names
 end
 
-local SelectedPlayer = nil
-local PlayerDropdown = FlingSection:Dropdown({
+local SelectedFlingPlayer = nil
+local FlingPlayerDropdown = FlingSection:Dropdown({
     Title = "Select Player",
     Desc = "Lista atualizada automaticamente.",
     Values = GetPlayerNames(),
@@ -3662,8 +4014,8 @@ local PlayerDropdown = FlingSection:Dropdown({
     AllowNone = true,
     SearchBarEnabled = true,
     Callback = function(Value)
-        SelectedPlayer = Players:FindFirstChild(Value)
-        if SelectedPlayer then SelectedTargets = {[SelectedPlayer.Name] = SelectedPlayer} end
+        SelectedFlingPlayer = Players:FindFirstChild(Value)
+        if SelectedFlingPlayer then SelectedTargets = {[SelectedFlingPlayer.Name] = SelectedFlingPlayer} end
     end
 })
 
@@ -3683,14 +4035,14 @@ FlingSection:Button({
 
 Players.PlayerAdded:Connect(function()
     task.wait(0.3)
-    PlayerDropdown:Refresh(GetPlayerNames())
+    FlingPlayerDropdown:Refresh(GetPlayerNames())
 end)
 
-Players.PlayerRemoving:Connect(function(Player)
-    if SelectedTargets[Player.Name] then SelectedTargets = {} end
-    if SelectedPlayer == Player then SelectedPlayer = nil end
+Players.PlayerRemoving:Connect(function(p)
+    if SelectedTargets[p.Name] then SelectedTargets = {} end
+    if SelectedFlingPlayer == p then SelectedFlingPlayer = nil end
     task.wait(0.3)
-    PlayerDropdown:Refresh(GetPlayerNames())
+    FlingPlayerDropdown:Refresh(GetPlayerNames())
 end)
 
 
