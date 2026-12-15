@@ -982,10 +982,6 @@ local function ObterCorCargo(nomeJogador)
     return CorBranca
 end
 
-
-
-
-
 --==============================================================--
 -- SISTEMA DE NAME ESP / BILLBOARD
 --==============================================================--
@@ -1137,6 +1133,247 @@ Players.PlayerRemoving:Connect(function(p)
         NameESPList[p] = nil
     end
 end)
+
+--==================================================
+-- ESP | HIGHLIGHT / OUTLINE AUTÔNOMO
+--==================================================
+local ESPConfig = {
+    Active = false,
+    TargetType = "No my highlight",
+    Mode = "Highlight",
+    Transparency = 0.5,
+}
+
+-- SISTEMA PRÓPRIO DE CARGOS
+local DadosESP = {}
+local UltimaChecagemESP = 0
+
+local function PegarCargosESP()
+    if tick() - UltimaChecagemESP < 2 then return end
+    UltimaChecagemESP = tick()
+
+    task.spawn(function()
+        local ReplicatedStorage = game:GetService("ReplicatedStorage")
+        local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+        if not R then return end
+
+        local ok, d = pcall(function()
+            return R:InvokeServer()
+        end)
+
+        if ok and d then
+            DadosESP = d
+        end
+    end)
+end
+
+local function ObterCorESP(nomeJogador)
+    local Info = DadosESP[nomeJogador]
+    local Cor = Color3.fromRGB(255, 255, 255)
+
+    if Info and not Info.Killed and not Info.Dead then
+        if Info.Role == "Murderer" then
+            Cor = Color3.fromRGB(220, 50, 50)
+        elseif Info.Role == "Sheriff" then
+            Cor = Color3.fromRGB(0, 85, 255)
+        elseif Info.Role == "Hero" then
+            Cor = Color3.fromRGB(255, 215, 0)
+        elseif Info.Role == "Innocent" then
+            Cor = Color3.fromRGB(60, 200, 80)
+        end
+    end
+
+    return Cor
+end
+
+-- HIGHLIGHT
+local Highlights = {}
+
+local function LimparEsp()
+    for player, highlight in pairs(Highlights) do
+        if highlight then
+            pcall(function()
+                highlight:Destroy()
+            end)
+        end
+        Highlights[player] = nil
+    end
+end
+
+local function AtualizarHighlight(player, char)
+    local cor = ObterCorESP(player.Name)
+    local highlight = Highlights[player]
+
+    if not highlight or highlight.Parent ~= char then
+        if highlight then
+            pcall(function()
+                highlight:Destroy()
+            end)
+        end
+
+        local ok, newHighlight = pcall(function()
+            local h = Instance.new("Highlight")
+            h.Name = "Xyron_ESP"
+            h.Adornee = char
+            h.FillColor = cor
+            h.OutlineColor = cor
+            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            h.Parent = char
+            return h
+        end)
+
+        if not ok or not newHighlight then
+            return
+        end
+
+        highlight = newHighlight
+        Highlights[player] = highlight
+    end
+
+    pcall(function()
+        highlight.FillColor = cor
+        highlight.OutlineColor = cor
+
+        if ESPConfig.Mode == "Highlight" then
+            highlight.FillTransparency = ESPConfig.Transparency
+            highlight.OutlineTransparency = 0
+        else
+            highlight.FillTransparency = 1
+            highlight.OutlineTransparency = ESPConfig.Transparency
+        end
+    end)
+end
+
+RunService.RenderStepped:Connect(function()
+    if ESPConfig.Active then
+        PegarCargosESP()
+    end
+
+    if not ESPConfig.Active then
+        LimparEsp()
+        return
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if ESPConfig.TargetType == "No my highlight" and player == LocalPlayer then
+            if Highlights[player] then
+                pcall(function()
+                    Highlights[player]:Destroy()
+                end)
+                Highlights[player] = nil
+            end
+            continue
+        end
+
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        if char and hum and hum.Health > 0 then
+            AtualizarHighlight(player, char)
+        else
+            if Highlights[player] then
+                pcall(function()
+                    Highlights[player]:Destroy()
+                end)
+                Highlights[player] = nil
+            end
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if Highlights[player] then
+        pcall(function()
+            Highlights[player]:Destroy()
+        end)
+        Highlights[player] = nil
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.3)
+    if Highlights[LocalPlayer] then
+        pcall(function()
+            Highlights[LocalPlayer]:Destroy()
+        end)
+        Highlights[LocalPlayer] = nil
+    end
+end)
+
+--==================================================
+-- INTERFACE
+--==================================================
+local HighlightSection = Tabs.ESP:Section({
+    Title = "Highlight / Outline",
+    Desc = "ESP autonomo por cargo.",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+
+HighlightSection:Dropdown({
+    Title = "My ESP",
+    Desc = "Inclui ou nao voce.",
+    Values = {
+        "No my highlight",
+        "My ESP"
+    },
+    Value = "No my highlight",
+    Callback = function(value)
+        ESPConfig.TargetType = value
+
+        if value == "No my highlight" then
+            if Highlights[LocalPlayer] then
+                pcall(function()
+                    Highlights[LocalPlayer]:Destroy()
+                end)
+                Highlights[LocalPlayer] = nil
+            end
+        end
+    end,
+})
+
+HighlightSection:Dropdown({
+    Title = "Modo",
+    Desc = "Highlight ou Outline.",
+    Values = {
+        "Highlight",
+        "Outline"
+    },
+    Value = "Highlight",
+    Callback = function(value)
+        ESPConfig.Mode = value
+    end,
+})
+
+local TransparencySlider = HighlightSection:Slider({
+    Title = "Transparencia",
+    Desc = "Define a transparencia.",
+    Step = 0.05,
+    Value = {
+        Min = 0,
+        Max = 1,
+        Default = 0.5,
+    },
+    IsTooltip = true,
+    IsTextbox = true,
+    Callback = function(value)
+        ESPConfig.Transparency = value
+    end,
+})
+
+HighlightSection:Toggle({
+    Title = "Ativar ESP",
+    Desc = "Liga ou desliga o ESP.",
+    Value = false,
+    Callback = function(value)
+        ESPConfig.Active = value
+
+        if not value then
+            LimparEsp()
+        end
+    end,
+})
 
 --==============================================================--
 -- INTERFACE NAME ESP (ABA ESP)
