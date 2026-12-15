@@ -982,9 +982,9 @@ local function ObterCorCargo(nomeJogador)
     return CorBranca
 end
 
+
 --==================================================
--- ESP | HIGHLIGHT / OUTLINE
--- CONECTADO NO COMPARTILHADO
+-- ESP | HIGHLIGHT / OUTLINE (LIMPO)
 --==================================================
 local HighlightESPConfig = {
     Active = false,
@@ -1010,13 +1010,15 @@ end
 local function AtualizarSlider()
     if not TransparencySlider then return end
 
-    if HighlightESPConfig.Mode == "Outline" then
-        TransparencySlider.Locked = true
-        TransparencySlider.LockedTitle = "This element is locked"
-    else
-        TransparencySlider.Locked = false
-        TransparencySlider.LockedTitle = nil
-    end
+    pcall(function()
+        if HighlightESPConfig.Mode == "Outline" then
+            TransparencySlider.Locked = true
+            TransparencySlider.LockedTitle = "Bloqueado no Outline"
+        else
+            TransparencySlider.Locked = false
+            TransparencySlider.LockedTitle = nil
+        end
+    end)
 end
 
 local function AtualizarHighlight(player, char)
@@ -1056,11 +1058,11 @@ local function AtualizarHighlight(player, char)
         highlight.OutlineColor = cor
 
         if HighlightESPConfig.Mode == "Highlight" then
-            -- SÓ preenchimento, SEM linha
+            -- Apenas preenchimento
             highlight.FillTransparency = HighlightESPConfig.Transparency
             highlight.OutlineTransparency = 1
         else
-            -- SÓ linha, dentro transparente
+            -- Apenas outline
             highlight.FillTransparency = 1
             highlight.OutlineTransparency = HighlightESPConfig.Transparency
         end
@@ -1124,6 +1126,101 @@ LocalPlayer.CharacterAdded:Connect(function()
         end)
         Highlights[LocalPlayer] = nil
     end
+end)
+
+task.spawn(function()
+    task.wait(1)
+
+    pcall(function()
+        if not Tabs or not Tabs.ESP then
+            warn("[XYRON] Tabs.ESP nao existe!")
+            return
+        end
+
+        local HighlightSection = Tabs.ESP:Section({
+            Title = "Highlight / Outline",
+            Desc = "ESP por cargo.",
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
+
+        if not HighlightSection then
+            warn("[XYRON] HighlightSection nil!")
+            return
+        end
+
+        HighlightSection:Dropdown({
+            Title = "My ESP",
+            Desc = "Inclui ou nao voce.",
+            Values = {
+                "No my highlight",
+                "My ESP"
+            },
+            Value = "No my highlight",
+            Callback = function(value)
+                HighlightESPConfig.TargetType = value
+
+                if value == "No my highlight" then
+                    if Highlights[LocalPlayer] then
+                        pcall(function()
+                            Highlights[LocalPlayer]:Destroy()
+                        end)
+                        Highlights[LocalPlayer] = nil
+                    end
+                end
+            end,
+        })
+
+        HighlightSection:Dropdown({
+            Title = "Modo",
+            Desc = "Highlight ou Outline.",
+            Values = {
+                "Highlight",
+                "Outline"
+            },
+            Value = "Highlight",
+            Callback = function(value)
+                HighlightESPConfig.Mode = value
+                AtualizarSlider()
+            end,
+        })
+
+        TransparencySlider = HighlightSection:Slider({
+            Title = "Transparencia",
+            Desc = "Define a transparencia.",
+            Step = 0.05,
+            Value = {
+                Min = 0,
+                Max = 1,
+                Default = 0.5,
+            },
+            IsTooltip = true,
+            IsTextbox = true,
+            Locked = false,
+            LockedTitle = "This element is locked",
+            Callback = function(value)
+                HighlightESPConfig.Transparency = value
+            end,
+        })
+
+        AtualizarSlider()
+
+        HighlightSection:Toggle({
+            Title = "Ativar ESP",
+            Desc = "Liga ou desliga o ESP.",
+            Value = false,
+            Callback = function(value)
+                HighlightESPConfig.Active = value
+
+                if not value then
+                    LimparEsp()
+                end
+            end,
+        })
+
+        print("[XYRON] Highlight ESP carregado!")
+    end)
 end)
 
 --==============================================================--
@@ -1278,103 +1375,6 @@ Players.PlayerRemoving:Connect(function(p)
     end
 end)
 
---==================================================
--- INTERFACE
---==================================================
-task.spawn(function()
-    task.wait(1)
-
-    pcall(function()
-        if not Tabs or not Tabs.ESP then
-            warn("[XYRON] Tabs.ESP nao existe!")
-            return
-        end
-
-        local HighlightSection = Tabs.ESP:Section({
-            Title = "Highlight / Outline",
-            Desc = "ESP por cargo.",
-            Box = true,
-            BoxBorder = true,
-            Opened = true,
-        })
-
-        if not HighlightSection then
-            warn("[XYRON] HighlightSection nil!")
-            return
-        end
-
-        HighlightSection:Dropdown({
-            Title = "My ESP",
-            Desc = "Inclui ou nao voce.",
-            Values = {
-                "No my highlight",
-                "My ESP"
-            },
-            Value = "No my highlight",
-            Callback = function(value)
-                HighlightESPConfig.TargetType = value
-
-                if value == "No my highlight" then
-                    if Highlights[LocalPlayer] then
-                        pcall(function()
-                            Highlights[LocalPlayer]:Destroy()
-                        end)
-                        Highlights[LocalPlayer] = nil
-                    end
-                end
-            end,
-        })
-
-        HighlightSection:Dropdown({
-            Title = "Modo",
-            Desc = "Highlight ou Outline.",
-            Values = {
-                "Highlight",
-                "Outline"
-            },
-            Value = "Highlight",
-            Callback = function(value)
-                HighlightESPConfig.Mode = value
-                AtualizarSlider()
-            end,
-        })
-
-        TransparencySlider = HighlightSection:Slider({
-            Title = "Transparencia",
-            Desc = "Define a transparencia.",
-            Step = 0.05,
-            Value = {
-                Min = 0,
-                Max = 1,
-                Default = 0.5,
-            },
-            IsTooltip = true,
-            IsTextbox = true,
-            Locked = false,
-            LockedTitle = "This element is locked",
-            Callback = function(value)
-                HighlightESPConfig.Transparency = value
-            end,
-        })
-
-        AtualizarSlider()
-
-        HighlightSection:Toggle({
-            Title = "Ativar ESP",
-            Desc = "Liga ou desliga o ESP.",
-            Value = false,
-            Callback = function(value)
-                HighlightESPConfig.Active = value
-
-                if not value then
-                    LimparEsp()
-                end
-            end,
-        })
-
-        print("[XYRON] Highlight ESP carregado!")
-    end)
-end)
 
 --==============================================================--
 -- INTERFACE NAME ESP (ABA ESP)
