@@ -894,47 +894,60 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
---==============================================================--
---                SISTEMA DE NAME ESP / BILLBOARD               --
---==============================================================--
+--==================================================
+-- NAME ESP (SÓ 2)
+--==================================================
+local NameESPConfig = {
+    Active = false,
+    Mode = "Simple",
+}
 
-function LimparNameESP()
-    for _, espObj in pairs(NameESPList) do
-        if espObj and espObj.Parent then 
-            espObj:Destroy() 
+local NameESPList = {}
+
+local function LimparNameESP()
+    for player, espObj in pairs(NameESPList) do
+        if espObj and espObj.Parent then
+            pcall(function()
+                espObj:Destroy()
+            end)
         end
+        NameESPList[player] = nil
     end
-    table.clear(NameESPList)
 end
 
-local function CriarBillboardPlayer(p)
-    if NameESPList[p] then 
-        NameESPList[p]:Destroy() 
-        NameESPList[p] = nil 
+local function CriarBillboardPlayer(player)
+    if NameESPList[player] then
+        pcall(function()
+            NameESPList[player]:Destroy()
+        end)
+        NameESPList[player] = nil
     end
 
     if not NameESPConfig.Active then return end
-    if p == Player and not NameESPConfig.IncludeSelf then return end
 
-    local char = p.Character
-    if not char or not char:FindFirstChild("Head") then return end
+    local char = player.Character
+    if not char then return end
 
-    local head = char.Head
+    local head = char:FindFirstChild("Head")
+    if not head then return end
+
     local billboard = Instance.new("BillboardGui")
-    billboard.Name = "WalkNyx_NameESP"
+    billboard.Name = "Xyron_NameESP"
     billboard.Adornee = head
     billboard.Size = UDim2.new(0, 200, 0, 50)
     billboard.StudsOffset = Vector3.new(0, 2.5, 0)
     billboard.AlwaysOnTop = true
     billboard.ResetOnSpawn = false
 
+    local cor = ObterCorCargo(player.Name)
+
     if NameESPConfig.Mode == "Simple" then
         local nameLabel = Instance.new("TextLabel")
         nameLabel.Name = "NameLabel"
         nameLabel.Size = UDim2.new(1, 0, 1, 0)
         nameLabel.BackgroundTransparency = 1
-        nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.Text = player.Name
+        nameLabel.TextColor3 = cor
         nameLabel.TextSize = 14
         nameLabel.Font = Enum.Font.SourceSansBold
         nameLabel.TextStrokeTransparency = 0
@@ -961,7 +974,7 @@ local function CriarBillboardPlayer(p)
         avatarCircle.Position = UDim2.new(0, 3, 0.5, 0)
         avatarCircle.AnchorPoint = Vector2.new(0, 0.5)
         avatarCircle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150"
         avatarCircle.Parent = container
 
         local avatarCorner = Instance.new("UICorner")
@@ -973,8 +986,8 @@ local function CriarBillboardPlayer(p)
         nameLabel.Size = UDim2.new(0, 0, 1, 0)
         nameLabel.Position = UDim2.new(0, 32, 0, 0)
         nameLabel.BackgroundTransparency = 1
-        nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.Text = player.Name
+        nameLabel.TextColor3 = cor
         nameLabel.TextSize = 13
         nameLabel.Font = Enum.Font.GothamBold
         nameLabel.AutomaticSize = Enum.AutomaticSize.X
@@ -982,76 +995,105 @@ local function CriarBillboardPlayer(p)
 
         task.spawn(function()
             task.wait(0.05)
-            if container and nameLabel then 
-                container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28) 
+            if container and nameLabel then
+                container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28)
             end
         end)
     end
 
     billboard.Parent = head
-    NameESPList[p] = billboard
+    NameESPList[player] = billboard
 end
 
+-- LOOP NAME ESP
 RunService.RenderStepped:Connect(function()
     if not NameESPConfig.Active then
         LimparNameESP()
         return
     end
 
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p == Player and not NameESPConfig.IncludeSelf then
-            if NameESPList[p] then 
-                NameESPList[p]:Destroy() 
-                NameESPList[p] = nil 
-            end
-            continue
-        end
+    for _, player in ipairs(Players:GetPlayers()) do
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local head = char and char:FindFirstChild("Head")
 
-        if p.Character then
-            local char = p.Character
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
+        if char and hum and hum.Health > 0 and head then
+            local billboard = NameESPList[player]
 
-            if hum and hum.Health > 0 and hrp then
-                local billboard = NameESPList[p]
-                local novaCor = ObterCorCargo(p.Name)
+            if not billboard or billboard.Parent ~= head then
+                CriarBillboardPlayer(player)
+            else
+                local cor = ObterCorCargo(player.Name)
 
-                -- Se não existe ou foi limpo pela mudança do dropdown, recria na hora
-                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
-                    CriarBillboardPlayer(p)
-                else
-                    -- Atualiza a cor em tempo real instantaneamente
-                    if NameESPConfig.Mode == "Simple" then
-                        local lbl = billboard:FindFirstChild("NameLabel")
-                        if lbl then lbl.TextColor3 = novaCor end
-                    elseif NameESPConfig.Mode == "Customized" then
-                        local cont = billboard:FindFirstChild("CustomContainer")
-                        if cont then
-                            local lbl = cont:FindFirstChild("CustomNameLabel")
-                            if lbl then lbl.TextColor3 = novaCor end
+                if NameESPConfig.Mode == "Simple" then
+                    local lbl = billboard:FindFirstChild("NameLabel")
+                    if lbl then
+                        lbl.TextColor3 = cor
+                    end
+                elseif NameESPConfig.Mode == "Customized" then
+                    local cont = billboard:FindFirstChild("CustomContainer")
+                    if cont then
+                        local lbl = cont:FindFirstChild("CustomNameLabel")
+                        if lbl then
+                            lbl.TextColor3 = cor
                         end
                     end
                 end
-            else
-                if NameESPList[p] then 
-                    NameESPList[p]:Destroy() 
-                    NameESPList[p] = nil 
-                end
+            end
+        else
+            if NameESPList[player] then
+                pcall(function()
+                    NameESPList[player]:Destroy()
+                end)
+                NameESPList[player] = nil
             end
         end
     end
 end)
 
-Players.PlayerRemoving:Connect(function(p)
-    if NameESPList[p] then
-        NameESPList[p]:Destroy()
-        NameESPList[p] = nil
+Players.PlayerRemoving:Connect(function(player)
+    if NameESPList[player] then
+        pcall(function()
+            NameESPList[player]:Destroy()
+        end)
+        NameESPList[player] = nil
     end
 end)
 
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.3)
+    if NameESPList[LocalPlayer] then
+        pcall(function()
+            NameESPList[LocalPlayer]:Destroy()
+        end)
+        NameESPList[LocalPlayer] = nil
+    end
+end)
 
+-- INTERFACE
+ESPSection:Dropdown({
+    Title = "Visual do Nome",
+    Desc = "Simple ou Customized.",
+    Values = { "Simple", "Customized" },
+    Value = "Simple",
+    Callback = function(value)
+        NameESPConfig.Mode = value
+        LimparNameESP()
+    end,
+})
 
+ESPSection:Toggle({
+    Title = "Ativar Name ESP",
+    Desc = "Liga ou desliga o Name ESP.",
+    Value = false,
+    Callback = function(value)
+        NameESPConfig.Active = value
 
+        if not value then
+            LimparNameESP()
+        end
+    end,
+})
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
