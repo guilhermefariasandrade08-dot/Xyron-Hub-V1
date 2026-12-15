@@ -894,7 +894,6 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
-
 -- =========================================================================
 -- 👁️ HIGHLIGHT / OUTLINE ESP SYSTEM
 -- =========================================================================
@@ -974,14 +973,24 @@ local function AtualizarEstadoSliderTransparencia()
     local isOutline = (ESPConfig.Mode == "Outline")
     pcall(function()
         if isOutline then
-            HighlightTransparencySlider:Lock()
+            if type(HighlightTransparencySlider.Lock) == "function" then
+                HighlightTransparencySlider:Lock()
+            elseif type(HighlightTransparencySlider.SetLocked) == "function" then
+                HighlightTransparencySlider:SetLocked(true)
+            end
         else
-            HighlightTransparencySlider:Unlock()
+            if type(HighlightTransparencySlider.Unlock) == "function" then
+                HighlightTransparencySlider:Unlock()
+            elseif type(HighlightTransparencySlider.SetLocked) == "function" then
+                HighlightTransparencySlider:SetLocked(false)
+            end
         end
     end)
 end
 
 local function AplicarEstiloHighlight(highlight, cor)
+    if not highlight or not highlight.Parent then return end
+
     highlight.Adornee = highlight.Parent
     highlight.FillColor = cor
     highlight.OutlineColor = cor
@@ -1065,71 +1074,66 @@ Players.PlayerRemoving:Connect(function(p)
     end
 end)
 
--- =========================================================================
--- 🎛️ HIGHLIGHT / OUTLINE INTERFACE (ABA ESP)
--- =========================================================================
+if Tabs and Tabs.ESP then
+    local HighlightSection = Tabs.ESP:Section({
+        Title = "Highlight & Outline",
+        Desc = "Destaque visual dos jogadores por cor ou contorno.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
 
-local HighlightSection = Tabs.ESP:Section({
-    Title = "Highlight & Outline",
-    Desc = "Destaque visual dos jogadores por cor ou contorno.",
-    Box = true,
-    BoxBorder = true,
-    Opened = true,
-})
+    HighlightSection:Dropdown({
+        Title = "ESP Target",
+        Desc = "Escolha se inclui ou não o seu próprio personagem.",
+        Values = { "ESP My Player", "ESP No My Player" },
+        Value = ESPConfig.TargetType,
+        Callback = function(Value)
+            ESPConfig.TargetType = Value
+        end,
+    })
 
-HighlightSection:Dropdown({
-    Title = "ESP Target",
-    Desc = "Escolha se inclui ou não o seu próprio personagem.",
-    Values = { "ESP My Player", "ESP No My Player" },
-    Value = ESPConfig.TargetType,
-    Callback = function(Value)
-        ESPConfig.TargetType = Value
-    end,
-})
+    HighlightSection:Dropdown({
+        Title = "ESP Mode",
+        Desc = "Escolha entre preenchimento (Highlight) ou contorno (Outline).",
+        Values = { "Highlight", "Outline" },
+        Value = ESPConfig.Mode,
+        Callback = function(Value)
+            ESPConfig.Mode = Value
+            AtualizarEstadoSliderTransparencia()
+        end,
+    })
 
-HighlightSection:Dropdown({
-    Title = "ESP Mode",
-    Desc = "Escolha entre preenchimento (Highlight) ou contorno (Outline).",
-    Values = { "Highlight", "Outline" },
-    Value = ESPConfig.Mode,
-    Callback = function(Value)
-        ESPConfig.Mode = Value
-        AtualizarEstadoSliderTransparencia()
-    end,
-})
+    HighlightSection:Toggle({
+        Title = "Enable Highlight / Outline",
+        Desc = "Liga ou desliga o destaque visual nos jogadores.",
+        Value = false,
+        Callback = function(Value)
+            ESPConfig.Active = Value
+            if not Value then
+                LimparEsp()
+            end
+        end,
+    })
 
-HighlightSection:Toggle({
-    Title = "Enable Highlight / Outline",
-    Desc = "Liga ou desliga o destaque visual nos jogadores.",
-    Value = false,
-    Callback = function(Value)
-        ESPConfig.Active = Value
-        if not Value then
-            LimparEsp()
-        end
-    end,
-})
+    HighlightTransparencySlider = HighlightSection:Slider({
+        Title = "Highlight Transparency",
+        Desc = "Define a transparência do preenchimento no modo Highlight.",
+        Step = 0.05,
+        Value = {
+            Min = 0,
+            Max = 1,
+            Default = 0.5,
+        },
+        IsTooltip = true,
+        IsTextbox = true,
+        Callback = function(Value)
+            ESPConfig.Transparency = Value
+        end,
+    })
 
-HighlightTransparencySlider = HighlightSection:Slider({
-    Title = "Highlight Transparency",
-    Desc = "Define a transparência do preenchimento no modo Highlight.",
-    Step = 0.05,
-    Value = {
-        Min = 0,
-        Max = 1,
-        Default = 0.5,
-    },
-    IsTooltip = true,
-    IsTextbox = true,
-    Callback = function(Value)
-        ESPConfig.Transparency = Value
-    end,
-})
-
-AtualizarEstadoSliderTransparencia()
-
-
-
+    AtualizarEstadoSliderTransparencia()
+end
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
