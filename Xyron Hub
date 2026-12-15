@@ -1071,7 +1071,7 @@ LocalPlayer.CharacterAdded:Connect(function()
 end)
 
 -- INTERFACE
-ESPSection:Dropdown({
+Tabs.ESP:Dropdown({
     Title = "Visual do Nome",
     Desc = "Simple ou Customized.",
     Values = { "Simple", "Customized" },
@@ -1082,7 +1082,7 @@ ESPSection:Dropdown({
     end,
 })
 
-ESPSection:Toggle({
+Tabs.ESP:Toggle({
     Title = "Ativar Name ESP",
     Desc = "Liga ou desliga o Name ESP.",
     Value = false,
