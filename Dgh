@@ -9,11 +9,26 @@
 --==================================================
 
 local Version = "1.6.66"
-
-local WindUI = loadstring(game:HttpGet(
-    "https://github.com/Footagesus/WindUI/releases/download/"
+local WindUIUrl = "https://github.com/Footagesus/WindUI/releases/download/"
     .. Version .. "/main.lua"
-))()
+
+local okHttp, sourceCode = pcall(function()
+    return game:HttpGet(WindUIUrl)
+end)
+
+assert(
+    okHttp and type(sourceCode) == "string" and #sourceCode > 0,
+    "[Xyron Hub] Falha ao baixar WindUI: " .. tostring(sourceCode)
+)
+
+local loader, loadErr = loadstring(sourceCode)
+assert(
+    type(loader) == "function",
+    "[Xyron Hub] Falha no loadstring do WindUI: " .. tostring(loadErr)
+)
+
+local WindUI = loader()
+assert(WindUI ~= nil, "[Xyron Hub] O loader do WindUI retornou nil.")
 
 
 --==================================================
@@ -1036,11 +1051,9 @@ local function AplicarEstiloHighlightESP(hObj, cor)
         hObj.OutlineColor = cor
 
         if HighlightESPConfig.Mode == "Outline" then
-            -- Apenas linha em volta; o slider do Highlight não afeta o Outline
             hObj.FillTransparency = 1
             hObj.OutlineTransparency = 0
         else
-            -- Apenas preenchimento controlado pelo slider; sem linha em volta
             hObj.FillTransparency = HighlightESPConfig.FillTransparency
             hObj.OutlineTransparency = 1
         end
