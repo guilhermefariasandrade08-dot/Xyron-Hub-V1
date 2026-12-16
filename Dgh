@@ -23,40 +23,21 @@ local Version = "1.6.66"
 local WindUI
 
 local okLib, errLib = pcall(function()
-    local urls = {
-        "https://raw.githubusercontent.com/Footagesus/WindUI/main/main.lua",
+    local lib = loadstring(game:HttpGet(
         "https://github.com/Footagesus/WindUI/releases/download/" .. Version .. "/main.lua",
-    }
+        true
+    ))()
 
-    local src
-    for _, u in ipairs(urls) do
-        local ok, s = pcall(function()
-            return game:HttpGet(u, true)
-        end)
-        if ok and s and #s > 50 then
-            src = s
-            print("[XYRON] Carregou: " .. u)
-            break
-        end
+    if type(lib) ~= "table" then
+        error("WindUI não retornou uma tabela válida")
     end
 
-    if not src then
-        error("Nenhuma fonte do WindUI funcionou")
-    end
-
-    local func, errLoad = loadstring(src)
-    if not func then
-        error("Loadstring: " .. tostring(errLoad))
-    end
-
-    WindUI = func()
+    WindUI = lib
 end)
 
 if not okLib or not WindUI then
     warn("[XYRON] Falha WindUI: " .. tostring(errLib))
-end
-
-if WindUI then
+else
     print("[XYRON] WindUI OK!")
 end
 
@@ -1074,11 +1055,9 @@ local function AplicarEstiloHighlightESP(hObj, cor)
         hObj.OutlineColor = cor
 
         if HighlightESPConfig.Mode == "Outline" then
-            -- Apenas linha em volta; o slider do Highlight não afeta o Outline
             hObj.FillTransparency = 1
             hObj.OutlineTransparency = 0
         else
-            -- Apenas preenchimento controlado pelo slider; sem linha em volta
             hObj.FillTransparency = HighlightESPConfig.FillTransparency
             hObj.OutlineTransparency = 1
         end
