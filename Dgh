@@ -2,33 +2,15 @@
 -- XYRON HUB |
 -- VERSION 1.0.0
 --===================================================
--- jjh
+
 
 --==================================================
 -- 01. LOADING LIBRARY
 --==================================================
 
-local Version = "1.6.66"
-local WindUIUrl = "https://github.com/Footagesus/WindUI/releases/download/"
-    .. Version .. "/main.lua"
-
-local okHttp, sourceCode = pcall(function()
-    return game:HttpGet(WindUIUrl)
-end)
-
-assert(
-    okHttp and type(sourceCode) == "string" and #sourceCode > 0,
-    "[Xyron Hub] Falha ao baixar WindUI: " .. tostring(sourceCode)
-)
-
-local loader, loadErr = loadstring(sourceCode)
-assert(
-    type(loader) == "function",
-    "[Xyron Hub] Falha no loadstring do WindUI: " .. tostring(loadErr)
-)
-
-local WindUI = loader()
-assert(WindUI ~= nil, "[Xyron Hub] O loader do WindUI retornou nil.")
+local WindUI = loadstring(game:HttpGet(
+    "https://github.com/Footagesus/WindUI/releases/download/1.6.66/main.lua"
+))()
 
 
 --==================================================
@@ -48,6 +30,7 @@ local LocalPlayer = Players.LocalPlayer
 local HUB_NAME = "Xyron Hub"
 local HUB_VERSION = "1.0.0"
 local GAME_NAME = "Murderer Mystery 2"
+local Version = "1.6.66"
 
 local WINDOW_WIDTH = 600
 local WINDOW_HEIGHT = 480
@@ -165,7 +148,9 @@ local Themes = {
 }
 
 for _, theme in ipairs(Themes) do
-    WindUI:AddTheme(theme)
+    pcall(function()
+        WindUI:AddTheme(theme)
+    end)
 end
 
 
@@ -436,28 +421,32 @@ local function Notify(title, content, icon)
         return
     end
 
-    WindUI:Notify({
-        Title = title,
-        Content = content,
-        Icon = icon or "bell",
-        Duration = NotificationDuration,
-    })
+    pcall(function()
+        WindUI:Notify({
+            Title = title,
+            Content = content,
+            Icon = icon or "bell",
+            Duration = NotificationDuration,
+        })
+    end)
 end
 
-local function SetControlLocked(control, locked)
+local function SetControlLocked(control, locked, lockText)
 
     if not control then
         return
     end
 
     pcall(function()
-
         if locked then
-            control:Lock()
+            if lockText then
+                control:Lock(lockText)
+            else
+                control:Lock()
+            end
         else
             control:Unlock()
         end
-
     end)
 end
 
@@ -910,32 +899,32 @@ LogService.MessageOut:Connect(function(message, messageType)
 end)
 
 
-
 --==============================================================--
--- 12. SISTEMA DE CARGOS COMPARTILHADO (MM2)
+-- ESP SYSTEM (HIGHLIGHT / OUTLINE + NAME ESP)
 --==============================================================--
-
-local NameESPConfig = {
-    Active = false,
-    Mode = "Simple", -- "Simple" ou "Customized"
-    IncludeSelf = false,
-}
 
 local HighlightESPConfig = {
     Active = false,
-    Target = "My ESP player", -- "My ESP player" ou "No my ESP player"
-    Mode = "Highlight", -- "Highlight" ou "Outline"
+    Target = "My ESP player",
+    Mode = "Highlight",
     FillTransparency = 0.5,
 }
 
-local NameESPList = {}
-local HighlightESPList = {}
-local DadosCargos = {}
-local UltimaChecagemCargo = 0
+local NameESPConfig = {
+    Active = false,
+    Mode = "Simple",
+    IncludeSelf = false,
+}
 
-local function PegarCargos()
-    if tick() - UltimaChecagemCargo < 1 then return end
-    UltimaChecagemCargo = tick()
+local HighlightESPList = {}
+local NameESPList = {}
+local ESPDadosCargos = {}
+local ESPUltimaChecagem = 0
+local HighlightTransparencySlider = nil
+
+local function ESPAtualizarCargos()
+    if tick() - ESPUltimaChecagem < 1 then return end
+    ESPUltimaChecagem = tick()
 
     task.spawn(function()
         local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
@@ -946,12 +935,12 @@ local function PegarCargos()
         end)
 
         if ok and type(d) == "table" then
-            DadosCargos = d
+            ESPDadosCargos = d
         end
     end)
 end
 
-local function JogadorParticipandoAtivo(playerObj)
+local function ESPJogadorAtivo(playerObj)
     if not playerObj or not playerObj.Parent then
         return false
     end
@@ -968,7 +957,7 @@ local function JogadorParticipandoAtivo(playerObj)
         return false
     end
 
-    local info = DadosCargos[playerObj.Name]
+    local info = ESPDadosCargos[playerObj.Name]
     if type(info) == "table" then
         if info.Killed or info.Dead then
             return false
@@ -982,14 +971,14 @@ local function JogadorParticipandoAtivo(playerObj)
     return false
 end
 
-local function ObterCorCargo(nomeJogador)
+local function ESPObterCorCargo(nomeJogador)
     local CorBranca = Color3.fromRGB(255, 255, 255)
     local playerObj = Players:FindFirstChild(nomeJogador)
-    if not JogadorParticipandoAtivo(playerObj) then
+    if not ESPJogadorAtivo(playerObj) then
         return CorBranca
     end
 
-    local Info = DadosCargos[nomeJogador]
+    local Info = ESPDadosCargos[nomeJogador]
     if Info and not Info.Killed and not Info.Dead then
         if Info.Role == "Murderer" then
             return Color3.fromRGB(220, 50, 50)
@@ -1005,28 +994,13 @@ local function ObterCorCargo(nomeJogador)
     return CorBranca
 end
 
---==============================================================--
--- SISTEMA DE HIGHLIGHT / OUTLINE ESP
---==============================================================--
-
-local HighlightTransparencySlider = nil
-
 local function AtualizarEstadoSliderHighlight()
     if not HighlightTransparencySlider then return end
 
     if HighlightESPConfig.Mode == "Outline" then
-        pcall(function()
-            HighlightTransparencySlider:Lock("Outline Mode")
-        end)
-        pcall(function()
-            if not HighlightTransparencySlider.Locked then
-                HighlightTransparencySlider:Lock()
-            end
-        end)
+        SetControlLocked(HighlightTransparencySlider, true, "Outline Mode")
     else
-        pcall(function()
-            HighlightTransparencySlider:Unlock()
-        end)
+        SetControlLocked(HighlightTransparencySlider, false)
     end
 end
 
@@ -1054,29 +1028,28 @@ local function AplicarEstiloHighlightESP(hObj, cor)
             hObj.FillTransparency = 1
             hObj.OutlineTransparency = 0
         else
-            hObj.FillTransparency = HighlightESPConfig.FillTransparency
+            hObj.FillTransparency = tonumber(HighlightESPConfig.FillTransparency) or 0.5
             hObj.OutlineTransparency = 1
         end
     end)
 end
 
-
---==============================================================--
--- SISTEMA DE NAME ESP / BILLBOARD
---==============================================================--
-
-function LimparNameESP()
-    for _, espObj in pairs(NameESPList) do
-        if espObj and espObj.Parent then
-            espObj:Destroy()
+local function LimparNameESP()
+    for espKey, espObj in pairs(NameESPList) do
+        if espObj then
+            pcall(function()
+                espObj:Destroy()
+            end)
         end
+        NameESPList[espKey] = nil
     end
-    table.clear(NameESPList)
 end
 
 local function CriarBillboardPlayer(p)
     if NameESPList[p] then
-        NameESPList[p]:Destroy()
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
         NameESPList[p] = nil
     end
     if not NameESPConfig.Active then return end
@@ -1100,7 +1073,7 @@ local function CriarBillboardPlayer(p)
         nameLabel.Size = UDim2.new(1, 0, 1, 0)
         nameLabel.BackgroundTransparency = 1
         nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextColor3 = ESPObterCorCargo(p.Name)
         nameLabel.TextSize = 14
         nameLabel.Font = Enum.Font.SourceSansBold
         nameLabel.TextStrokeTransparency = 0
@@ -1139,7 +1112,7 @@ local function CriarBillboardPlayer(p)
         nameLabel.Position = UDim2.new(0, 32, 0, 0)
         nameLabel.BackgroundTransparency = 1
         nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextColor3 = ESPObterCorCargo(p.Name)
         nameLabel.TextSize = 13
         nameLabel.Font = Enum.Font.GothamBold
         nameLabel.AutomaticSize = Enum.AutomaticSize.X
@@ -1147,7 +1120,7 @@ local function CriarBillboardPlayer(p)
 
         task.spawn(function()
             task.wait(0.05)
-            if container and nameLabel then
+            if container and container.Parent and nameLabel and nameLabel.Parent then
                 container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28)
             end
         end)
@@ -1159,7 +1132,7 @@ end
 
 RunService.RenderStepped:Connect(function()
     if HighlightESPConfig.Active or NameESPConfig.Active then
-        PegarCargos()
+        ESPAtualizarCargos()
     end
 
     if not HighlightESPConfig.Active then
@@ -1181,7 +1154,7 @@ RunService.RenderStepped:Connect(function()
                 local hrp = char:FindFirstChild("HumanoidRootPart")
 
                 if hum and hum.Health > 0 and hrp then
-                    local cor = ObterCorCargo(p.Name)
+                    local cor = ESPObterCorCargo(p.Name)
                     local hObj = HighlightESPList[p]
 
                     if not hObj or hObj.Parent ~= char then
@@ -1223,7 +1196,9 @@ RunService.RenderStepped:Connect(function()
     for _, p in ipairs(Players:GetPlayers()) do
         if p == LocalPlayer and not NameESPConfig.IncludeSelf then
             if NameESPList[p] then
-                NameESPList[p]:Destroy()
+                pcall(function()
+                    NameESPList[p]:Destroy()
+                end)
                 NameESPList[p] = nil
             end
             continue
@@ -1235,7 +1210,7 @@ RunService.RenderStepped:Connect(function()
             local hrp = char:FindFirstChild("HumanoidRootPart")
             if hum and hum.Health > 0 and hrp then
                 local billboard = NameESPList[p]
-                local novaCor = ObterCorCargo(p.Name)
+                local novaCor = ESPObterCorCargo(p.Name)
 
                 if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
                     CriarBillboardPlayer(p)
@@ -1253,7 +1228,9 @@ RunService.RenderStepped:Connect(function()
                 end
             else
                 if NameESPList[p] then
-                    NameESPList[p]:Destroy()
+                    pcall(function()
+                        NameESPList[p]:Destroy()
+                    end)
                     NameESPList[p] = nil
                 end
             end
@@ -1270,15 +1247,12 @@ Players.PlayerRemoving:Connect(function(p)
     end
 
     if NameESPList[p] then
-        NameESPList[p]:Destroy()
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
         NameESPList[p] = nil
     end
 end)
-
-
---==============================================================--
--- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
---==============================================================--
 
 if Tabs and Tabs.ESP then
     local HighlightSection = Tabs.ESP:Section({
