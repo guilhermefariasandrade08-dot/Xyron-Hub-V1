@@ -4963,7 +4963,7 @@ local okMain, errMain = pcall(function()
             Callback = function(value)
                 AutoClearConsole = value
                 if AutoClearConsole and #ConsoleItems >= MAX_CONSOLE_MESSAGES then
-                    ClearConsole()
+                ClearConsole()
                 end
             end,
         })
