@@ -943,16 +943,8 @@ local NameESPConfig = {
     IncludeSelf = false,
 }
 
-local TracesConfig = {
-    Active = false,
-    Origin = "Embaixo", -- "Em cima", "Centro" ou "Embaixo"
-    Thickness = 2,
-}
-
 local HighlightESPList = {}
 local NameESPList = {}
-local TracesPool = {}
-local TracesGui = nil
 local DadosCargos = {}
 local UltimaChecagemCargo = 0
 
@@ -1070,9 +1062,11 @@ local function AplicarEstiloHighlightESP(hObj, cor)
         hObj.OutlineColor = cor
 
         if HighlightESPConfig.Mode == "Outline" then
+            -- Apenas linha em volta; o slider do Highlight não afeta o Outline
             hObj.FillTransparency = 1
             hObj.OutlineTransparency = 0
         else
+            -- Apenas preenchimento controlado pelo slider; sem linha em volta
             hObj.FillTransparency = HighlightESPConfig.FillTransparency
             hObj.OutlineTransparency = 1
         end
@@ -1184,89 +1178,11 @@ end
 
 
 --==============================================================--
--- SISTEMA DE TRACES (LINHAS NA TELA)
---==============================================================--
-
-local function GarantirTracesGui()
-    if TracesGui and TracesGui.Parent then
-        return TracesGui
-    end
-
-    local playerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-    if not playerGui then return nil end
-
-    local okGui, gui = pcall(function()
-        local g = Instance.new("ScreenGui")
-        g.Name = "XyronHub_TracesGui"
-        g.IgnoreGuiInset = true
-        g.ResetOnSpawn = false
-        g.DisplayOrder = 50
-        g.Parent = playerGui
-        return g
-    end)
-
-    if okGui and gui then
-        TracesGui = gui
-        return gui
-    end
-
-    return nil
-end
-
-local function LimparTraces()
-    for playerObj, lineFrame in pairs(TracesPool) do
-        if lineFrame then
-            pcall(function()
-                lineFrame:Destroy()
-            end)
-        end
-        TracesPool[playerObj] = nil
-    end
-end
-
-local function ObterLinhaTrace(playerObj)
-    local gui = GarantirTracesGui()
-    if not gui then return nil end
-
-    local line = TracesPool[playerObj]
-    if not line or not line.Parent then
-        local okLine, created = pcall(function()
-            local f = Instance.new("Frame")
-            f.Name = "Trace_" .. playerObj.Name
-            f.AnchorPoint = Vector2.new(0.5, 0.5)
-            f.BorderSizePixel = 0
-            f.BackgroundTransparency = 0.15
-            f.Parent = gui
-            return f
-        end)
-
-        if okLine and created then
-            TracesPool[playerObj] = created
-            return created
-        end
-        return nil
-    end
-
-    return line
-end
-
-local function ObterPontoOrigem(viewportSize)
-    if TracesConfig.Origin == "Em cima" then
-        return Vector2.new(viewportSize.X * 0.5, 0)
-    elseif TracesConfig.Origin == "Centro" then
-        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
-    else
-        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y)
-    end
-end
-
-
---==============================================================--
--- LOOP COMPARTILHADO (HIGHLIGHT + NAME ESP + TRACES)
+-- LOOP COMPARTILHADO (HIGHLIGHT + NAME ESP)
 --==============================================================--
 
 RunService.RenderStepped:Connect(function()
-    if HighlightESPConfig.Active or NameESPConfig.Active or TracesConfig.Active then
+    if HighlightESPConfig.Active or NameESPConfig.Active then
         PegarCargos()
     end
 
@@ -1325,110 +1241,50 @@ RunService.RenderStepped:Connect(function()
 
     if not NameESPConfig.Active then
         LimparNameESP()
-    else
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p == LocalPlayer and not NameESPConfig.IncludeSelf then
+        return
+    end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer and not NameESPConfig.IncludeSelf then
+            if NameESPList[p] then
+                pcall(function()
+                    NameESPList[p]:Destroy()
+                end)
+                NameESPList[p] = nil
+            end
+            continue
+        end
+
+        if p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hum and hum.Health > 0 and hrp then
+                local billboard = NameESPList[p]
+                local corCargo = ObterCargosMurdererMystery(p.Name)
+
+                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
+                    CriarBillboardPlayer(p)
+                else
+                    if NameESPConfig.Mode == "Simple" then
+                        local lbl = billboard:FindFirstChild("NameLabel")
+                        if lbl then lbl.TextColor3 = corCargo end
+                    elseif NameESPConfig.Mode == "Customized" then
+                        local cont = billboard:FindFirstChild("CustomContainer")
+                        if cont then
+                            local lbl = cont:FindFirstChild("CustomNameLabel")
+                            if lbl then lbl.TextColor3 = corCargo end
+                        end
+                    end
+                end
+            else
                 if NameESPList[p] then
                     pcall(function()
                         NameESPList[p]:Destroy()
                     end)
                     NameESPList[p] = nil
                 end
-                continue
             end
-
-            if p.Character then
-                local char = p.Character
-                local hum = char:FindFirstChildOfClass("Humanoid")
-                local hrp = char:FindFirstChild("HumanoidRootPart")
-                if hum and hum.Health > 0 and hrp then
-                    local billboard = NameESPList[p]
-                    local corCargo = ObterCargosMurdererMystery(p.Name)
-
-                    if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
-                        CriarBillboardPlayer(p)
-                    else
-                        if NameESPConfig.Mode == "Simple" then
-                            local lbl = billboard:FindFirstChild("NameLabel")
-                            if lbl then lbl.TextColor3 = corCargo end
-                        elseif NameESPConfig.Mode == "Customized" then
-                            local cont = billboard:FindFirstChild("CustomContainer")
-                            if cont then
-                                local lbl = cont:FindFirstChild("CustomNameLabel")
-                                if lbl then lbl.TextColor3 = corCargo end
-                            end
-                        end
-                    end
-                else
-                    if NameESPList[p] then
-                        pcall(function()
-                            NameESPList[p]:Destroy()
-                        end)
-                        NameESPList[p] = nil
-                    end
-                end
-            end
-        end
-    end
-
-    if not TracesConfig.Active then
-        LimparTraces()
-        return
-    end
-
-    local cam = workspace.CurrentCamera
-    if not cam then
-        LimparTraces()
-        return
-    end
-
-    local gui = GarantirTracesGui()
-    if not gui then return end
-
-    local origem = ObterPontoOrigem(cam.ViewportSize)
-    local espessura = math.clamp(tonumber(TracesConfig.Thickness) or 2, 1, 10)
-    local ativosNoFrame = {}
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character then
-            local char = p.Character
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-
-            if hum and hum.Health > 0 and hrp then
-                local screenPos, _ = cam:WorldToViewportPoint(hrp.Position)
-                if screenPos.Z > 0 then
-                    local destino = Vector2.new(screenPos.X, screenPos.Y)
-                    local delta = destino - origem
-                    local distancia = delta.Magnitude
-
-                    if distancia > 1 then
-                        local line = ObterLinhaTrace(p)
-                        if line then
-                            pcall(function()
-                                local angulo = math.deg(math.atan2(delta.Y, delta.X))
-                                line.Size = UDim2.fromOffset(distancia, espessura)
-                                line.Position = UDim2.fromOffset(
-                                    (origem.X + destino.X) * 0.5,
-                                    (origem.Y + destino.Y) * 0.5
-                                )
-                                line.Rotation = angulo
-                                line.BackgroundColor3 = ObterCargosMurdererMystery(p.Name)
-                                line.Visible = true
-                                ativosNoFrame[p] = true
-                            end)
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    for playerObj, lineFrame in pairs(TracesPool) do
-        if not ativosNoFrame[playerObj] and lineFrame then
-            pcall(function()
-                lineFrame.Visible = false
-            end)
         end
     end
 end)
@@ -1447,18 +1303,11 @@ Players.PlayerRemoving:Connect(function(p)
         end)
         NameESPList[p] = nil
     end
-
-    if TracesPool[p] then
-        pcall(function()
-            TracesPool[p]:Destroy()
-        end)
-        TracesPool[p] = nil
-    end
 end)
 
 
 --==============================================================--
--- INTERFACE HIGHLIGHT, NAME ESP & TRACES (ABA ESP)
+-- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
 --==============================================================--
 
 if Tabs and Tabs.ESP then
@@ -1583,7 +1432,150 @@ if Tabs and Tabs.ESP then
             })
         end)
     end
+end
 
+--==============================================================--
+-- SISTEMA DE TRACES (LINHAS NA TELA)
+--==============================================================--
+
+local TracesConfig = {
+    Active = false,
+    Origin = "Embaixo", -- "Em cima", "Centro" ou "Embaixo"
+    Thickness = 2,
+}
+
+local TracesGui = nil
+local TracesPool = {}
+
+local function GarantirTracesGui()
+    if TracesGui and TracesGui.Parent then
+        return TracesGui
+    end
+
+    local playerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+    if not playerGui then return nil end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "XyronHub_TracesGui"
+    gui.IgnoreGuiInset = true
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 50
+    gui.Parent = playerGui
+
+    TracesGui = gui
+    return gui
+end
+
+local function LimparTraces()
+    for playerObj, lineFrame in pairs(TracesPool) do
+        if lineFrame then
+            pcall(function()
+                lineFrame:Destroy()
+            end)
+        end
+        TracesPool[playerObj] = nil
+    end
+end
+
+local function ObterLinhaTrace(playerObj)
+    local gui = GarantirTracesGui()
+    if not gui then return nil end
+
+    local line = TracesPool[playerObj]
+    if not line or not line.Parent then
+        line = Instance.new("Frame")
+        line.Name = "Trace_" .. playerObj.Name
+        line.AnchorPoint = Vector2.new(0.5, 0.5)
+        line.BorderSizePixel = 0
+        line.BackgroundTransparency = 0.15
+        line.Parent = gui
+        TracesPool[playerObj] = line
+    end
+
+    return line
+end
+
+local function ObterPontoOrigem(viewportSize)
+    if TracesConfig.Origin == "Em cima" then
+        return Vector2.new(viewportSize.X * 0.5, 0)
+    elseif TracesConfig.Origin == "Centro" then
+        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
+    else
+        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y)
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if not TracesConfig.Active then
+        LimparTraces()
+        return
+    end
+
+    PegarCargos()
+
+    local cam = workspace.CurrentCamera
+    if not cam then
+        LimparTraces()
+        return
+    end
+
+    local gui = GarantirTracesGui()
+    if not gui then return end
+
+    local origem = ObterPontoOrigem(cam.ViewportSize)
+    local espessura = math.clamp(tonumber(TracesConfig.Thickness) or 2, 1, 10)
+    local ativosNoFrame = {}
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+
+            if hum and hum.Health > 0 and hrp then
+                local screenPos, _ = cam:WorldToViewportPoint(hrp.Position)
+                if screenPos.Z > 0 then
+                    local destino = Vector2.new(screenPos.X, screenPos.Y)
+                    local delta = destino - origem
+                    local distancia = delta.Magnitude
+
+                    if distancia > 1 then
+                        local line = ObterLinhaTrace(p)
+                        if line then
+                            local angulo = math.deg(math.atan2(delta.Y, delta.X))
+                            line.Size = UDim2.fromOffset(distancia, espessura)
+                            line.Position = UDim2.fromOffset(
+                                (origem.X + destino.X) * 0.5,
+                                (origem.Y + destino.Y) * 0.5
+                            )
+                            line.Rotation = angulo
+                            line.BackgroundColor3 = ObterCargosMurdererMystery(p.Name)
+                            line.Visible = true
+                            ativosNoFrame[p] = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for playerObj, lineFrame in pairs(TracesPool) do
+        if not ativosNoFrame[playerObj] and lineFrame then
+            lineFrame.Visible = false
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if TracesPool[p] then
+        pcall(function()
+            TracesPool[p]:Destroy()
+        end)
+        TracesPool[p] = nil
+    end
+end)
+
+if Tabs and Tabs.ESP then
     local TracesSection = Tabs.ESP:Section({
         Title = "Traces",
         Desc = "Linhas apontando para os jogadores na tela.",
@@ -1644,7 +1636,6 @@ if Tabs and Tabs.ESP then
         end)
     end
 end
-
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
@@ -2800,80 +2791,76 @@ pcall(function()
 end)
 
 local function StartFly()
-    pcall(function()
-        local c = player.Character
-        if not c then return end
+    local c = player.Character
+    if not c then return end
 
-        local h = c:FindFirstChildOfClass("Humanoid")
-        local r = c:FindFirstChild("HumanoidRootPart")
+    local h = c:FindFirstChildOfClass("Humanoid")
+    local r = c:FindFirstChild("HumanoidRootPart")
 
-        if not h or not r then return end
+    if not h or not r then return end
 
-        if bv then bv:Destroy() end
-        if bg then bg:Destroy() end
+    if bv then bv:Destroy() end
+    if bg then bg:Destroy() end
 
-        bv = Instance.new("BodyVelocity")
-        bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-        bv.Velocity = Vector3.zero
-        bv.P = 3000
-        bv.Parent = r
+    bv = Instance.new("BodyVelocity")
+    bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    bv.Velocity = Vector3.zero
+    bv.P = 3000
+    bv.Parent = r
 
-        bg = Instance.new("BodyGyro")
-        bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
-        bg.P = 30000
-        bg.D = 500
-        bg.CFrame = r.CFrame
-        bg.Parent = r
+    bg = Instance.new("BodyGyro")
+    bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    bg.P = 30000
+    bg.D = 500
+    bg.CFrame = r.CFrame
+    bg.Parent = r
 
-        h.PlatformStand = true
+    h.PlatformStand = true
 
-        if con then con:Disconnect() end
+    if con then con:Disconnect() end
 
-        con = RunService.Heartbeat:Connect(function()
-            if not FlyAtivo or not bv or not bg then return end
-            if not controls then return end
+    con = RunService.Heartbeat:Connect(function()
+        if not FlyAtivo or not bv or not bg then return end
+        if not controls then return end
 
-            local cam = workspace.CurrentCamera
-            if not cam then return end
+        local cam = workspace.CurrentCamera
+        if not cam then return end
 
-            local m = controls:GetMoveVector()
+        local m = controls:GetMoveVector()
 
-            local dir =
-                (cam.CFrame.RightVector * m.X) +
-                (cam.CFrame.LookVector * -m.Z)
+        local dir =
+            (cam.CFrame.RightVector * m.X) +
+            (cam.CFrame.LookVector * -m.Z)
 
-            bv.Velocity = dir * FlyVelocidade
-            bg.CFrame = cam.CFrame
-        end)
+        bv.Velocity = dir * FlyVelocidade
+        bg.CFrame = cam.CFrame
     end)
 end
 
 local function StopFly()
-    pcall(function()
-        FlyAtivo = false
+    FlyAtivo = false
 
-        if con then
-            con:Disconnect()
-            con = nil
-        end
+    if con then
+        con:Disconnect()
+        con = nil
+    end
 
-        if bv then
-            bv:Destroy()
-            bv = nil
-        end
+    if bv then
+        bv:Destroy()
+        bv = nil
+    end
 
-        if bg then
-            bg:Destroy()
-            bg = nil
-        end
+    if bg then
+        bg:Destroy()
+        bg = nil
+    end
 
-        local c = player.Character
-        local h = c and c:FindFirstChildOfClass("Humanoid")
+    local c = player.Character
+    local h = c and c:FindFirstChildOfClass("Humanoid")
 
-        if h then
-            h.PlatformStand = false
-        end
-    end)
+    if h then
+        h.PlatformStand = false
+    end
 end
 
 local function ToggleFly(state)
@@ -3198,9 +3185,9 @@ local function AtualizarBotoesCargo()
         local Alvo = EncontrarJogadorCargo(Cargo)
 
         if Alvo then
-            pcall(function() Botao:Unlock() end)
+            Botao:Unlock()
         else
-            pcall(function() Botao:Lock("Loading") end)
+            Botao:Lock("Loading")
         end
     end
 end
@@ -3624,9 +3611,23 @@ end
 -- 🌪️ FLING BY ROLE — SISTEMA COMPLETO
 -- =========================================================================
 
+local UltimaChecagemCargoFling = 0
+local DadosCargosFling = {}
+
+local function PegarCargosFling()
+    if tick() - UltimaChecagemCargoFling < 2 then return end
+    UltimaChecagemCargoFling = tick()
+    task.spawn(function()
+        local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+        if not R then return end
+        local ok, d = pcall(function() return R:InvokeServer() end)
+        if ok and d then DadosCargosFling = d end
+    end)
+end
+
 local function CargoExisteFling(Role)
-    PegarCargos()
-    for _, Info in pairs(DadosCargos) do
+    PegarCargosFling()
+    for _, Info in pairs(DadosCargosFling) do
         if Info and Info.Role == Role and not Info.Dead and not Info.Killed then
             return true
         end
@@ -3635,15 +3636,15 @@ local function CargoExisteFling(Role)
 end
 
 local function SeuCargoFling(Role)
-    PegarCargos()
+    PegarCargosFling()
     local MeuNome = LocalPlayer.Name
-    local MeusDados = DadosCargos[MeuNome]
+    local MeusDados = DadosCargosFling[MeuNome]
     return MeusDados and MeusDados.Role == Role and not MeusDados.Dead and not MeusDados.Killed
 end
 
 local function GetPlayerPorCargoFling(Role)
-    PegarCargos()
-    for Nome, Info in pairs(DadosCargos) do
+    PegarCargosFling()
+    for Nome, Info in pairs(DadosCargosFling) do
         if Info and Info.Role == Role and not Info.Dead and not Info.Killed then
             return Players:FindFirstChild(Nome)
         end
@@ -4224,77 +4225,53 @@ local function AtualizarEstadoDosBotoes()
     
     if not FlingPorCargo_Ativo then
         if VoceEhAssassino then
-            pcall(function()
-                ToggleAssassinoRole:Lock("VOCÊ É ELE")
-                ToggleAssassinoRole:SetDesc("Você é o Assassino! Não pode flingar a si mesmo")
-            end)
+            ToggleAssassinoRole:Lock("VOCÊ É ELE")
+            ToggleAssassinoRole:SetDesc("Você é o Assassino! Não pode flingar a si mesmo")
         elseif TemAssassino then
-            pcall(function()
-                ToggleAssassinoRole:Unlock()
-                ToggleAssassinoRole:SetDesc("Ativa fling no Assassino")
-            end)
+            ToggleAssassinoRole:Unlock()
+            ToggleAssassinoRole:SetDesc("Ativa fling no Assassino")
         else
-            pcall(function()
-                ToggleAssassinoRole:Lock("NÃO ENCONTRADO")
-                ToggleAssassinoRole:SetDesc("Assassino não está no jogo")
-            end)
+            ToggleAssassinoRole:Lock("NÃO ENCONTRADO")
+            ToggleAssassinoRole:SetDesc("Assassino não está no jogo")
         end
         
         if VoceEhSheriff then
-            pcall(function()
-                ToggleSheriffRole:Lock("VOCÊ É ELE")
-                ToggleSheriffRole:SetDesc("Você é o Sheriff! Não pode flingar a si mesmo")
-            end)
+            ToggleSheriffRole:Lock("VOCÊ É ELE")
+            ToggleSheriffRole:SetDesc("Você é o Sheriff! Não pode flingar a si mesmo")
         elseif TemSheriff then
-            pcall(function()
-                ToggleSheriffRole:Unlock()
-                ToggleSheriffRole:SetDesc("Ativa fling no Sheriff")
-            end)
+            ToggleSheriffRole:Unlock()
+            ToggleSheriffRole:SetDesc("Ativa fling no Sheriff")
         else
-            pcall(function()
-                ToggleSheriffRole:Lock("NÃO ENCONTRADO")
-                ToggleSheriffRole:SetDesc("Sheriff não está no jogo")
-            end)
+            ToggleSheriffRole:Lock("NÃO ENCONTRADO")
+            ToggleSheriffRole:SetDesc("Sheriff não está no jogo")
         end
         
         if VoceEhHeroi then
-            pcall(function()
-                ToggleHeroiRole:Lock("VOCÊ É ELE")
-                ToggleHeroiRole:SetDesc("Você é o Herói! Não pode flingar a si mesmo")
-            end)
+            ToggleHeroiRole:Lock("VOCÊ É ELE")
+            ToggleHeroiRole:SetDesc("Você é o Herói! Não pode flingar a si mesmo")
         elseif TemHeroi then
-            pcall(function()
-                ToggleHeroiRole:Unlock()
-                ToggleHeroiRole:SetDesc("Ativa fling no Herói")
-            end)
+            ToggleHeroiRole:Unlock()
+            ToggleHeroiRole:SetDesc("Ativa fling no Herói")
         else
-            pcall(function()
-                ToggleHeroiRole:Lock("NÃO ENCONTRADO")
-                ToggleHeroiRole:SetDesc("Herói não está no jogo")
-            end)
+            ToggleHeroiRole:Lock("NÃO ENCONTRADO")
+            ToggleHeroiRole:SetDesc("Herói não está no jogo")
         end
     else
         if FlingPorCargo_CargoAlvo == "Murderer" then
-            pcall(function()
-                ToggleSheriffRole:Lock("OCUPADO")
-                ToggleSheriffRole:SetDesc("Desative o Assassino primeiro")
-                ToggleHeroiRole:Lock("OCUPADO")
-                ToggleHeroiRole:SetDesc("Desative o Assassino primeiro")
-            end)
+            ToggleSheriffRole:Lock("OCUPADO")
+            ToggleSheriffRole:SetDesc("Desative o Assassino primeiro")
+            ToggleHeroiRole:Lock("OCUPADO")
+            ToggleHeroiRole:SetDesc("Desative o Assassino primeiro")
         elseif FlingPorCargo_CargoAlvo == "Sheriff" then
-            pcall(function()
-                ToggleAssassinoRole:Lock("OCUPADO")
-                ToggleAssassinoRole:SetDesc("Desative o Sheriff primeiro")
-                ToggleHeroiRole:Lock("OCUPADO")
-                ToggleHeroiRole:SetDesc("Desative o Sheriff primeiro")
-            end)
+            ToggleAssassinoRole:Lock("OCUPADO")
+            ToggleAssassinoRole:SetDesc("Desative o Sheriff primeiro")
+            ToggleHeroiRole:Lock("OCUPADO")
+            ToggleHeroiRole:SetDesc("Desative o Sheriff primeiro")
         elseif FlingPorCargo_CargoAlvo == "Hero" then
-            pcall(function()
-                ToggleAssassinoRole:Lock("OCUPADO")
-                ToggleAssassinoRole:SetDesc("Desative o Herói primeiro")
-                ToggleSheriffRole:Lock("OCUPADO")
-                ToggleSheriffRole:SetDesc("Desative o Herói primeiro")
-            end)
+            ToggleAssassinoRole:Lock("OCUPADO")
+            ToggleAssassinoRole:SetDesc("Desative o Herói primeiro")
+            ToggleSheriffRole:Lock("OCUPADO")
+            ToggleSheriffRole:SetDesc("Desative o Herói primeiro")
         end
     end
 end
