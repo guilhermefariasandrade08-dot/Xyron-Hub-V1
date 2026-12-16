@@ -1,18 +1,49 @@
 --==================================================
--- XYRON HUB | DIAGNOSTIC + FULL BUILD
+-- XYRON HUB | DIAGNOSTIC + FULL BUILD + SAFETY CHECKS
 -- VERSION 1.0.0
 --==================================================
 
 --==================================================
--- 00. DIAGNOSTIC LOGGER (CONSOLE EXTREME TRACE)
+-- 00. SEGURANÇA / CHECKPOINTS ANTI-NIL CALL
 --==================================================
+
+local function SafePrint(msg)
+    pcall(function()
+        print("[XYRON-SAFE] " .. tostring(msg))
+    end)
+end
+
+local function SafeWarn(msg)
+    pcall(function()
+        warn("[XYRON-SAFE-WARN] " .. tostring(msg))
+    end)
+end
+
+local function SafeCall(fn, ...)
+    if type(fn) ~= "function" then
+        SafeWarn("Tentativa de chamar valor não-função: " .. tostring(fn))
+        return false, nil
+    end
+    return pcall(fn, ...)
+end
+
+SafePrint("Checkpoint 1: Funções de segurança inicializadas")
+SafePrint("getgenv disponível? " .. tostring(type(getgenv) == "function"))
+SafePrint("loadstring disponível? " .. tostring(type(loadstring) == "function"))
+SafePrint("request disponível? " .. tostring(type(request) == "function"))
+
+local XYRON_ENV = (type(getgenv) == "function") and getgenv() or _G
+if type(XYRON_ENV) ~= "table" then
+    XYRON_ENV = _G
+end
+SafePrint("Checkpoint 2: Ambiente seguro resolvido")
 
 local XYRON_DIAG = true
 local XYRON_STEP_INDEX = 0
 
 local function XyronDiag(tag, msg)
     if not XYRON_DIAG then return end
-    print(string.format("[XYRON-DIAG][%s] %s", tostring(tag), tostring(msg)))
+    SafePrint(string.format("[%s] %s", tostring(tag), tostring(msg)))
 end
 
 local function XyronStep(stepName)
@@ -21,10 +52,14 @@ local function XyronStep(stepName)
 end
 
 local function XyronError(err, contexto)
-    warn(string.format("[XYRON ERRO]%s %s", contexto and (" [" .. tostring(contexto) .. "]") or "", tostring(err)))
+    SafeWarn(string.format("[XYRON ERRO]%s %s", contexto and (" [" .. tostring(contexto) .. "]") or "", tostring(err)))
 end
 
 local function XyronSafe(contexto, fn)
+    if type(fn) ~= "function" then
+        XyronError("fn inválida (não é função)", contexto)
+        return false, nil
+    end
     local ok, res = pcall(fn)
     if not ok then
         XyronError(res, contexto)
@@ -56,11 +91,16 @@ local LogService = game:GetService("LogService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
-local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+    SafePrint("Checkpoint 3A: Aguardando Players.LocalPlayer...")
+    LocalPlayer = Players.PlayerAdded:Wait()
+end
 local player = LocalPlayer
-XyronDiag("PLAYER", "LocalPlayer=" .. tostring(LocalPlayer.Name) .. " | UserId=" .. tostring(LocalPlayer.UserId))
+SafePrint("Checkpoint 3B: LocalPlayer -> " .. tostring(LocalPlayer and LocalPlayer.Name) .. " | UserId -> " .. tostring(LocalPlayer and LocalPlayer.UserId))
 
 XyronStep("Carregamento WindUI (com Retry + Fallback)")
+SafePrint("Checkpoint 4: Preparando download do WindUI")
 
 local Version = "1.6.66"
 local WindUI
@@ -71,6 +111,15 @@ local WindUIUrls = {
 }
 
 local function BaixarWindUIComRetry()
+    if type(loadstring) ~= "function" then
+        SafeWarn("loadstring não disponível no ambiente.")
+        return nil
+    end
+    if type(game) ~= "userdata" or type(game.HttpGet) ~= "function" then
+        SafeWarn("game.HttpGet não disponível no ambiente.")
+        return nil
+    end
+
     for urlIdx, url in ipairs(WindUIUrls) do
         for tentativa = 1, 3 do
             XyronDiag("WINDUI", string.format("URL #%d tentativa %d/3 -> %s", urlIdx, tentativa, url))
@@ -80,24 +129,24 @@ local function BaixarWindUIComRetry()
             end)
 
             if not okHttp or type(raw) ~= "string" or #raw < 50 then
-                warn(string.format("[XYRON-WINDUI] HttpGet falhou (URL #%d, tent %d): %s", urlIdx, tentativa, tostring(raw)))
+                SafeWarn(string.format("[XYRON-WINDUI] HttpGet falhou (URL #%d, tent %d): %s", urlIdx, tentativa, tostring(raw)))
             else
                 local preview = raw:sub(1, 90):gsub("\n", " "):gsub("\r", "")
                 local pareceHtml = raw:match("^%s*<!DOCTYPE") or raw:match("^%s*<html") or raw:match("^%s*<HTML")
                 if pareceHtml then
-                    warn(string.format("[XYRON-WINDUI] Resposta parece HTML (URL #%d, tent %d)! Preview: %s", urlIdx, tentativa, preview))
+                    SafeWarn(string.format("[XYRON-WINDUI] Resposta parece HTML (URL #%d, tent %d)! Preview: %s", urlIdx, tentativa, preview))
                 else
                     local chunk, errLoad = loadstring(raw)
-                    if not chunk then
-                        warn(string.format("[XYRON-WINDUI] loadstring falhou (URL #%d, tent %d): %s | Preview: %s", urlIdx, tentativa, tostring(errLoad), preview))
+                    if not chunk or type(chunk) ~= "function" then
+                        SafeWarn(string.format("[XYRON-WINDUI] loadstring falhou (URL #%d, tent %d): %s | Preview: %s", urlIdx, tentativa, tostring(errLoad), preview))
                     else
                         local okExec, lib = pcall(chunk)
                         if not okExec then
-                            warn(string.format("[XYRON-WINDUI] Execução do WindUI falhou (URL #%d, tent %d): %s", urlIdx, tentativa, tostring(lib)))
+                            SafeWarn(string.format("[XYRON-WINDUI] Execução do WindUI falhou (URL #%d, tent %d): %s", urlIdx, tentativa, tostring(lib)))
                         elseif type(lib) ~= "table" then
-                            warn(string.format("[XYRON-WINDUI] WindUI retornou '%s' ao invés de tabela (URL #%d, tent %d)", type(lib), urlIdx, tentativa))
+                            SafeWarn(string.format("[XYRON-WINDUI] WindUI retornou '%s' ao invés de tabela (URL #%d, tent %d)", type(lib), urlIdx, tentativa))
                         else
-                            print(string.format("[XYRON] WindUI OK! (URL #%d na tentativa %d)", urlIdx, tentativa))
+                            SafePrint(string.format("[XYRON] WindUI OK! (URL #%d na tentativa %d)", urlIdx, tentativa))
                             return lib
                         end
                     end
@@ -118,7 +167,7 @@ local okLib, errLib = pcall(function()
 end)
 
 if not okLib or not WindUI then
-    warn("[XYRON] Falha WindUI: " .. tostring(errLib))
+    SafeWarn("[XYRON] Falha WindUI: " .. tostring(errLib))
 end
 
 local okMain, errMain = pcall(function()
@@ -255,7 +304,9 @@ local okMain, errMain = pcall(function()
 
     for _, theme in ipairs(Themes) do
         XyronSafe("AddTheme:" .. tostring(theme.Name), function()
-            WindUI:AddTheme(theme)
+            if WindUI and type(WindUI.AddTheme) == "function" then
+                WindUI:AddTheme(theme)
+            end
         end)
     end
 
@@ -264,9 +315,13 @@ local okMain, errMain = pcall(function()
     --==================================================
 
     XyronStep("Window Creation")
+    SafePrint("Checkpoint 5: Criando Window")
 
     local Window
     local okWin, errWin = pcall(function()
+        if not WindUI or type(WindUI.CreateWindow) ~= "function" then
+            error("WindUI.CreateWindow indisponível")
+        end
         Window = WindUI:CreateWindow({
             Title = HUB_NAME,
             Author = "Footagesus",
@@ -328,7 +383,7 @@ local okMain, errMain = pcall(function()
 
     task.defer(function()
         XyronSafe("SetTheme:Blue", function()
-            if WindUI and WindUI.SetTheme then
+            if WindUI and type(WindUI.SetTheme) == "function" then
                 WindUI:SetTheme("Blue")
             end
         end)
@@ -369,20 +424,22 @@ local okMain, errMain = pcall(function()
         })
 
         XyronSafe("EditOpenButton", function()
-            Window:EditOpenButton({
-                Title = "Xyron Hub",
-                Icon = "orbit",
+            if Window and type(Window.EditOpenButton) == "function" then
+                Window:EditOpenButton({
+                    Title = "Xyron Hub",
+                    Icon = "orbit",
 
-                Enabled = true,
-                Draggable = true,
-                OnlyMobile = false,
+                    Enabled = true,
+                    Draggable = true,
+                    OnlyMobile = false,
 
-                Scale = ButtonScale,
-                CornerRadius = UDim.new(0,8),
-                StrokeThickness = 2,
+                    Scale = ButtonScale,
+                    CornerRadius = UDim.new(0,8),
+                    StrokeThickness = 2,
 
-                Color = colorSequence,
-            })
+                    Color = colorSequence,
+                })
+            end
         end)
 
         local gradient = GetNativeButtonGradient()
@@ -439,21 +496,25 @@ local okMain, errMain = pcall(function()
     XyronStep("Window Tags")
 
     XyronSafe("Tag:Version", function()
-        Window:Tag({
-            Title = HUB_VERSION,
-            Icon = "rocket",
-            Color = Color3.fromRGB(190,35,35),
-            Border = true,
-        })
+        if Window and type(Window.Tag) == "function" then
+            Window:Tag({
+                Title = HUB_VERSION,
+                Icon = "rocket",
+                Color = Color3.fromRGB(190,35,35),
+                Border = true,
+            })
+        end
     end)
 
     XyronSafe("Tag:Game", function()
-        Window:Tag({
-            Title = GAME_NAME,
-            Icon = "gamepad-2",
-            Color = Color3.fromRGB(190,35,35),
-            Border = true,
-        })
+        if Window and type(Window.Tag) == "function" then
+            Window:Tag({
+                Title = GAME_NAME,
+                Icon = "gamepad-2",
+                Color = Color3.fromRGB(190,35,35),
+                Border = true,
+            })
+        end
     end)
 
     --==================================================
@@ -461,6 +522,7 @@ local okMain, errMain = pcall(function()
     --==================================================
 
     XyronStep("Tabs Creation")
+    SafePrint("Checkpoint 6: Criando Tabs")
 
     local Tabs = {}
 
@@ -478,10 +540,12 @@ local okMain, errMain = pcall(function()
 
     for _, t in ipairs(tabDefs) do
         XyronSafe("Tab:" .. t.key, function()
-            Tabs[t.key] = Window:Tab({
-                Title = t.title,
-                Icon = t.icon,
-            })
+            if Window and type(Window.Tab) == "function" then
+                Tabs[t.key] = Window:Tab({
+                    Title = t.title,
+                    Icon = t.icon,
+                })
+            end
         end)
     end
 
@@ -521,12 +585,14 @@ local okMain, errMain = pcall(function()
         end
 
         XyronSafe("WindUI:Notify", function()
-            WindUI:Notify({
-                Title = title,
-                Content = content,
-                Icon = icon or "bell",
-                Duration = NotificationDuration,
-            })
+            if WindUI and type(WindUI.Notify) == "function" then
+                WindUI:Notify({
+                    Title = title,
+                    Content = content,
+                    Icon = icon or "bell",
+                    Duration = NotificationDuration,
+                })
+            end
         end)
     end
 
@@ -536,9 +602,9 @@ local okMain, errMain = pcall(function()
         end
 
         pcall(function()
-            if locked then
+            if locked and type(control.Lock) == "function" then
                 control:Lock()
-            else
+            elseif not locked and type(control.Unlock) == "function" then
                 control:Unlock()
             end
         end)
@@ -563,7 +629,9 @@ local okMain, errMain = pcall(function()
         end
 
         pcall(function()
-            Window:SetBackgroundImageTransparency(transparency)
+            if Window and type(Window.SetBackgroundImageTransparency) == "function" then
+                Window:SetBackgroundImageTransparency(transparency)
+            end
         end)
     end
 
@@ -579,7 +647,9 @@ local okMain, errMain = pcall(function()
 
         if selectedImage then
             pcall(function()
-                WindUI:SetTheme("Dark")
+                if WindUI and type(WindUI.SetTheme) == "function" then
+                    WindUI:SetTheme("Dark")
+                end
             end)
 
             if ThemeDropdown then
@@ -587,14 +657,18 @@ local okMain, errMain = pcall(function()
                 if not UpdatingThemeDropdown then
                     UpdatingThemeDropdown = true
                     pcall(function()
-                        ThemeDropdown:Select("Dark")
+                        if type(ThemeDropdown.Select) == "function" then
+                            ThemeDropdown:Select("Dark")
+                        end
                     end)
                     UpdatingThemeDropdown = false
                 end
             end
 
             local success, err = pcall(function()
-                Window:SetBackgroundImage(selectedImage)
+                if Window and type(Window.SetBackgroundImage) == "function" then
+                    Window:SetBackgroundImage(selectedImage)
+                end
                 ApplyBackgroundTransparency()
             end)
 
@@ -605,7 +679,9 @@ local okMain, errMain = pcall(function()
             end
         else
             pcall(function()
-                Window:SetBackgroundImage("")
+                if Window and type(Window.SetBackgroundImage) == "function" then
+                    Window:SetBackgroundImage("")
+                end
             end)
             SetControlLocked(ThemeDropdown, false)
             Notify("Background Removed", "Theme selection unlocked.", "image-off")
@@ -621,19 +697,23 @@ local okMain, errMain = pcall(function()
     local function ClearConsole()
         for _, paragraph in ipairs(ConsoleItems) do
             pcall(function()
-                paragraph:Destroy()
+                if paragraph and type(paragraph.Destroy) == "function" then
+                    paragraph:Destroy()
+                end
             end)
         end
         table.clear(ConsoleItems)
 
         if EmptyConsole then
             pcall(function()
-                EmptyConsole:Destroy()
+                if type(EmptyConsole.Destroy) == "function" then
+                    EmptyConsole:Destroy()
+                end
             end)
             EmptyConsole = nil
         end
 
-        if ConsoleSection then
+        if ConsoleSection and type(ConsoleSection.Paragraph) == "function" then
             XyronSafe("EmptyConsole", function()
                 EmptyConsole = ConsoleSection:Paragraph({
                     Title = "Console Empty",
@@ -644,13 +724,15 @@ local okMain, errMain = pcall(function()
     end
 
     local function AddConsoleMessage(message, messageType)
-        if not ConsoleSection then
+        if not ConsoleSection or type(ConsoleSection.Paragraph) ~= "function" then
             return
         end
 
         if EmptyConsole then
             pcall(function()
-                EmptyConsole:Destroy()
+                if type(EmptyConsole.Destroy) == "function" then
+                    EmptyConsole:Destroy()
+                end
             end)
             EmptyConsole = nil
         end
@@ -734,19 +816,19 @@ local okMain, errMain = pcall(function()
             FrameCount = 0
 
             pcall(function()
-                if FPSInfo then FPSInfo:SetDesc(tostring(currentFPS) .. " FPS") end
-                if PingInfo then PingInfo:SetDesc(GetPing()) end
+                if FPSInfo and type(FPSInfo.SetDesc) == "function" then FPSInfo:SetDesc(tostring(currentFPS) .. " FPS") end
+                if PingInfo and type(PingInfo.SetDesc) == "function" then PingInfo:SetDesc(GetPing()) end
 
                 local receiveSuccess, receive = pcall(function() return Stats.DataReceiveKbps end)
                 local sendSuccess, send = pcall(function() return Stats.DataSendKbps end)
 
-                if ReceiveInfo then
+                if ReceiveInfo and type(ReceiveInfo.SetDesc) == "function" then
                     ReceiveInfo:SetDesc(receiveSuccess and string.format("%.1f KB/s", receive) or "Unavailable")
                 end
-                if SendInfo then
+                if SendInfo and type(SendInfo.SetDesc) == "function" then
                     SendInfo:SetDesc(sendSuccess and string.format("%.1f KB/s", send) or "Unavailable")
                 end
-                if ServerPlayers then
+                if ServerPlayers and type(ServerPlayers.SetDesc) == "function" then
                     ServerPlayers:SetDesc(#Players:GetPlayers() .. " / " .. Players.MaxPlayers)
                 end
 
@@ -755,7 +837,7 @@ local okMain, errMain = pcall(function()
                 local minutes = math.floor((elapsed % 3600) / 60)
                 local seconds = elapsed % 60
 
-                if SessionInfo then
+                if SessionInfo and type(SessionInfo.SetDesc) == "function" then
                     SessionInfo:SetDesc(string.format("%02d:%02d:%02d", hours, minutes, seconds))
                 end
             end)
@@ -767,6 +849,7 @@ local okMain, errMain = pcall(function()
     --==================================================
 
     XyronStep("Information Tab")
+    SafePrint("Checkpoint 7: Montando Information Tab")
 
     local HubInfo = Tabs.Informations and Tabs.Informations:Section({
         Title = "Hub Information",
@@ -858,8 +941,9 @@ local okMain, errMain = pcall(function()
     -- =========================================================================
 
     XyronStep("Sheriff System (Grab Gun)")
+    SafePrint("Checkpoint 8: Montando Sheriff System")
 
-    local Sheriff_PlayerGui = LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
+    local Sheriff_PlayerGui = LocalPlayer and (LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10))
 
     local modoGrabAtual = "Grab"
     local modoExecucaoGrabAtual = "Button Grab"
@@ -947,7 +1031,7 @@ local okMain, errMain = pcall(function()
     local function TriggerGrabGun(TextoLabel)
         if GrabPressed then return end
 
-        local Char = LocalPlayer.Character
+        local Char = LocalPlayer and LocalPlayer.Character
         local hrp = Char and Char:FindFirstChild("HumanoidRootPart")
         if not Char or not hrp then return end
 
@@ -1003,7 +1087,7 @@ local okMain, errMain = pcall(function()
                 hrp.CFrame = gunDrop.CFrame * CFrame.new(0, 1.5, 0)
             end)
             task.wait(0.08)
-            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and posOriginal then
+            if LocalPlayer and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and posOriginal then
                 pcall(function()
                     LocalPlayer.Character.HumanoidRootPart.CFrame = posOriginal
                     LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
@@ -1249,6 +1333,7 @@ local okMain, errMain = pcall(function()
     --==============================================================--
 
     XyronStep("Cargos Compartilhado + ESP")
+    SafePrint("Checkpoint 9: Montando Cargos + ESP")
 
     local HighlightESPConfig = {
         Active = true,
@@ -1338,9 +1423,17 @@ local okMain, errMain = pcall(function()
         if not HighlightTransparencySlider then return end
 
         if HighlightESPConfig.Mode == "Outline" then
-            pcall(function() HighlightTransparencySlider:Lock("Outline Mode") end)
+            pcall(function()
+                if type(HighlightTransparencySlider.Lock) == "function" then
+                    HighlightTransparencySlider:Lock("Outline Mode")
+                end
+            end)
         else
-            pcall(function() HighlightTransparencySlider:Unlock() end)
+            pcall(function()
+                if type(HighlightTransparencySlider.Unlock) == "function" then
+                    HighlightTransparencySlider:Unlock()
+                end
+            end)
         end
     end
 
@@ -1910,6 +2003,7 @@ local okMain, errMain = pcall(function()
     -- =========================================================================
 
     XyronStep("Coin Auto Farm Logic")
+    SafePrint("Checkpoint 10: Montando Auto Farm")
 
     local CONFIG_FARM = {
         Active = false,
@@ -1927,7 +2021,7 @@ local okMain, errMain = pcall(function()
     local Plataforma = nil
 
     local function RestaurarColisoes()
-        local char = LocalPlayer.Character
+        local char = LocalPlayer and LocalPlayer.Character
         if char then
             for _, part in ipairs(char:GetDescendants()) do
                 if part:IsA("BasePart") then
@@ -1997,10 +2091,12 @@ local okMain, errMain = pcall(function()
         if hum then hum.PlatformStand = false end
     end
 
-    LocalPlayer.CharacterAdded:Connect(ResetFarmState)
-    LocalPlayer:GetAttributeChangedSignal("Alive"):Connect(function()
-        if LocalPlayer:GetAttribute("Alive") == true then ResetFarmState() end
-    end)
+    if LocalPlayer then
+        LocalPlayer.CharacterAdded:Connect(ResetFarmState)
+        LocalPlayer:GetAttributeChangedSignal("Alive"):Connect(function()
+            if LocalPlayer:GetAttribute("Alive") == true then ResetFarmState() end
+        end)
+    end
 
     task.spawn(function()
         local remotes = ReplicatedStorage:FindFirstChild("Remotes", true) or ReplicatedStorage:FindFirstChild("Gameplay", true)
@@ -2008,7 +2104,7 @@ local okMain, errMain = pcall(function()
             for _, remote in ipairs(remotes:GetDescendants()) do
                 if remote:IsA("RemoteEvent") and (string.find(string.lower(remote.Name), "coin") or string.find(string.lower(remote.Name), "collect")) then
                     remote.OnClientEvent:Connect(function(collector, current, maximum)
-                        if collector == LocalPlayer or (typeof(collector) == "string" and collector == LocalPlayer.Name) then
+                        if LocalPlayer and (collector == LocalPlayer or (typeof(collector) == "string" and collector == LocalPlayer.Name)) then
                             if tonumber(current) and tonumber(maximum) then
                                 local cheia = (tonumber(current) >= tonumber(maximum))
                                 bagFullByEvent = cheia
@@ -2123,12 +2219,12 @@ local okMain, errMain = pcall(function()
     end
 
     local function ObterArma()
-        local char = LocalPlayer.Character
+        local char = LocalPlayer and LocalPlayer.Character
         if not char then return nil end
 
         local arma = char:FindFirstChild("Gun")
         if not arma then
-            local backpack = LocalPlayer:FindFirstChild("Backpack")
+            local backpack = LocalPlayer and LocalPlayer:FindFirstChild("Backpack")
             if backpack then
                 arma = backpack:FindFirstChild("Gun")
                 if not arma then
@@ -2316,10 +2412,10 @@ local okMain, errMain = pcall(function()
     local JaDisparouNestaRodada = false
 
     local function EquiparFaca()
-        local Char = LocalPlayer.Character
+        local Char = LocalPlayer and LocalPlayer.Character
         if not Char then return nil end
 
-        local Faca = Char:FindFirstChild("Knife") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Knife"))
+        local Faca = Char:FindFirstChild("Knife") or (LocalPlayer and LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Knife"))
         if Faca then
             if Faca.Parent ~= Char then
                 pcall(function()
@@ -2403,7 +2499,7 @@ local okMain, errMain = pcall(function()
     end
 
     local function RodadaAindaEmAndamento()
-        local char = LocalPlayer.Character
+        local char = LocalPlayer and LocalPlayer.Character
         if not InGame() then return false end
         if EstaNoLobbyFisico(char) then return false end
         local coinContainer = workspace:FindFirstChild("CoinContainer", true)
@@ -2477,7 +2573,7 @@ local okMain, errMain = pcall(function()
                     and not AssassinoMorreuNestaRodada
                     and AssassinoEstaVivo()
                     and not TemArmaEAutoShootLigado() then
-                    local char = LocalPlayer.Character
+                    local char = LocalPlayer and LocalPlayer.Character
                     local humanoid = char and char:FindFirstChildOfClass("Humanoid")
                     if humanoid and humanoid.Health > 0 then
                         humanoid.Health = 0
@@ -2526,14 +2622,14 @@ local okMain, errMain = pcall(function()
         local inicioVoo = os.clock()
 
         while AutoShootAtivo and InGame() and humMurderer and humMurderer.Health > 0 and charMurderer.Parent do
-            local char = player.Character
+            local char = player and player.Character
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             if not hrp or not hum or hum.Health <= 0 then
                 return false
             end
 
-            local alvoCF = getDestinoCFrame()
+            local alvoCF = type(getDestinoCFrame) == "function" and getDestinoCFrame() or nil
             if not alvoCF then
                 return false
             end
@@ -2571,10 +2667,10 @@ local okMain, errMain = pcall(function()
         local arma = ObterArma()
         if not arma then return end
 
-        local char = player.Character
+        local char = player and player.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local backpack = player:FindFirstChild("Backpack")
+        local backpack = player and player:FindFirstChild("Backpack")
         if not hrp or not hum or not backpack then return end
 
         local charMurderer = ObterMurderer()
@@ -2596,10 +2692,10 @@ local okMain, errMain = pcall(function()
             task.wait(0.05)
         end
 
-        char = player.Character
+        char = player and player.Character
         hrp = char and char:FindFirstChild("HumanoidRootPart")
         hum = char and char:FindFirstChildOfClass("Humanoid")
-        backpack = player:FindFirstChild("Backpack")
+        backpack = player and player:FindFirstChild("Backpack")
         charMurderer = ObterMurderer()
         hrpMurderer = charMurderer and charMurderer:FindFirstChild("HumanoidRootPart")
         humMurderer = charMurderer and charMurderer:FindFirstChild("Humanoid")
@@ -2630,7 +2726,7 @@ local okMain, errMain = pcall(function()
 
         if not chegouNoAssassino then
             InvisivelAtivo = false
-            char = player.Character
+            char = player and player.Character
             hrp = char and char:FindFirstChild("HumanoidRootPart")
             if hrp and posOriginal then hrp.CFrame = posOriginal end
             ExecutandoShoot = false
@@ -2642,7 +2738,7 @@ local okMain, errMain = pcall(function()
             if not AutoShootAtivo or not InGame() or not humMurderer or humMurderer.Health <= 0 or not charMurderer.Parent then
                 break
             end
-            char = player.Character
+            char = player and player.Character
             hrp = char and char:FindFirstChild("HumanoidRootPart")
             if hrp and hrpMurderer and hrpMurderer.Parent then
                 hrp.CFrame = hrp.CFrame:Lerp(hrpMurderer.CFrame * CFrame.new(0, 1, 5), 0.5)
@@ -2657,7 +2753,7 @@ local okMain, errMain = pcall(function()
         local estaComArma = true
 
         while AutoShootAtivo and humMurderer and humMurderer.Health > 0 and charMurderer.Parent do
-            char = player.Character
+            char = player and player.Character
             hrp = char and char:FindFirstChild("HumanoidRootPart")
             hum = char and char:FindFirstChildOfClass("Humanoid")
             if not hrp or not hum or hum.Health <= 0 then break end
@@ -2679,7 +2775,7 @@ local okMain, errMain = pcall(function()
 
                 if arma then
                     pcall(function()
-                        if arma.Parent == char then arma:Activate() end
+                        if arma.Parent == char and type(arma.Activate) == "function" then arma:Activate() end
                     end)
 
                     local shootEvent = arma:FindFirstChild("Shoot")
@@ -2720,7 +2816,7 @@ local okMain, errMain = pcall(function()
 
         InvisivelAtivo = false
 
-        char = player.Character
+        char = player and player.Character
         hrp = char and char:FindFirstChild("HumanoidRootPart")
         if hrp and posOriginal then hrp.CFrame = posOriginal end
 
@@ -2729,7 +2825,7 @@ local okMain, errMain = pcall(function()
         until not AutoShootAtivo
            or not InGame()
            or not (bagFullByEvent or BolsaCheia or CheckBagFullText())
-           or player:GetAttribute("Alive") ~= true
+           or (player and player:GetAttribute("Alive") ~= true)
 
         ExecutandoShoot = false
     end
@@ -2744,6 +2840,7 @@ local okMain, errMain = pcall(function()
     end)
 
     local function ConfigurarPersonagem()
+        if not player then return end
         Personagem = player.Character or player.CharacterAdded:Wait()
         Humanoid = Personagem:WaitForChild("Humanoid")
         Raiz = Personagem:WaitForChild("HumanoidRootPart")
@@ -2756,10 +2853,12 @@ local okMain, errMain = pcall(function()
         end
     end
 
-    player.CharacterAdded:Connect(function()
-        task.wait(0.5)
-        ConfigurarPersonagem()
-    end)
+    if player then
+        player.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            ConfigurarPersonagem()
+        end)
+    end
 
     RunService.Heartbeat:Connect(function()
         if not InvisivelAtivo then return end
@@ -2806,7 +2905,7 @@ local okMain, errMain = pcall(function()
         end
     end)
 
-    if player.Character then
+    if player and player.Character then
         ConfigurarPersonagem()
     end
 
@@ -2986,6 +3085,7 @@ local okMain, errMain = pcall(function()
     -- =========================================================================
 
     XyronStep("Player Movement System")
+    SafePrint("Checkpoint 11: Montando Movement / Fly / Fling / Teleport")
 
     local SpeedEnabled = true
     local JumpEnabled = false
@@ -2993,12 +3093,12 @@ local okMain, errMain = pcall(function()
     local SpeedValue = 20
     local JumpValue = 50
 
-    _G.SpeedNoPulo = true
+    XYRON_ENV.SpeedNoPulo = true
     local VelocidadeNoPulo = 120
     local VelocidadePadrao = 16
 
     local function GetHumanoid()
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         if not Character then return nil end
         return Character:FindFirstChildOfClass("Humanoid")
     end
@@ -3014,7 +3114,7 @@ local okMain, errMain = pcall(function()
             local estaEscalando = (Humanoid:GetState() == Enum.HumanoidStateType.Climbing)
             local estaNoAr = (Humanoid.FloorMaterial == Enum.Material.Air or Humanoid:GetState() == Enum.HumanoidStateType.Freefall)
 
-            if _G.SpeedNoPulo and estaNoAr and not estaEscalando then
+            if XYRON_ENV.SpeedNoPulo and estaNoAr and not estaEscalando then
                 if Humanoid.WalkSpeed ~= VelocidadeNoPulo then
                     Humanoid.WalkSpeed = VelocidadeNoPulo
                 end
@@ -3031,10 +3131,12 @@ local okMain, errMain = pcall(function()
         UpdateMovement()
     end)
 
-    LocalPlayer.CharacterAdded:Connect(function()
-        task.wait(1)
-        UpdateMovement()
-    end)
+    if LocalPlayer then
+        LocalPlayer.CharacterAdded:Connect(function()
+            task.wait(1)
+            UpdateMovement()
+        end)
+    end
 
     --==================================================
     -- FLY SYSTEM
@@ -3051,11 +3153,19 @@ local okMain, errMain = pcall(function()
 
     local controls
     pcall(function()
-        controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+        if player and player:FindFirstChild("PlayerScripts") then
+            local pm = player.PlayerScripts:FindFirstChild("PlayerModule") or player.PlayerScripts:WaitForChild("PlayerModule", 5)
+            if pm then
+                local mod = require(pm)
+                if mod and type(mod.GetControls) == "function" then
+                    controls = mod:GetControls()
+                end
+            end
+        end
     end)
 
     local function StartFly()
-        local c = player.Character
+        local c = player and player.Character
         if not c then return end
 
         local h = c:FindFirstChildOfClass("Humanoid")
@@ -3084,7 +3194,7 @@ local okMain, errMain = pcall(function()
 
         con = RunService.Heartbeat:Connect(function()
             if not FlyAtivo or not bv or not bg then return end
-            if not controls then return end
+            if not controls or type(controls.GetMoveVector) ~= "function" then return end
 
             local cam = workspace.CurrentCamera
             if not cam then return end
@@ -3104,7 +3214,7 @@ local okMain, errMain = pcall(function()
         if bv then bv:Destroy(); bv = nil end
         if bg then bg:Destroy(); bg = nil end
 
-        local c = player.Character
+        local c = player and player.Character
         local h = c and c:FindFirstChildOfClass("Humanoid")
         if h then h.PlatformStand = false end
     end
@@ -3118,10 +3228,12 @@ local okMain, errMain = pcall(function()
         end
     end
 
-    player.CharacterAdded:Connect(function()
-        task.wait(0.8)
-        if FlyAtivo then StartFly() end
-    end)
+    if player then
+        player.CharacterAdded:Connect(function()
+            task.wait(0.8)
+            if FlyAtivo then StartFly() end
+        end)
+    end
 
     --==================================================
     -- INFINITE JUMP SYSTEM
@@ -3134,7 +3246,7 @@ local okMain, errMain = pcall(function()
     UserInputService.JumpRequest:Connect(function()
         if not InfiniteJumpEnabled then return end
 
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         if not Character then return end
 
         local Humanoid = Character:FindFirstChildOfClass("Humanoid")
@@ -3145,13 +3257,13 @@ local okMain, errMain = pcall(function()
         end
     end)
 
-    _G.NoclipAtivo = false
+    XYRON_ENV.NoclipAtivo = false
 
     RunService.Stepped:Connect(function()
-        local Char = player.Character
+        local Char = player and player.Character
         if not Char or not Char:FindFirstChild("Humanoid") then return end
 
-        if _G.NoclipAtivo then
+        if XYRON_ENV.NoclipAtivo then
             for _, parte in ipairs(Char:GetDescendants()) do
                 if parte:IsA("BasePart") then
                     parte.CanCollide = false
@@ -3166,15 +3278,15 @@ local okMain, errMain = pcall(function()
 
     XyronStep("Anti-Fling & Walk Fling")
 
-    _G.AntiFling = true
-    _G.WalkFlingAtivo = false
+    XYRON_ENV.AntiFling = true
+    XYRON_ENV.WalkFlingAtivo = false
 
     local FlingPower = 10000
     local FlingConnection = nil
 
     task.spawn(function()
         while true do
-            if _G.AntiFling then
+            if XYRON_ENV.AntiFling then
                 pcall(function()
                     for _, OtherPlayer in ipairs(Players:GetPlayers()) do
                         if OtherPlayer ~= LocalPlayer and OtherPlayer.Character then
@@ -3194,9 +3306,9 @@ local okMain, errMain = pcall(function()
     end)
 
     local function ToggleWalkFling(state)
-        _G.WalkFlingAtivo = state
+        XYRON_ENV.WalkFlingAtivo = state
 
-        if not _G.WalkFlingAtivo then
+        if not XYRON_ENV.WalkFlingAtivo then
             if FlingConnection then
                 FlingConnection:Disconnect()
                 FlingConnection = nil
@@ -3207,9 +3319,9 @@ local okMain, errMain = pcall(function()
         if FlingConnection then FlingConnection:Disconnect() end
 
         FlingConnection = RunService.Heartbeat:Connect(function()
-            if not _G.WalkFlingAtivo then return end
+            if not XYRON_ENV.WalkFlingAtivo then return end
 
-            local char = LocalPlayer.Character
+            local char = LocalPlayer and LocalPlayer.Character
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 
@@ -3239,12 +3351,14 @@ local okMain, errMain = pcall(function()
         end)
     end
 
-    LocalPlayer.CharacterAdded:Connect(function()
-        if _G.WalkFlingAtivo then
-            task.wait(1.5)
-            ToggleWalkFling(true)
-        end
-    end)
+    if LocalPlayer then
+        LocalPlayer.CharacterAdded:Connect(function()
+            if XYRON_ENV.WalkFlingAtivo then
+                task.wait(1.5)
+                ToggleWalkFling(true)
+            end
+        end)
+    end
 
     --==================================================
     -- PLAYER TELEPORT SYSTEM
@@ -3273,7 +3387,7 @@ local okMain, errMain = pcall(function()
             return
         end
 
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         local TargetCharacter = SelectedPlayer.Character
 
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -3314,7 +3428,7 @@ local okMain, errMain = pcall(function()
                 return
             end
 
-            local Character = LocalPlayer.Character
+            local Character = LocalPlayer and LocalPlayer.Character
             local TargetCharacter = SelectedPlayer.Character
 
             local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -3329,7 +3443,7 @@ local okMain, errMain = pcall(function()
     local PlayerDropdown
 
     local function RefreshPlayers()
-        if PlayerDropdown then
+        if PlayerDropdown and type(PlayerDropdown.Refresh) == "function" then
             pcall(function() PlayerDropdown:Refresh(GetPlayerList()) end)
         end
         if SelectedPlayer and not SelectedPlayer.Parent then
@@ -3392,7 +3506,7 @@ local okMain, errMain = pcall(function()
             return
         end
 
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
         local TargetCharacter = Alvo.Character
         local TargetRoot = TargetCharacter and TargetCharacter:FindFirstChild("HumanoidRootPart")
@@ -3411,9 +3525,9 @@ local okMain, errMain = pcall(function()
         for Cargo, Botao in pairs(RoleButtons) do
             local Alvo = EncontrarJogadorCargo(Cargo)
             pcall(function()
-                if Alvo then
+                if Alvo and type(Botao.Unlock) == "function" then
                     Botao:Unlock()
-                else
+                elseif not Alvo and type(Botao.Lock) == "function" then
                     Botao:Lock("Loading")
                 end
             end)
@@ -3444,7 +3558,7 @@ local okMain, errMain = pcall(function()
     local POSICAO_ACIMA_LOBBY = ACIMA_LOBBY_POS
 
     local function TeleportarParaCimaDoLobby()
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         if not Character then return end
 
         local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
@@ -3503,7 +3617,7 @@ local okMain, errMain = pcall(function()
         local params = RaycastParams.new()
         params.FilterType = Enum.RaycastFilterType.Exclude
         local ignoreList = {}
-        if LocalPlayer.Character then table.insert(ignoreList, LocalPlayer.Character) end
+        if LocalPlayer and LocalPlayer.Character then table.insert(ignoreList, LocalPlayer.Character) end
         local murder = GetMurderer()
         if murder then table.insert(ignoreList, murder) end
         params.FilterDescendantsInstances = ignoreList
@@ -3617,9 +3731,9 @@ local okMain, errMain = pcall(function()
         if not MapTeleportButton then return end
         local mapRoot = EncontrarRaizDoMapa()
         pcall(function()
-            if mapRoot then
+            if mapRoot and type(MapTeleportButton.Unlock) == "function" then
                 MapTeleportButton:Unlock()
-            else
+            elseif not mapRoot and type(MapTeleportButton.Lock) == "function" then
                 MapTeleportButton:Lock("Loading")
             end
         end)
@@ -3639,7 +3753,7 @@ local okMain, errMain = pcall(function()
             return
         end
 
-        local Char = LocalPlayer.Character
+        local Char = LocalPlayer and LocalPlayer.Character
         if not Char then
             Notify("Teleport Map", "Character not loaded!", "alert-circle")
             return
@@ -3668,7 +3782,7 @@ local okMain, errMain = pcall(function()
     end
 
     local function TeleportarParaPlataforma()
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         if not Character then return end
 
         local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
@@ -3689,14 +3803,14 @@ local okMain, errMain = pcall(function()
 
     local SelectedTargets = {}
     local FlingActive = false
-    getgenv().OldPos = nil
-    getgenv().FPDH = workspace.FallenPartsDestroyHeight
+    XYRON_ENV.OldPos = nil
+    XYRON_ENV.FPDH = workspace.FallenPartsDestroyHeight
 
     local function SkidFling(TargetPlayer)
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
         local RootPart = Humanoid and Humanoid.RootPart
-        local TCharacter = TargetPlayer.Character
+        local TCharacter = TargetPlayer and TargetPlayer.Character
         if not TCharacter then return end
 
         local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
@@ -3707,7 +3821,7 @@ local okMain, errMain = pcall(function()
 
         if Character and Humanoid and RootPart then
             if RootPart.Velocity.Magnitude < 50 then
-                getgenv().OldPos = RootPart.CFrame
+                XYRON_ENV.OldPos = RootPart.CFrame
             end
 
             if THumanoid and THumanoid.Sit then return end
@@ -3764,10 +3878,10 @@ local okMain, errMain = pcall(function()
             Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
             workspace.CurrentCamera.CameraSubject = Humanoid
 
-            if getgenv().OldPos then
+            if XYRON_ENV.OldPos then
                 repeat
-                    RootPart.CFrame = getgenv().OldPos * CFrame.new(0, .5, 0)
-                    pcall(function() Character:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, .5, 0)) end)
+                    RootPart.CFrame = XYRON_ENV.OldPos * CFrame.new(0, .5, 0)
+                    pcall(function() Character:SetPrimaryPartCFrame(XYRON_ENV.OldPos * CFrame.new(0, .5, 0)) end)
                     Humanoid:ChangeState("GettingUp")
                     for _, part in pairs(Character:GetChildren()) do
                         if part:IsA("BasePart") then
@@ -3775,8 +3889,8 @@ local okMain, errMain = pcall(function()
                         end
                     end
                     task.wait()
-                until not RootPart or (RootPart.Position - getgenv().OldPos.p).Magnitude < 25
-                workspace.FallenPartsDestroyHeight = getgenv().FPDH
+                until not RootPart or (RootPart.Position - XYRON_ENV.OldPos.p).Magnitude < 25
+                workspace.FallenPartsDestroyHeight = XYRON_ENV.FPDH
             end
         end
     end
@@ -3854,8 +3968,8 @@ local okMain, errMain = pcall(function()
 
     local function SeuCargoFling(Role)
         PegarCargosFling()
-        local MeuNome = LocalPlayer.Name
-        local MeusDados = DadosCargosFling[MeuNome]
+        local MeuNome = LocalPlayer and LocalPlayer.Name
+        local MeusDados = MeuNome and DadosCargosFling[MeuNome]
         return MeusDados and MeusDados.Role == Role and not MeusDados.Dead and not MeusDados.Killed
     end
 
@@ -3872,13 +3986,13 @@ local okMain, errMain = pcall(function()
     local FlingPorCargo_Ativo = false
     local FlingPorCargo_CargoAlvo = nil
     local FlingPorCargo_SalvoPosicao = nil
-    getgenv().FlingPorCargo_FPDH = workspace.FallenPartsDestroyHeight
+    XYRON_ENV.FlingPorCargo_FPDH = workspace.FallenPartsDestroyHeight
 
     local function SkidFlingPorCargo(TargetPlayer)
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
         local RootPart = Humanoid and Humanoid.RootPart
-        local TCharacter = TargetPlayer.Character
+        local TCharacter = TargetPlayer and TargetPlayer.Character
         if not TCharacter or not RootPart then return end
 
         local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
@@ -3949,7 +4063,7 @@ local okMain, errMain = pcall(function()
     end
 
     local function VoltarParaPosicaoOriginal()
-        local Character = LocalPlayer.Character
+        local Character = LocalPlayer and LocalPlayer.Character
         local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
         local RootPart = Humanoid and Humanoid.RootPart
 
@@ -3965,7 +4079,7 @@ local okMain, errMain = pcall(function()
                 end
                 task.wait()
             until not RootPart or (RootPart.Position - FlingPorCargo_SalvoPosicao.p).Magnitude < 25
-            workspace.FallenPartsDestroyHeight = getgenv().FlingPorCargo_FPDH
+            workspace.FallenPartsDestroyHeight = XYRON_ENV.FlingPorCargo_FPDH
         end
         FlingPorCargo_SalvoPosicao = nil
     end
@@ -4089,14 +4203,14 @@ local okMain, errMain = pcall(function()
             ExtrasSection:Toggle({
                 Title = "Speed Glitch",
                 Desc = "Muda a velocidade enquanto você estiver pulando/no ar.",
-                Value = _G.SpeedNoPulo,
+                Value = XYRON_ENV.SpeedNoPulo,
                 Callback = function(Ativado)
-                    _G.SpeedNoPulo = Ativado
+                    XYRON_ENV.SpeedNoPulo = Ativado
                     if Ativado then
                         Notify("LocalPlayer", "Air speed enabled!", "check")
                     else
                         Notify("LocalPlayer", "Air speed disabled!", "info")
-                        local Char = player.Character
+                        local Char = player and player.Character
                         if Char and Char:FindFirstChild("Humanoid") then
                             Char.Humanoid.WalkSpeed = VelocidadePadrao
                         end
@@ -4131,12 +4245,12 @@ local okMain, errMain = pcall(function()
                 Desc = "Permite atravessar paredes e objetos.",
                 Value = false,
                 Callback = function(Ativado)
-                    _G.NoclipAtivo = Ativado
+                    XYRON_ENV.NoclipAtivo = Ativado
                     if Ativado then
                         Notify("LocalPlayer", "Noclip enabled!", "check")
                     else
                         Notify("LocalPlayer", "Noclip disabled!", "info")
-                        local Char = player.Character
+                        local Char = player and player.Character
                         if Char then
                             for _, parte in ipairs(Char:GetDescendants()) do
                                 if parte:IsA("BasePart") and parte.Name ~= "HumanoidRootPart" then
@@ -4151,9 +4265,9 @@ local okMain, errMain = pcall(function()
             ExtrasSection:Toggle({
                 Title = "Anti-Fling",
                 Desc = "Impede que outros jogadores te joguem longe travando as colisões deles.",
-                Value = _G.AntiFling,
+                Value = XYRON_ENV.AntiFling,
                 Callback = function(Ativado)
-                    _G.AntiFling = Ativado
+                    XYRON_ENV.AntiFling = Ativado
                     if Ativado then
                         Notify("Protection", "Anti-Fling enabled!", "check")
                     else
@@ -4280,7 +4394,7 @@ local okMain, errMain = pcall(function()
         })
 
         local function IrParaLobby()
-            local Char = LocalPlayer.Character
+            local Char = LocalPlayer and LocalPlayer.Character
             if not Char then
                 Notify("Teleport", "Character not loaded!", "alert-circle")
                 return
@@ -4325,7 +4439,9 @@ local okMain, errMain = pcall(function()
             })
 
             pcall(function()
-                if MapTeleportButton then MapTeleportButton:Lock("Loading") end
+                if MapTeleportButton and type(MapTeleportButton.Lock) == "function" then
+                    MapTeleportButton:Lock("Loading")
+                end
             end)
 
             TeleportLobbySection:Button({
@@ -4402,7 +4518,7 @@ local okMain, errMain = pcall(function()
 
         Players.PlayerAdded:Connect(function()
             task.wait(0.3)
-            if FlingPlayerDropdown then
+            if FlingPlayerDropdown and type(FlingPlayerDropdown.Refresh) == "function" then
                 pcall(function() FlingPlayerDropdown:Refresh(GetPlayerNames()) end)
             end
         end)
@@ -4411,7 +4527,7 @@ local okMain, errMain = pcall(function()
             if SelectedTargets[plr.Name] then SelectedTargets[plr.Name] = nil end
             if SelectedFlingPlayer == plr then SelectedFlingPlayer = nil end
             task.wait(0.3)
-            if FlingPlayerDropdown then
+            if FlingPlayerDropdown and type(FlingPlayerDropdown.Refresh) == "function" then
                 pcall(function() FlingPlayerDropdown:Refresh(GetPlayerNames()) end)
             end
         end)
@@ -4595,6 +4711,7 @@ local okMain, errMain = pcall(function()
     --==================================================
 
     XyronStep("Settings Tab UI")
+    SafePrint("Checkpoint 12: Montando Settings Tab")
 
     XyronSafe("Settings_UI", function()
         if not Tabs or not Tabs.Settings then return end
@@ -4646,12 +4763,14 @@ local okMain, errMain = pcall(function()
                 or input.UserInputType == Enum.UserInputType.Touch then
                     ScaleChangePending = false
                     pcall(function()
-                        Window:SetSize(
-                            UDim2.fromOffset(
-                                WINDOW_WIDTH * PendingWindowScale,
-                                WINDOW_HEIGHT * PendingWindowScale
+                        if Window and type(Window.SetSize) == "function" then
+                            Window:SetSize(
+                                UDim2.fromOffset(
+                                    WINDOW_WIDTH * PendingWindowScale,
+                                    WINDOW_HEIGHT * PendingWindowScale
+                                )
                             )
-                        )
+                        end
                     end)
                 end
             end)
@@ -4662,7 +4781,11 @@ local okMain, errMain = pcall(function()
                 Value = true,
                 Callback = function(value)
                     InterfaceTransparency = value
-                    pcall(function() Window:ToggleTransparency(value) end)
+                    pcall(function()
+                        if Window and type(Window.ToggleTransparency) == "function" then
+                            Window:ToggleTransparency(value)
+                        end
+                    end)
                     ApplyBackgroundTransparency()
                 end,
             })
@@ -4675,7 +4798,11 @@ local okMain, errMain = pcall(function()
                     local nomeTecla = tostring(ExtrairValorDropdown(value) or "")
                     local key = Enum.KeyCode[nomeTecla]
                     if key then
-                        pcall(function() Window:SetToggleKey(key) end)
+                        pcall(function()
+                            if Window and type(Window.SetToggleKey) == "function" then
+                                Window:SetToggleKey(key)
+                            end
+                        end)
                     end
                 end,
             })
@@ -4693,16 +4820,28 @@ local okMain, errMain = pcall(function()
                     escolhido = tostring(escolhido)
 
                     if SelectedBackground ~= "None" then
-                        pcall(function() WindUI:SetTheme("Dark") end)
+                        pcall(function()
+                            if WindUI and type(WindUI.SetTheme) == "function" then
+                                WindUI:SetTheme("Dark")
+                            end
+                        end)
                         if escolhido ~= "Dark" then
                             UpdatingThemeDropdown = true
-                            pcall(function() ThemeDropdown:Select("Dark") end)
+                            pcall(function()
+                                if ThemeDropdown and type(ThemeDropdown.Select) == "function" then
+                                    ThemeDropdown:Select("Dark")
+                                end
+                            end)
                             UpdatingThemeDropdown = false
                         end
                         return
                     end
 
-                    pcall(function() WindUI:SetTheme(escolhido) end)
+                    pcall(function()
+                        if WindUI and type(WindUI.SetTheme) == "function" then
+                            WindUI:SetTheme(escolhido)
+                        end
+                    end)
                     Notify("Theme Changed", "Selected theme: " .. escolhido, "palette")
                 end,
             })
@@ -4718,7 +4857,11 @@ local okMain, errMain = pcall(function()
             })
 
             if SelectedBackground ~= "None" then
-                pcall(function() WindUI:SetTheme("Dark") end)
+                pcall(function()
+                    if WindUI and type(WindUI.SetTheme) == "function" then
+                        WindUI:SetTheme("Dark")
+                    end
+                end)
                 SetControlLocked(ThemeDropdown, true)
                 ApplyBackgroundTransparency()
             end
@@ -4840,6 +4983,7 @@ local okMain, errMain = pcall(function()
     --==================================================
 
     XyronStep("Finalization")
+    SafePrint("Checkpoint 13: Finalizando Xyron Hub")
 
     XyronDiag("DONE", "Todas as etapas concluídas até o final!")
     Notify(
@@ -4851,6 +4995,8 @@ local okMain, errMain = pcall(function()
 end) -- fecha okMain
 
 if not okMain then
-    warn("[XYRON ERRO] " .. tostring(errMain))
-    warn(debug.traceback(tostring(errMain), 2))
+    SafeWarn("[XYRON ERRO] " .. tostring(errMain))
+    pcall(function()
+        SafeWarn(debug.traceback(tostring(errMain), 2))
+    end)
 end
