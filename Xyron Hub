@@ -1035,7 +1035,650 @@ local function ObterCargosMurdererMystery(nomeJogador)
     return CorBranca
 end
 
+--==============================================================--
+-- SISTEMA DE HIGHLIGHT / OUTLINE ESP
+--==============================================================--
 
+local HighlightTransparencySlider = nil
+
+local function AtualizarEstadoSliderHighlight()
+    if not HighlightTransparencySlider then return end
+
+    if HighlightESPConfig.Mode == "Outline" then
+        pcall(function()
+            HighlightTransparencySlider:Lock("Outline Mode")
+        end)
+    else
+        pcall(function()
+            HighlightTransparencySlider:Unlock()
+        end)
+    end
+end
+
+local function LimparHighlightESP()
+    for espKey, hObj in pairs(HighlightESPList) do
+        if hObj then
+            pcall(function()
+                hObj:Destroy()
+            end)
+        end
+        HighlightESPList[espKey] = nil
+    end
+end
+
+local function AplicarEstiloHighlightESP(hObj, cor)
+    if not hObj or not hObj.Parent then return end
+
+    pcall(function()
+        hObj.Adornee = hObj.Parent
+        hObj.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hObj.FillColor = cor
+        hObj.OutlineColor = cor
+
+        if HighlightESPConfig.Mode == "Outline" then
+            hObj.FillTransparency = 1
+            hObj.OutlineTransparency = 0
+        else
+            hObj.FillTransparency = HighlightESPConfig.FillTransparency
+            hObj.OutlineTransparency = 1
+        end
+    end)
+end
+
+
+--==============================================================--
+-- SISTEMA DE NAME ESP / BILLBOARD
+--==============================================================--
+
+function LimparNameESP()
+    for espKey, espObj in pairs(NameESPList) do
+        if espObj then
+            pcall(function()
+                espObj:Destroy()
+            end)
+        end
+        NameESPList[espKey] = nil
+    end
+end
+
+local function CriarBillboardPlayer(p)
+    if NameESPList[p] then
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
+        NameESPList[p] = nil
+    end
+    if not NameESPConfig.Active then return end
+    if p == LocalPlayer and not NameESPConfig.IncludeSelf then return end
+
+    local char = p.Character
+    if not char or not char:FindFirstChild("Head") then return end
+
+    local head = char.Head
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "XyronHub_NameESP"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.ResetOnSpawn = false
+
+    local corCargo = ObterCargosMurdererMystery(p.Name)
+
+    if NameESPConfig.Mode == "Simple" then
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "NameLabel"
+        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = p.Name
+        nameLabel.TextColor3 = corCargo
+        nameLabel.TextSize = 14
+        nameLabel.Font = Enum.Font.SourceSansBold
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.Parent = billboard
+    elseif NameESPConfig.Mode == "Customized" then
+        local container = Instance.new("Frame")
+        container.Name = "CustomContainer"
+        container.Size = UDim2.new(0, 0, 0, 30)
+        container.Position = UDim2.new(0.5, 0, 0.5, 0)
+        container.AnchorPoint = Vector2.new(0.5, 0.5)
+        container.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        container.BackgroundTransparency = 0.3
+        container.BorderSizePixel = 0
+        container.Parent = billboard
+
+        local uiCorner = Instance.new("UICorner")
+        uiCorner.CornerRadius = UDim.new(1, 0)
+        uiCorner.Parent = container
+
+        local avatarCircle = Instance.new("ImageLabel")
+        avatarCircle.Name = "AvatarCircle"
+        avatarCircle.Size = UDim2.new(0, 24, 0, 24)
+        avatarCircle.Position = UDim2.new(0, 3, 0.5, 0)
+        avatarCircle.AnchorPoint = Vector2.new(0, 0.5)
+        avatarCircle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+        avatarCircle.Parent = container
+
+        local avatarCorner = Instance.new("UICorner")
+        avatarCorner.CornerRadius = UDim.new(1, 0)
+        avatarCorner.Parent = avatarCircle
+
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "CustomNameLabel"
+        nameLabel.Size = UDim2.new(0, 0, 1, 0)
+        nameLabel.Position = UDim2.new(0, 32, 0, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.Text = p.Name
+        nameLabel.TextColor3 = corCargo
+        nameLabel.TextSize = 13
+        nameLabel.Font = Enum.Font.GothamBold
+        nameLabel.AutomaticSize = Enum.AutomaticSize.X
+        nameLabel.Parent = container
+
+        task.spawn(function()
+            task.wait(0.05)
+            if container and container.Parent and nameLabel and nameLabel.Parent then
+                container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28)
+            end
+        end)
+    end
+
+    billboard.Parent = head
+    NameESPList[p] = billboard
+end
+
+
+--==============================================================--
+-- LOOP COMPARTILHADO (HIGHLIGHT + NAME ESP)
+--==============================================================--
+
+RunService.RenderStepped:Connect(function()
+    if HighlightESPConfig.Active or NameESPConfig.Active then
+        PegarCargos()
+    end
+
+    if not HighlightESPConfig.Active then
+        LimparHighlightESP()
+    else
+        for _, p in ipairs(Players:GetPlayers()) do
+            local ignorarLocal = (HighlightESPConfig.Target == "No my ESP player" and p == LocalPlayer)
+
+            if ignorarLocal then
+                if HighlightESPList[p] then
+                    pcall(function()
+                        HighlightESPList[p]:Destroy()
+                    end)
+                    HighlightESPList[p] = nil
+                end
+            elseif p.Character then
+                local char = p.Character
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+
+                if hum and hum.Health > 0 and hrp then
+                    local corCargo = ObterCargosMurdererMystery(p.Name)
+                    local hObj = HighlightESPList[p]
+
+                    if not hObj or hObj.Parent ~= char then
+                        if hObj then
+                            pcall(function()
+                                hObj:Destroy()
+                            end)
+                        end
+
+                        local okNew, novo = pcall(function()
+                            local h = Instance.new("Highlight")
+                            h.Name = "XyronHub_HighlightESP"
+                            h.Parent = char
+                            return h
+                        end)
+
+                        if okNew and novo then
+                            AplicarEstiloHighlightESP(novo, corCargo)
+                            HighlightESPList[p] = novo
+                        end
+                    else
+                        AplicarEstiloHighlightESP(hObj, corCargo)
+                    end
+                elseif HighlightESPList[p] then
+                    pcall(function()
+                        HighlightESPList[p]:Destroy()
+                    end)
+                    HighlightESPList[p] = nil
+                end
+            end
+        end
+    end
+
+    if not NameESPConfig.Active then
+        LimparNameESP()
+        return
+    end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer and not NameESPConfig.IncludeSelf then
+            if NameESPList[p] then
+                pcall(function()
+                    NameESPList[p]:Destroy()
+                end)
+                NameESPList[p] = nil
+            end
+            continue
+        end
+
+        if p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hum and hum.Health > 0 and hrp then
+                local billboard = NameESPList[p]
+                local corCargo = ObterCargosMurdererMystery(p.Name)
+
+                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
+                    CriarBillboardPlayer(p)
+                else
+                    if NameESPConfig.Mode == "Simple" then
+                        local lbl = billboard:FindFirstChild("NameLabel")
+                        if lbl then lbl.TextColor3 = corCargo end
+                    elseif NameESPConfig.Mode == "Customized" then
+                        local cont = billboard:FindFirstChild("CustomContainer")
+                        if cont then
+                            local lbl = cont:FindFirstChild("CustomNameLabel")
+                            if lbl then lbl.TextColor3 = corCargo end
+                        end
+                    end
+                end
+            else
+                if NameESPList[p] then
+                    pcall(function()
+                        NameESPList[p]:Destroy()
+                    end)
+                    NameESPList[p] = nil
+                end
+            end
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if HighlightESPList[p] then
+        pcall(function()
+            HighlightESPList[p]:Destroy()
+        end)
+        HighlightESPList[p] = nil
+    end
+
+    if NameESPList[p] then
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
+        NameESPList[p] = nil
+    end
+end)
+
+
+--==============================================================--
+-- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
+--==============================================================--
+
+if Tabs and Tabs.ESP then
+    local HighlightSection = Tabs.ESP:Section({
+        Title = "Highlight ESP",
+        Desc = "Highlight = só preenchimento | Outline = só linha em volta.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if HighlightSection then
+        pcall(function()
+            HighlightSection:Dropdown({
+                Title = "Target",
+                Desc = "Escolha entre My ESP player ou No my ESP player.",
+                Values = { "My ESP player", "No my ESP player" },
+                Value = HighlightESPConfig.Target,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        HighlightESPConfig.Target = tostring(escolhido)
+                        LimparHighlightESP()
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            HighlightSection:Dropdown({
+                Title = "Mode",
+                Desc = "Escolha entre Highlight ou Outline.",
+                Values = { "Highlight", "Outline" },
+                Value = HighlightESPConfig.Mode,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        HighlightESPConfig.Mode = tostring(escolhido)
+                        AtualizarEstadoSliderHighlight()
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            HighlightTransparencySlider = HighlightSection:Slider({
+                Title = "Highlight Transparency",
+                Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
+                Step = 0.05,
+                Value = {
+                    Min = 0,
+                    Max = 1,
+                    Default = HighlightESPConfig.FillTransparency,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    if HighlightESPConfig.Mode == "Outline" then return end
+                    local num = tonumber(Value)
+                    if num then
+                        HighlightESPConfig.FillTransparency = num
+                    end
+                end,
+            })
+        end)
+
+        AtualizarEstadoSliderHighlight()
+
+        pcall(function()
+            HighlightSection:Toggle({
+                Title = "Enable ESP",
+                Desc = "Liga ou desliga o Highlight / Outline ESP.",
+                Value = HighlightESPConfig.Active,
+                Callback = function(Value)
+                    HighlightESPConfig.Active = Value
+                    if not Value then
+                        LimparHighlightESP()
+                    end
+                end,
+            })
+        end)
+    end
+
+    local NameSection = Tabs.ESP:Section({
+        Title = "Name ESP",
+        Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if NameSection then
+        pcall(function()
+            NameSection:Dropdown({
+                Title = "Name Style",
+                Desc = "Escolha entre Simple ou Customized.",
+                Values = { "Simple", "Customized" },
+                Value = NameESPConfig.Mode,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        NameESPConfig.Mode = tostring(escolhido)
+                        if NameESPConfig.Active then
+                            LimparNameESP()
+                        end
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            NameSection:Toggle({
+                Title = "Enable Name ESP",
+                Desc = "Liga ou desliga o Name ESP.",
+                Value = false,
+                Callback = function(Value)
+                    NameESPConfig.Active = Value
+                    if not Value then
+                        LimparNameESP()
+                    end
+                end,
+            })
+        end)
+    end
+end
+
+--==============================================================--
+-- SISTEMA DE TRACES (LINHAS NA TELA)
+--==============================================================--
+
+local TracesConfig = {
+    Active = false,
+    Origin = "Embaixo", -- "Em cima", "Centro" ou "Embaixo"
+    Thickness = 2,
+}
+
+local TracesGui = nil
+local TracesPool = {}
+
+local function GarantirTracesGui()
+    if TracesGui and TracesGui.Parent then
+        return TracesGui
+    end
+
+    local playerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+    if not playerGui then return nil end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "XyronHub_TracesGui"
+    gui.IgnoreGuiInset = true
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 50
+    gui.Parent = playerGui
+
+    TracesGui = gui
+    return gui
+end
+
+local function LimparTraces()
+    for playerObj, lineFrame in pairs(TracesPool) do
+        if lineFrame then
+            pcall(function()
+                lineFrame:Destroy()
+            end)
+        end
+        TracesPool[playerObj] = nil
+    end
+end
+
+local function ObterLinhaTrace(playerObj)
+    local gui = GarantirTracesGui()
+    if not gui then return nil end
+
+    local line = TracesPool[playerObj]
+    if not line or not line.Parent then
+        line = Instance.new("Frame")
+        line.Name = "Trace_" .. playerObj.Name
+        line.AnchorPoint = Vector2.new(0.5, 0.5)
+        line.BorderSizePixel = 0
+        line.BackgroundTransparency = 0.15
+        line.Parent = gui
+        TracesPool[playerObj] = line
+    end
+
+    return line
+end
+
+local function ObterPontoOrigem(viewportSize)
+    if TracesConfig.Origin == "Em cima" then
+        return Vector2.new(viewportSize.X * 0.5, 0)
+    elseif TracesConfig.Origin == "Centro" then
+        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
+    else
+        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y)
+    end
+end
+
+local function ObterPosicaoAlvoTrace(char, hrp)
+    if not char or not hrp then return nil end
+
+    if TracesConfig.Origin == "Em cima" then
+        local head = char:FindFirstChild("Head")
+        if head and head:IsA("BasePart") then
+            return head.Position + Vector3.new(0, head.Size.Y * 0.35, 0)
+        end
+        return hrp.Position + Vector3.new(0, 2.2, 0)
+
+    elseif TracesConfig.Origin == "Centro" then
+        local chest = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+        if chest and chest:IsA("BasePart") then
+            return chest.Position
+        end
+        return hrp.Position + Vector3.new(0, 0.5, 0)
+
+    else
+        local foot = char:FindFirstChild("LeftFoot")
+            or char:FindFirstChild("RightFoot")
+            or char:FindFirstChild("Left Leg")
+            or char:FindFirstChild("Right Leg")
+
+        if foot and foot:IsA("BasePart") then
+            return Vector3.new(hrp.Position.X, foot.Position.Y - (foot.Size.Y * 0.5), hrp.Position.Z)
+        end
+        return hrp.Position - Vector3.new(0, 2.8, 0)
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if not TracesConfig.Active then
+        LimparTraces()
+        return
+    end
+
+    PegarCargos()
+
+    local cam = workspace.CurrentCamera
+    if not cam then
+        LimparTraces()
+        return
+    end
+
+    local gui = GarantirTracesGui()
+    if not gui then return end
+
+    local origem = ObterPontoOrigem(cam.ViewportSize)
+    local espessura = math.clamp(tonumber(TracesConfig.Thickness) or 2, 1, 10)
+    local ativosNoFrame = {}
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+
+            if hum and hum.Health > 0 and hrp then
+                local alvoWorldPos = ObterPosicaoAlvoTrace(char, hrp)
+                local screenPos, _ = cam:WorldToViewportPoint(alvoWorldPos)
+                if screenPos.Z > 0 then
+                    local destino = Vector2.new(screenPos.X, screenPos.Y)
+                    local delta = destino - origem
+                    local distancia = delta.Magnitude
+
+                    if distancia > 1 then
+                        local line = ObterLinhaTrace(p)
+                        if line then
+                            local angulo = math.deg(math.atan2(delta.Y, delta.X))
+                            line.Size = UDim2.fromOffset(distancia, espessura)
+                            line.Position = UDim2.fromOffset(
+                                (origem.X + destino.X) * 0.5,
+                                (origem.Y + destino.Y) * 0.5
+                            )
+                            line.Rotation = angulo
+                            line.BackgroundColor3 = ObterCargosMurdererMystery(p.Name)
+                            line.Visible = true
+                            ativosNoFrame[p] = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for playerObj, lineFrame in pairs(TracesPool) do
+        if not ativosNoFrame[playerObj] and lineFrame then
+            lineFrame.Visible = false
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if TracesPool[p] then
+        pcall(function()
+            TracesPool[p]:Destroy()
+        end)
+        TracesPool[p] = nil
+    end
+end)
+
+if Tabs and Tabs.ESP then
+    local TracesSection = Tabs.ESP:Section({
+        Title = "Traces",
+        Desc = "Linhas apontando para os jogadores na tela.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if TracesSection then
+        pcall(function()
+            TracesSection:Dropdown({
+                Title = "Trace Origin",
+                Desc = "Escolha de onde a linha sai na tela.",
+                Values = { "Em cima", "Centro", "Embaixo" },
+                Value = TracesConfig.Origin,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        TracesConfig.Origin = tostring(escolhido)
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            TracesSection:Slider({
+                Title = "Trace Thickness",
+                Desc = "Define a grossura da linha na tela.",
+                Step = 1,
+                Value = {
+                    Min = 1,
+                    Max = 8,
+                    Default = TracesConfig.Thickness,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    local num = tonumber(Value)
+                    if num then
+                        TracesConfig.Thickness = num
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            TracesSection:Toggle({
+                Title = "Enable Traces",
+                Desc = "Liga ou desliga os traces na tela.",
+                Value = false,
+                Callback = function(Value)
+                    TracesConfig.Active = Value
+                    if not Value then
+                        LimparTraces()
+                    end
+                end,
+            })
+        end)
+    end
+end
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
