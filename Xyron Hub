@@ -10,10 +10,42 @@
 
 local Version = "1.6.66"
 
-local WindUI = loadstring(game:HttpGet(
-    "https://github.com/Footagesus/WindUI/releases/download/"
-    .. Version .. "/main.lua"
-))()
+local WindUI
+local okLib, errLib = pcall(function()
+    local src = game:HttpGet(
+        "https://github.com/Footagesus/WindUI/releases/download/"
+        .. Version .. "/main.lua",
+        true
+    )
+
+    if not src or src == "" then
+        error("HttpGet vazio / link dead")
+    end
+
+    local func, errLoad = loadstring(src)
+    if not func then
+        error("Loadstring: " .. tostring(errLoad))
+    end
+
+    WindUI = func()
+end)
+
+if not okLib or not WindUI then
+    warn("[XYRON] Falha WindUI: " .. tostring(errLib))
+end
+
+if WindUI then
+    print("[XYRON] WindUI carregado!")
+end
+
+local function XyronError(err)
+    warn("[XYRON ERRO] " .. tostring(err))
+end
+
+local okMain, errMain = pcall(function()
+    if not WindUI then
+        error("WindUI indisponível após tentativa de carregamento")
+    end
 
 
 --==================================================
@@ -1154,7 +1186,6 @@ RunService.RenderStepped:Connect(function()
         PegarCargos()
     end
 
-    -- Atualiza Highlight / Outline ESP
     if not HighlightESPConfig.Active then
         LimparHighlightESP()
     else
@@ -1208,7 +1239,6 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- Atualiza Name ESP
     if not NameESPConfig.Active then
         LimparNameESP()
         return
@@ -1403,12 +1433,6 @@ if Tabs and Tabs.ESP then
         end)
     end
 end
-
-
-
-
-
-
 
 
 -- =========================================================================
@@ -1692,7 +1716,7 @@ task.spawn(function()
         local isBagFull = CheckBagFullText()
         local currentCoinContainer = workspace:FindFirstChild("CoinContainer", true)
         if currentCoinContainer ~= cachedCoinContainer then
-            cachedCoinContainer = currentContainer
+            cachedCoinContainer = currentCoinContainer
             StoppedUntilNewRound = false
             bagFullByEvent = false
             BolsaCheia = false
@@ -2557,9 +2581,12 @@ local bv = nil
 local bg = nil
 local con = nil
 
-local controls = require(
-    player.PlayerScripts:WaitForChild("PlayerModule")
-):GetControls()
+local controls
+pcall(function()
+    controls = require(
+        player.PlayerScripts:WaitForChild("PlayerModule")
+    ):GetControls()
+end)
 
 local function StartFly()
     local c = player.Character
@@ -2592,6 +2619,7 @@ local function StartFly()
 
     con = RunService.Heartbeat:Connect(function()
         if not FlyAtivo or not bv or not bg then return end
+        if not controls then return end
 
         local cam = workspace.CurrentCamera
         if not cam then return end
@@ -2888,35 +2916,7 @@ end)
 -- ROLE TELEPORT SYSTEM
 --==================================================
 
-local DadosCargos = {}
-local UltimaChecagemCargo = 0
-local AtualizandoCargos = false
-
 local RoleButtons = {}
-
-local function PegarCargos()
-    if AtualizandoCargos then return end
-    if tick() - UltimaChecagemCargo < 2 then return end
-
-    UltimaChecagemCargo = tick()
-    AtualizandoCargos = true
-
-    task.spawn(function()
-        local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
-
-        if R and R:IsA("RemoteFunction") then
-            local Sucesso, Dados = pcall(function()
-                return R:InvokeServer()
-            end)
-
-            if Sucesso and type(Dados) == "table" then
-                DadosCargos = Dados
-            end
-        end
-
-        AtualizandoCargos = false
-    end)
-end
 
 local function JogadorEstaVivo(Jogador, Info)
     if not Jogador or not Jogador.Parent then
@@ -4553,3 +4553,9 @@ Notify(
     "Xyron Hub loaded successfully!",
     "check-circle"
 )
+
+end)
+
+if not okMain then
+    XyronError(errMain)
+end
