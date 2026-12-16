@@ -9,11 +9,37 @@
 --==================================================
 
 local Version = "1.6.66"
+local WindUI
 
-local WindUI = loadstring(game:HttpGet(
-    "https://github.com/Footagesus/WindUI/releases/download/"
-    .. Version .. "/main.lua"
-))()
+do
+    local ok, sourceOrErr = pcall(function()
+        return game:HttpGet(
+            "https://github.com/Footagesus/WindUI/releases/download/"
+            .. Version .. "/main.lua"
+        )
+    end)
+
+    if ok and type(sourceOrErr) == "string" and #sourceOrErr > 0 then
+        local chunk, loadErr = loadstring(sourceOrErr)
+        if chunk then
+            local runOk, libOrErr = pcall(chunk)
+            if runOk then
+                WindUI = libOrErr
+            else
+                warn("[Xyron] Erro ao executar WindUI:", libOrErr)
+            end
+        else
+            warn("[Xyron] Erro ao compilar WindUI:", loadErr)
+        end
+    else
+        warn("[Xyron] Falha no HttpGet do WindUI:", sourceOrErr)
+    end
+end
+
+if not WindUI then
+    warn("[Xyron] WindUI não carregou.")
+    return
+end
 
 
 --==================================================
@@ -150,7 +176,9 @@ local Themes = {
 }
 
 for _, theme in ipairs(Themes) do
-    WindUI:AddTheme(theme)
+    pcall(function()
+        WindUI:AddTheme(theme)
+    end)
 end
 
 
@@ -217,18 +245,13 @@ local Window = WindUI:CreateWindow({
 --==================================================
 
 local function GetNativeButtonGradient()
-
     local success, gradient = pcall(function()
-
         local button = Window.OpenButtonMain.Button
         local stroke = button:FindFirstChild("UIStroke")
-
         if not stroke then
             return nil
         end
-
         return stroke:FindFirstChild("UIGradient")
-
     end)
 
     if success then
@@ -239,10 +262,7 @@ local function GetNativeButtonGradient()
 end
 
 local function ApplyFloatingButtonStyle()
-
-    local selectedColor =
-        FloatingButtonColors[FloatingButtonTheme]
-
+    local selectedColor = FloatingButtonColors[FloatingButtonTheme]
     if not selectedColor then
         return
     end
@@ -254,7 +274,6 @@ local function ApplyFloatingButtonStyle()
     })
 
     pcall(function()
-
         Window:EditOpenButton({
             Title = "Xyron Hub",
             Icon = "orbit",
@@ -269,18 +288,15 @@ local function ApplyFloatingButtonStyle()
 
             Color = colorSequence,
         })
-
     end)
 
     local gradient = GetNativeButtonGradient()
-
     if gradient then
         gradient.Color = colorSequence
     end
 end
 
 task.spawn(function()
-
     local gradient
 
     repeat
@@ -293,18 +309,15 @@ task.spawn(function()
     end
 
     while gradient.Parent do
-
         gradient.Offset = Vector2.new(-1,0)
 
         local tween = TweenService:Create(
             gradient,
-
             TweenInfo.new(
                 2.5,
                 Enum.EasingStyle.Linear,
                 Enum.EasingDirection.InOut
             ),
-
             {
                 Offset = Vector2.new(1,0)
             }
@@ -312,7 +325,6 @@ task.spawn(function()
 
         tween:Play()
         tween.Completed:Wait()
-
     end
 end)
 
@@ -321,19 +333,21 @@ end)
 -- 07. WINDOW TAGS
 --==================================================
 
-Window:Tag({
-    Title = HUB_VERSION,
-    Icon = "rocket",
-    Color = Color3.fromRGB(190,35,35),
-    Border = true,
-})
+pcall(function()
+    Window:Tag({
+        Title = HUB_VERSION,
+        Icon = "rocket",
+        Color = Color3.fromRGB(190,35,35),
+        Border = true,
+    })
 
-Window:Tag({
-    Title = GAME_NAME,
-    Icon = "gamepad-2",
-    Color = Color3.fromRGB(190,35,35),
-    Border = true,
-})
+    Window:Tag({
+        Title = GAME_NAME,
+        Icon = "gamepad-2",
+        Color = Color3.fromRGB(190,35,35),
+        Border = true,
+    })
+end)
 
 
 --==================================================
@@ -416,38 +430,35 @@ local NotificationControls = {}
 --==================================================
 
 local function Notify(title, content, icon)
-
     if not NotificationsEnabled then
         return
     end
 
-    WindUI:Notify({
-        Title = title,
-        Content = content,
-        Icon = icon or "bell",
-        Duration = NotificationDuration,
-    })
+    pcall(function()
+        WindUI:Notify({
+            Title = title,
+            Content = content,
+            Icon = icon or "bell",
+            Duration = NotificationDuration,
+        })
+    end)
 end
 
 local function SetControlLocked(control, locked)
-
     if not control then
         return
     end
 
     pcall(function()
-
         if locked then
             control:Lock()
         else
             control:Unlock()
         end
-
     end)
 end
 
 local function UpdateNotificationControls()
-
     for _, control in ipairs(NotificationControls) do
         SetControlLocked(control, not NotificationsEnabled)
     end
@@ -459,7 +470,6 @@ end
 --==================================================
 
 local function ApplyBackgroundTransparency()
-
     local transparency = 0
 
     if InterfaceTransparency then
@@ -472,7 +482,6 @@ local function ApplyBackgroundTransparency()
 end
 
 local function ApplyBackgroundImage(imageName)
-
     if not BackgroundImages[imageName]
     and imageName ~= "None" then
         return
@@ -483,17 +492,14 @@ local function ApplyBackgroundImage(imageName)
     local selectedImage = BackgroundImages[imageName]
 
     if selectedImage then
-
         pcall(function()
             WindUI:SetTheme("Dark")
         end)
 
         if ThemeDropdown then
-
             SetControlLocked(ThemeDropdown, true)
 
             if not UpdatingThemeDropdown then
-
                 UpdatingThemeDropdown = true
 
                 pcall(function()
@@ -501,33 +507,24 @@ local function ApplyBackgroundImage(imageName)
                 end)
 
                 UpdatingThemeDropdown = false
-
             end
         end
 
         local success, err = pcall(function()
-
             Window:SetBackgroundImage(selectedImage)
             ApplyBackgroundTransparency()
-
         end)
 
         if success then
-
             Notify(
                 "Background Applied",
                 imageName .. " applied!",
                 "image"
             )
-
         else
-
             warn("Background error: " .. tostring(err))
-
         end
-
     else
-
         pcall(function()
             Window:SetBackgroundImage("")
         end)
@@ -539,7 +536,6 @@ local function ApplyBackgroundImage(imageName)
             "Theme selection unlocked.",
             "image-off"
         )
-
     end
 end
 
@@ -549,19 +545,15 @@ end
 --==================================================
 
 local function ClearConsole()
-
     for _, paragraph in ipairs(ConsoleItems) do
-
         pcall(function()
             paragraph:Destroy()
         end)
-
     end
 
     table.clear(ConsoleItems)
 
     if EmptyConsole then
-
         pcall(function()
             EmptyConsole:Destroy()
         end)
@@ -570,23 +562,19 @@ local function ClearConsole()
     end
 
     if ConsoleSection then
-
         EmptyConsole = ConsoleSection:Paragraph({
             Title = "Console Empty",
             Desc = "Aguardando mensagens...",
         })
-
     end
 end
 
 local function AddConsoleMessage(message, messageType)
-
     if not ConsoleSection then
         return
     end
 
     if EmptyConsole then
-
         pcall(function()
             EmptyConsole:Destroy()
         end)
@@ -612,13 +600,11 @@ local function AddConsoleMessage(message, messageType)
     table.insert(ConsoleItems, newMessage)
 
     if typeName == "ERROR" and ErrorNotifications then
-
         Notify(
             "Console Error",
             tostring(message),
             "alert-circle"
         )
-
     end
 
     if AutoClearConsole
@@ -633,13 +619,10 @@ end
 --==================================================
 
 local function GetPing()
-
     local success, result = pcall(function()
-
         return Stats.Network
             .ServerStatsItem["Data Ping"]
             :GetValueString()
-
     end)
 
     if success and result then
@@ -659,28 +642,22 @@ end)
 --==================================================
 
 Players.PlayerAdded:Connect(function(player)
-
     if PlayerNotifications then
-
         Notify(
             "Player Joined",
             player.Name .. " joined the server.",
             "user-plus"
         )
-
     end
 end)
 
 Players.PlayerRemoving:Connect(function(player)
-
     if PlayerNotifications then
-
         Notify(
             "Player Left",
             player.Name .. " left the server.",
             "user-minus"
         )
-
     end
 end)
 
@@ -690,9 +667,7 @@ end)
 --==================================================
 
 task.spawn(function()
-
     while task.wait(1) do
-
         local currentFPS = FrameCount
         FrameCount = 0
 
@@ -713,33 +688,27 @@ task.spawn(function()
         end)
 
         if ReceiveInfo then
-
             ReceiveInfo:SetDesc(
                 receiveSuccess
                 and string.format("%.1f KB/s", receive)
                 or "Unavailable"
             )
-
         end
 
         if SendInfo then
-
             SendInfo:SetDesc(
                 sendSuccess
                 and string.format("%.1f KB/s", send)
                 or "Unavailable"
             )
-
         end
 
         if ServerPlayers then
-
             ServerPlayers:SetDesc(
                 #Players:GetPlayers()
                 .. " / "
                 .. Players.MaxPlayers
             )
-
         end
 
         local elapsed = math.floor(os.clock() - SessionStart)
@@ -749,7 +718,6 @@ task.spawn(function()
         local seconds = elapsed % 60
 
         if SessionInfo then
-
             SessionInfo:SetDesc(
                 string.format(
                     "%02d:%02d:%02d",
@@ -758,7 +726,6 @@ task.spawn(function()
                     seconds
                 )
             )
-
         end
     end
 end)
@@ -896,7 +863,7 @@ end)
 
 
 --==============================================================--
--- SISTEMA DE CARGOS — NAME ESP / BILLBOARD
+-- 12. SISTEMA DE CARGOS COMPARTILHADO (MM2 — SEM DUPLICATAS NO VISUAL)
 --==============================================================--
 
 local NameESPConfig = {
@@ -905,105 +872,21 @@ local NameESPConfig = {
     IncludeSelf = false,
 }
 
-local NameESPList = {}
-local NameESP_DadosCargos = {}
-local NameESP_UltimaChecagem = 0
-local NameESP_Atualizando = false
-
-local function NameESP_PegarCargos()
-    if NameESP_Atualizando then return end
-    if tick() - NameESP_UltimaChecagem < 1 then return end
-    NameESP_UltimaChecagem = tick()
-    NameESP_Atualizando = true
-
-    task.spawn(function()
-        pcall(function()
-            local R = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
-            if R and R:IsA("RemoteFunction") then
-                local ok, d = pcall(function()
-                    return R:InvokeServer()
-                end)
-                if ok and type(d) == "table" then
-                    NameESP_DadosCargos = d
-                end
-            end
-        end)
-        NameESP_Atualizando = false
-    end)
-end
-
-local function JogadorParticipandoAtivo(playerObj)
-    if not playerObj or not playerObj.Parent then
-        return false
-    end
-
-    local char = playerObj.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not char or not hum or not hrp or hum.Health <= 0 then
-        return false
-    end
-
-    local aliveAttr = playerObj:GetAttribute("Alive")
-    if aliveAttr == false then
-        return false
-    end
-
-    local info = NameESP_DadosCargos[playerObj.Name]
-    if type(info) == "table" then
-        if info.Killed or info.Dead then
-            return false
-        end
-        if info.Role == nil or info.Role == "" or info.Role == "None" or info.Role == "Lobby" or info.Role == "Spectator" then
-            return false
-        end
-        return true
-    end
-
-    return false
-end
-
-local function ObterCorCargo(nomeJogador)
-    local CorBranca = Color3.fromRGB(255, 255, 255)
-    local playerObj = Players:FindFirstChild(nomeJogador)
-    if not JogadorParticipandoAtivo(playerObj) then
-        return CorBranca
-    end
-
-    local Info = NameESP_DadosCargos[nomeJogador]
-    if Info and not Info.Killed and not Info.Dead then
-        if Info.Role == "Murderer" then
-            return Color3.fromRGB(220, 50, 50)
-        elseif Info.Role == "Sheriff" then
-            return Color3.fromRGB(0, 85, 255)
-        elseif Info.Role == "Hero" then
-            return Color3.fromRGB(255, 215, 0)
-        elseif Info.Role == "Innocent" then
-            return Color3.fromRGB(60, 200, 80)
-        end
-    end
-
-    return CorBranca
-end
-
--- =========================================================================
--- 🔦 HIGHLIGHT & OUTLINE ESP SYSTEM (SISTEMA DE CARGO PRÓPRIO)
--- =========================================================================
-
-local HighlightConfig = {
+local HighlightESPConfig = {
     Active = false,
-    Target = "No My ESP", -- "No My ESP" ou "My ESP"
+    Target = "My ESP player", -- "My ESP player" ou "No my ESP player"
     Mode = "Highlight", -- "Highlight" ou "Outline"
-    FillTransparency = 0.5,
+    Transparency = 0.5,
 }
 
-local Highlight_DadosCargos = {}
-local Highlight_UltimaChecagem = 0
-local Highlight_Atualizando = false
-local HighlightObjects = {}
-local HighlightTransparencySlider = nil
+local NameESPList = {}
+local HighlightList = {}
+local VisualDadosCargos = {}
+local VisualUltimaChecagem = 0
+local VisualBuscandoCargos = false
+local VisualIniciado = false
 
-local HighlightRoleColors = {
+local VisualRoleColors = {
     Murderer = Color3.fromRGB(220, 50, 50),
     Sheriff = Color3.fromRGB(0, 85, 255),
     Hero = Color3.fromRGB(255, 215, 0),
@@ -1011,52 +894,30 @@ local HighlightRoleColors = {
     Default = Color3.fromRGB(255, 255, 255),
 }
 
-local function AtualizarEstadoSliderHighlight()
-    if not HighlightTransparencySlider then return end
+local function VisualAtualizarCargos()
+    if VisualBuscandoCargos then return end
+    if tick() - VisualUltimaChecagem < 1 then return end
 
-    pcall(function()
-        if HighlightConfig.Mode == "Outline" then
-            if type(HighlightTransparencySlider.Lock) == "function" then
-                HighlightTransparencySlider:Lock("OUTLINE")
-            end
-            if type(HighlightTransparencySlider.SetDesc) == "function" then
-                HighlightTransparencySlider:SetDesc("Bloqueado no modo Outline (apenas contorno).")
-            end
-        else
-            if type(HighlightTransparencySlider.Unlock) == "function" then
-                HighlightTransparencySlider:Unlock()
-            end
-            if type(HighlightTransparencySlider.SetDesc) == "function" then
-                HighlightTransparencySlider:SetDesc("Altera apenas a transparência interna do Highlight.")
-            end
-        end
-    end)
-end
-
-local function Highlight_PegarCargos()
-    if Highlight_Atualizando then return end
-    if tick() - Highlight_UltimaChecagem < 1 then return end
-
-    Highlight_UltimaChecagem = tick()
-    Highlight_Atualizando = true
+    VisualUltimaChecagem = tick()
+    VisualBuscandoCargos = true
 
     task.spawn(function()
         pcall(function()
-            local remote = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
-            if remote and remote:IsA("RemoteFunction") then
-                local ok, dados = pcall(function()
-                    return remote:InvokeServer()
+            local remoteData = ReplicatedStorage:FindFirstChild("GetPlayerData", true)
+            if remoteData and remoteData:IsA("RemoteFunction") then
+                local ok, data = pcall(function()
+                    return remoteData:InvokeServer()
                 end)
-                if ok and type(dados) == "table" then
-                    Highlight_DadosCargos = dados
+                if ok and type(data) == "table" then
+                    VisualDadosCargos = data
                 end
             end
         end)
-        Highlight_Atualizando = false
+        VisualBuscandoCargos = false
     end)
 end
 
-local function Highlight_JogadorAtivo(playerObj)
+local function VisualJogadorAtivo(playerObj)
     if not playerObj or not playerObj.Parent then
         return false
     end
@@ -1072,7 +933,7 @@ local function Highlight_JogadorAtivo(playerObj)
         return false
     end
 
-    local info = Highlight_DadosCargos[playerObj.Name]
+    local info = VisualDadosCargos[playerObj.Name]
     if type(info) == "table" then
         if info.Killed or info.Dead then
             return false
@@ -1086,137 +947,56 @@ local function Highlight_JogadorAtivo(playerObj)
     return false
 end
 
-local function Highlight_ObterCor(playerObj)
-    if not Highlight_JogadorAtivo(playerObj) then
-        return HighlightRoleColors.Default
+local function VisualObterCorCargo(nomeJogador)
+    local playerObj = Players:FindFirstChild(nomeJogador)
+    if not VisualJogadorAtivo(playerObj) then
+        return VisualRoleColors.Default
     end
 
-    local info = Highlight_DadosCargos[playerObj.Name]
-    if type(info) == "table" and type(info.Role) == "string" and HighlightRoleColors[info.Role] then
-        return HighlightRoleColors[info.Role]
+    local info = VisualDadosCargos[nomeJogador]
+    if type(info) == "table" and not info.Killed and not info.Dead then
+        if type(info.Role) == "string" and VisualRoleColors[info.Role] then
+            return VisualRoleColors[info.Role]
+        end
     end
 
-    return HighlightRoleColors.Default
+    return VisualRoleColors.Default
 end
 
 local function LimparHighlightESP()
-    for _, h in pairs(HighlightObjects) do
-        if h then
+    for espOwner, highlightObj in pairs(HighlightList) do
+        if highlightObj then
             pcall(function()
-                h:Destroy()
+                highlightObj:Destroy()
             end)
         end
+        HighlightList[espOwner] = nil
     end
-    table.clear(HighlightObjects)
 end
-
-local function AplicarEstiloHighlight(h, cor)
-    if not h or not h.Parent then return end
-
-    pcall(function()
-        h.Adornee = h.Parent
-        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        h.FillColor = cor
-        h.OutlineColor = cor
-
-        if HighlightConfig.Mode == "Outline" then
-            h.FillTransparency = 1
-            h.OutlineTransparency = 0
-        else
-            h.FillTransparency = HighlightConfig.FillTransparency
-            h.OutlineTransparency = 1
-        end
-    end)
-end
-
-RunService.RenderStepped:Connect(function()
-    if not HighlightConfig.Active then
-        LimparHighlightESP()
-        return
-    end
-
-    Highlight_PegarCargos()
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        if HighlightConfig.Target == "No My ESP" and p == LocalPlayer then
-            if HighlightObjects[p] then
-                pcall(function()
-                    HighlightObjects[p]:Destroy()
-                end)
-                HighlightObjects[p] = nil
-            end
-            continue
-        end
-
-        local char = p.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-
-        if char and hum and hrp and hum.Health > 0 then
-            local cor = Highlight_ObterCor(p)
-            local h = HighlightObjects[p]
-
-            if not h or h.Parent ~= char then
-                if h then
-                    pcall(function()
-                        h:Destroy()
-                    end)
-                end
-
-                local okNew, novo = pcall(function()
-                    local obj = Instance.new("Highlight")
-                    obj.Name = "XyronHub_HighlightESP"
-                    obj.Parent = char
-                    return obj
-                end)
-
-                if okNew and novo then
-                    AplicarEstiloHighlight(novo, cor)
-                    HighlightObjects[p] = novo
-                end
-            else
-                AplicarEstiloHighlight(h, cor)
-            end
-        elseif HighlightObjects[p] then
-            pcall(function()
-                HighlightObjects[p]:Destroy()
-            end)
-            HighlightObjects[p] = nil
-        end
-    end
-end)
-
-Players.PlayerRemoving:Connect(function(p)
-    if HighlightObjects[p] then
-        pcall(function()
-            HighlightObjects[p]:Destroy()
-        end)
-        HighlightObjects[p] = nil
-    end
-end)
-
---==============================================================--
--- SISTEMA DE NAME ESP / BILLBOARD
---==============================================================--
 
 local function LimparNameESP()
-    for _, espObj in pairs(NameESPList) do
-        if espObj and espObj.Parent then
-            espObj:Destroy()
+    for espOwner, billboardObj in pairs(NameESPList) do
+        if billboardObj and billboardObj.Parent then
+            pcall(function()
+                billboardObj:Destroy()
+            end)
         end
+        NameESPList[espOwner] = nil
     end
-    table.clear(NameESPList)
 end
 
-local function CriarBillboardPlayer(p)
-    if NameESPList[p] then
-        NameESPList[p]:Destroy()
-        NameESPList[p] = nil
+local function CriarBillboardPlayer(targetPlayer)
+    if NameESPList[targetPlayer] then
+        pcall(function()
+            NameESPList[targetPlayer]:Destroy()
+        end)
+        NameESPList[targetPlayer] = nil
     end
-    if not NameESPConfig.Active then return end
-    if p == LocalPlayer and not NameESPConfig.IncludeSelf then return end
 
-    local char = p.Character
+    if not NameESPConfig.Active then return end
+    if targetPlayer == LocalPlayer and not NameESPConfig.IncludeSelf then return end
+
+    local char = targetPlayer.Character
     if not char or not char:FindFirstChild("Head") then return end
 
     local head = char.Head
@@ -1228,13 +1008,15 @@ local function CriarBillboardPlayer(p)
     billboard.AlwaysOnTop = true
     billboard.ResetOnSpawn = false
 
+    local corAtual = VisualObterCorCargo(targetPlayer.Name)
+
     if NameESPConfig.Mode == "Simple" then
         local nameLabel = Instance.new("TextLabel")
         nameLabel.Name = "NameLabel"
         nameLabel.Size = UDim2.new(1, 0, 1, 0)
         nameLabel.BackgroundTransparency = 1
-        nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.Text = targetPlayer.Name
+        nameLabel.TextColor3 = corAtual
         nameLabel.TextSize = 14
         nameLabel.Font = Enum.Font.SourceSansBold
         nameLabel.TextStrokeTransparency = 0
@@ -1260,7 +1042,7 @@ local function CriarBillboardPlayer(p)
         avatarCircle.Position = UDim2.new(0, 3, 0.5, 0)
         avatarCircle.AnchorPoint = Vector2.new(0, 0.5)
         avatarCircle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+        avatarCircle.Image = "rbxthumb://type=AvatarHeadShot&id=" .. targetPlayer.UserId .. "&w=150&h=150"
         avatarCircle.Parent = container
 
         local avatarCorner = Instance.new("UICorner")
@@ -1272,8 +1054,8 @@ local function CriarBillboardPlayer(p)
         nameLabel.Size = UDim2.new(0, 0, 1, 0)
         nameLabel.Position = UDim2.new(0, 32, 0, 0)
         nameLabel.BackgroundTransparency = 1
-        nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.Text = targetPlayer.Name
+        nameLabel.TextColor3 = corAtual
         nameLabel.TextSize = 13
         nameLabel.Font = Enum.Font.GothamBold
         nameLabel.AutomaticSize = Enum.AutomaticSize.X
@@ -1288,176 +1070,280 @@ local function CriarBillboardPlayer(p)
     end
 
     billboard.Parent = head
-    NameESPList[p] = billboard
+    NameESPList[targetPlayer] = billboard
 end
 
-RunService.RenderStepped:Connect(function()
-    if not NameESPConfig.Active then
-        LimparNameESP()
-        return
-    end
-
-    NameESP_PegarCargos()
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p == LocalPlayer and not NameESPConfig.IncludeSelf then
-            if NameESPList[p] then
-                NameESPList[p]:Destroy()
-                NameESPList[p] = nil
-            end
-            continue
+local function MontarInterfaceVisual()
+    pcall(function()
+        if not Tabs or not Tabs.ESP then
+            warn("[Xyron] Tabs.ESP não encontrado")
+            return
         end
 
-        if p.Character then
-            local char = p.Character
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hum and hum.Health > 0 and hrp then
-                local billboard = NameESPList[p]
-                local novaCor = ObterCorCargo(p.Name)
+        local okHighlightSec, HighlightSection = pcall(function()
+            return Tabs.ESP:Section({
+                Title = "Highlight ESP",
+                Desc = "Highlight só preenchimento | Outline só linha.",
+                Box = true,
+                BoxBorder = true,
+                Opened = true,
+            })
+        end)
 
-                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
-                    CriarBillboardPlayer(p)
+        if okHighlightSec and HighlightSection then
+            pcall(function()
+                HighlightSection:Dropdown({
+                    Title = "Target",
+                    Desc = "Quem vai receber o ESP.",
+                    Values = { "My ESP player", "No my ESP player" },
+                    Value = HighlightESPConfig.Target,
+                    Callback = function(Value)
+                        HighlightESPConfig.Target = Value
+                        LimparHighlightESP()
+                    end,
+                })
+            end)
+
+            pcall(function()
+                HighlightSection:Dropdown({
+                    Title = "Style",
+                    Desc = "Highlight = preenchimento | Outline = linha.",
+                    Values = { "Highlight", "Outline" },
+                    Value = HighlightESPConfig.Mode,
+                    Callback = function(Value)
+                        HighlightESPConfig.Mode = Value
+                    end,
+                })
+            end)
+
+            pcall(function()
+                HighlightSection:Slider({
+                    Title = "Highlight Transparency",
+                    Desc = "Mexe SOMENTE no preenchimento.",
+                    Step = 0.05,
+                    Value = {
+                        Min = 0,
+                        Max = 1,
+                        Default = 0.5,
+                    },
+                    IsTooltip = true,
+                    IsTextbox = true,
+                    Callback = function(Value)
+                        HighlightESPConfig.Transparency = Value
+                    end,
+                })
+            end)
+
+            pcall(function()
+                HighlightSection:Toggle({
+                    Title = "Enable Highlight ESP",
+                    Desc = "Liga ou desliga o Highlight ESP.",
+                    Value = false,
+                    Callback = function(Value)
+                        HighlightESPConfig.Active = Value
+                        if not Value then
+                            LimparHighlightESP()
+                        end
+                    end,
+                })
+            end)
+        end
+
+        local okNameSec, NameSection = pcall(function()
+            return Tabs.ESP:Section({
+                Title = "Name ESP",
+                Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
+                Box = true,
+                BoxBorder = true,
+                Opened = true,
+            })
+        end)
+
+        if okNameSec and NameSection then
+            pcall(function()
+                NameSection:Dropdown({
+                    Title = "Name Style",
+                    Desc = "Escolha entre Simple ou Customized.",
+                    Values = { "Simple", "Customized" },
+                    Value = NameESPConfig.Mode,
+                    Callback = function(Value)
+                        NameESPConfig.Mode = Value
+                        if NameESPConfig.Active then
+                            LimparNameESP()
+                        end
+                    end,
+                })
+            end)
+
+            pcall(function()
+                NameSection:Toggle({
+                    Title = "Enable Name ESP",
+                    Desc = "Liga ou desliga o Name ESP.",
+                    Value = false,
+                    Callback = function(Value)
+                        NameESPConfig.Active = Value
+                        if not Value then
+                            LimparNameESP()
+                        end
+                    end,
+                })
+            end)
+        end
+    end)
+end
+
+local function IniciarSistemaVisual()
+    if VisualIniciado then return end
+    VisualIniciado = true
+
+    RunService.RenderStepped:Connect(function()
+        if HighlightESPConfig.Active or NameESPConfig.Active then
+            VisualAtualizarCargos()
+        end
+
+        if not HighlightESPConfig.Active then
+            LimparHighlightESP()
+        else
+            for _, targetPlayer in ipairs(Players:GetPlayers()) do
+                local pularLocal = (HighlightESPConfig.Target == "No my ESP player" and targetPlayer == LocalPlayer)
+
+                if pularLocal then
+                    if HighlightList[targetPlayer] then
+                        pcall(function()
+                            HighlightList[targetPlayer]:Destroy()
+                        end)
+                        HighlightList[targetPlayer] = nil
+                    end
                 else
-                    if NameESPConfig.Mode == "Simple" then
-                        local lbl = billboard:FindFirstChild("NameLabel")
-                        if lbl then lbl.TextColor3 = novaCor end
-                    elseif NameESPConfig.Mode == "Customized" then
-                        local cont = billboard:FindFirstChild("CustomContainer")
-                        if cont then
-                            local lbl = cont:FindFirstChild("CustomNameLabel")
-                            if lbl then lbl.TextColor3 = novaCor end
+                    local char = targetPlayer.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    local vivo = hum and hum.Health > 0 and hrp
+
+                    if not char or not vivo then
+                        if HighlightList[targetPlayer] then
+                            pcall(function()
+                                HighlightList[targetPlayer]:Destroy()
+                            end)
+                            HighlightList[targetPlayer] = nil
+                        end
+                    else
+                        local cor = VisualObterCorCargo(targetPlayer.Name)
+                        local highlight = HighlightList[targetPlayer]
+
+                        if not highlight or highlight.Parent ~= char then
+                            if highlight then
+                                pcall(function()
+                                    highlight:Destroy()
+                                end)
+                            end
+
+                            local okNew, novo = pcall(function()
+                                local h = Instance.new("Highlight")
+                                h.Name = "Xyron_HighlightESP"
+                                h.Adornee = char
+                                h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                                h.Parent = char
+                                return h
+                            end)
+
+                            if okNew and novo then
+                                HighlightList[targetPlayer] = novo
+                                highlight = novo
+                            end
+                        end
+
+                        if highlight then
+                            pcall(function()
+                                highlight.FillColor = cor
+                                highlight.OutlineColor = cor
+
+                                if HighlightESPConfig.Mode == "Highlight" then
+                                    highlight.FillTransparency = HighlightESPConfig.Transparency
+                                    highlight.OutlineTransparency = 1
+                                else
+                                    highlight.FillTransparency = 1
+                                    highlight.OutlineTransparency = 0
+                                end
+                            end)
                         end
                     end
                 end
-            else
-                if NameESPList[p] then
-                    NameESPList[p]:Destroy()
-                    NameESPList[p] = nil
+            end
+        end
+
+        if not NameESPConfig.Active then
+            LimparNameESP()
+        else
+            for _, targetPlayer in ipairs(Players:GetPlayers()) do
+                if targetPlayer == LocalPlayer and not NameESPConfig.IncludeSelf then
+                    if NameESPList[targetPlayer] then
+                        pcall(function()
+                            NameESPList[targetPlayer]:Destroy()
+                        end)
+                        NameESPList[targetPlayer] = nil
+                    end
+                else
+                    local char = targetPlayer.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    local head = char and char:FindFirstChild("Head")
+
+                    if char and hum and hum.Health > 0 and hrp and head then
+                        local billboard = NameESPList[targetPlayer]
+                        local novaCor = VisualObterCorCargo(targetPlayer.Name)
+
+                        if not billboard or billboard.Parent ~= head then
+                            CriarBillboardPlayer(targetPlayer)
+                        else
+                            if NameESPConfig.Mode == "Simple" then
+                                local lbl = billboard:FindFirstChild("NameLabel")
+                                if lbl then lbl.TextColor3 = novaCor end
+                            elseif NameESPConfig.Mode == "Customized" then
+                                local cont = billboard:FindFirstChild("CustomContainer")
+                                if cont then
+                                    local lbl = cont:FindFirstChild("CustomNameLabel")
+                                    if lbl then lbl.TextColor3 = novaCor end
+                                end
+                            end
+                        end
+                    else
+                        if NameESPList[targetPlayer] then
+                            pcall(function()
+                                NameESPList[targetPlayer]:Destroy()
+                            end)
+                            NameESPList[targetPlayer] = nil
+                        end
+                    end
                 end
             end
         end
-    end
+    end)
+
+    Players.PlayerRemoving:Connect(function(leftPlayer)
+        if HighlightList[leftPlayer] then
+            pcall(function()
+                HighlightList[leftPlayer]:Destroy()
+            end)
+            HighlightList[leftPlayer] = nil
+        end
+
+        if NameESPList[leftPlayer] then
+            pcall(function()
+                NameESPList[leftPlayer]:Destroy()
+            end)
+            NameESPList[leftPlayer] = nil
+        end
+    end)
+
+    MontarInterfaceVisual()
+end
+
+task.spawn(function()
+    task.wait(1)
+    IniciarSistemaVisual()
 end)
 
-Players.PlayerRemoving:Connect(function(p)
-    if NameESPList[p] then
-        NameESPList[p]:Destroy()
-        NameESPList[p] = nil
-    end
-end)
-
--- =========================================================================
--- 🎛️ HIGHLIGHT & OUTLINE INTERFACE (ABA ESP)
--- =========================================================================
-
-pcall(function()
-    if not Tabs or not Tabs.ESP then return end
-
-    local HighlightSection = Tabs.ESP:Section({
-        Title = "Highlight ESP",
-        Desc = "Destaque visual nos jogadores no modo Highlight ou Outline.",
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-
-    if not HighlightSection then return end
-
-    HighlightSection:Dropdown({
-        Title = "ESP Target",
-        Desc = "Escolha entre No My ESP ou My ESP.",
-        Values = { "No My ESP", "My ESP" },
-        Value = HighlightConfig.Target,
-        Callback = function(Value)
-            HighlightConfig.Target = Value
-        end,
-    })
-
-    HighlightSection:Dropdown({
-        Title = "ESP Mode",
-        Desc = "Escolha entre Highlight ou Outline.",
-        Values = { "Highlight", "Outline" },
-        Value = HighlightConfig.Mode,
-        Callback = function(Value)
-            HighlightConfig.Mode = Value
-            AtualizarEstadoSliderHighlight()
-        end,
-    })
-
-    HighlightTransparencySlider = HighlightSection:Slider({
-        Title = "Fill Transparency",
-        Desc = "Altera apenas a transparência interna do Highlight.",
-        Step = 0.05,
-        Value = {
-            Min = 0,
-            Max = 1,
-            Default = 0.5,
-        },
-        IsTooltip = true,
-        IsTextbox = true,
-        Callback = function(Value)
-            HighlightConfig.FillTransparency = Value
-        end,
-    })
-
-    HighlightSection:Toggle({
-        Title = "Enable Highlight",
-        Desc = "Liga ou desliga o Highlight / Outline.",
-        Value = false,
-        Callback = function(Value)
-            HighlightConfig.Active = Value
-            if not Value then
-                LimparHighlightESP()
-            end
-        end,
-    })
-
-    AtualizarEstadoSliderHighlight()
-end)
-
---==============================================================--
--- INTERFACE NAME ESP (ABA ESP)
---==============================================================--
-
-pcall(function()
-    if not Tabs or not Tabs.ESP then return end
-
-    local NameSection = Tabs.ESP:Section({
-        Title = "Name ESP",
-        Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-
-    if not NameSection then return end
-
-    NameSection:Dropdown({
-        Title = "Name Style",
-        Desc = "Escolha entre Simple ou Customized.",
-        Values = { "Simple", "Customized" },
-        Value = NameESPConfig.Mode,
-        Callback = function(Value)
-            NameESPConfig.Mode = Value
-            if NameESPConfig.Active then
-                LimparNameESP()
-            end
-        end,
-    })
-
-    NameSection:Toggle({
-        Title = "Enable Name ESP",
-        Desc = "Liga ou desliga o Name ESP.",
-        Value = false,
-        Callback = function(Value)
-            NameESPConfig.Active = Value
-            if not Value then
-                LimparNameESP()
-            end
-        end,
-    })
-end)
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
@@ -1863,7 +1749,7 @@ end)
 -- 🔪 AUTO KILL ALL (MURDERER + FULL BAG)
 -- ==================================
 
-local KillAllAoEncher = false
+KillAllAoEncher = KillAllAoEncher or false
 local TempoKillAll = 0.3
 local JaDisparouNestaRodada = false
 
@@ -1940,12 +1826,11 @@ end)
 -- ==================================
 -- 🔄 AUTO RESET ON FULL BAG
 -- ==================================
-local AutoResetAoEncher = false
+AutoResetAoEncher = AutoResetAoEncher or false
 local TempoAteReset = 3.0
 local JaResetouNestaRodada = false
 local AssassinoFoiVistoNestaRodada = false
 local AssassinoMorreuNestaRodada = false
-local AutoShootAtivo = false
 
 local function AssassinoEstaVivo()
     return GetMurderer() ~= nil
@@ -2045,7 +1930,8 @@ end)
 -- ==================================
 local player = LocalPlayer
 
-local InvisivelAtivo = false
+AutoShootAtivo = false
+InvisivelAtivo = InvisivelAtivo or false
 local TempoAteTeleportarAtirar = 3.0
 local ExecutandoShoot = false
 local PRECISAO_FIXA = 50
@@ -2605,9 +2491,14 @@ local bv = nil
 local bg = nil
 local con = nil
 
-local controls = require(
-    player.PlayerScripts:WaitForChild("PlayerModule")
-):GetControls()
+local controls = nil
+pcall(function()
+    local playerScripts = player and (player:FindFirstChild("PlayerScripts") or player:WaitForChild("PlayerScripts", 5))
+    local playerModule = playerScripts and playerScripts:FindFirstChild("PlayerModule")
+    if playerModule then
+        controls = require(playerModule):GetControls()
+    end
+end)
 
 local function StartFly()
     local c = player.Character
@@ -2639,7 +2530,7 @@ local function StartFly()
     if con then con:Disconnect() end
 
     con = RunService.Heartbeat:Connect(function()
-        if not FlyAtivo or not bv or not bg then return end
+        if not FlyAtivo or not bv or not bg or not controls then return end
 
         local cam = workspace.CurrentCamera
         if not cam then return end
@@ -2831,9 +2722,9 @@ local FollowConnection = nil
 local function GetPlayerList()
     local List = {}
 
-    for _, Player in ipairs(Players:GetPlayers()) do
-        if Player ~= LocalPlayer then
-            table.insert(List, Player.Name)
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            table.insert(List, p.Name)
         end
     end
 
@@ -2905,7 +2796,9 @@ local PlayerDropdown
 
 local function RefreshPlayers()
     if PlayerDropdown then
-        PlayerDropdown:Refresh(GetPlayerList())
+        pcall(function()
+            PlayerDropdown:Refresh(GetPlayerList())
+        end)
     end
 
     if SelectedPlayer and not SelectedPlayer.Parent then
@@ -2918,8 +2811,8 @@ Players.PlayerAdded:Connect(function()
     RefreshPlayers()
 end)
 
-Players.PlayerRemoving:Connect(function(Player)
-    if SelectedPlayer == Player then
+Players.PlayerRemoving:Connect(function(leftPlayer)
+    if SelectedPlayer == leftPlayer then
         SelectedPlayer = nil
 
         if FollowingPlayer then
@@ -3031,9 +2924,13 @@ local function AtualizarBotoesCargo()
         local Alvo = EncontrarJogadorCargo(Cargo)
 
         if Alvo then
-            Botao:Unlock()
+            pcall(function()
+                Botao:Unlock()
+            end)
         else
-            Botao:Lock("Loading")
+            pcall(function()
+                Botao:Lock("Loading")
+            end)
         end
     end
 end
@@ -4035,14 +3932,22 @@ FlingSection:Button({
 
 Players.PlayerAdded:Connect(function()
     task.wait(0.3)
-    FlingPlayerDropdown:Refresh(GetPlayerNames())
+    if FlingPlayerDropdown then
+        pcall(function()
+            FlingPlayerDropdown:Refresh(GetPlayerNames())
+        end)
+    end
 end)
 
-Players.PlayerRemoving:Connect(function(p)
-    if SelectedTargets[p.Name] then SelectedTargets = {} end
-    if SelectedFlingPlayer == p then SelectedFlingPlayer = nil end
+Players.PlayerRemoving:Connect(function(leftPlayer)
+    if SelectedTargets[leftPlayer.Name] then SelectedTargets = {} end
+    if SelectedFlingPlayer == leftPlayer then SelectedFlingPlayer = nil end
     task.wait(0.3)
-    FlingPlayerDropdown:Refresh(GetPlayerNames())
+    if FlingPlayerDropdown then
+        pcall(function()
+            FlingPlayerDropdown:Refresh(GetPlayerNames())
+        end)
+    end
 end)
 
 
@@ -4258,35 +4163,28 @@ Appearance:Slider({
     IsTextbox = true,
 
     Callback = function(value)
-
         PendingWindowScale = value
         ScaleChangePending = true
-
     end,
 })
 
 UserInputService.InputEnded:Connect(function(input)
-
     if not ScaleChangePending then
         return
     end
 
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
-
         ScaleChangePending = false
 
         pcall(function()
-
             Window:SetSize(
                 UDim2.fromOffset(
                     WINDOW_WIDTH * PendingWindowScale,
                     WINDOW_HEIGHT * PendingWindowScale
                 )
             )
-
         end)
-
     end
 end)
 
@@ -4297,7 +4195,6 @@ Appearance:Toggle({
     Value = true,
 
     Callback = function(value)
-
         InterfaceTransparency = value
 
         pcall(function()
@@ -4305,7 +4202,6 @@ Appearance:Toggle({
         end)
 
         ApplyBackgroundTransparency()
-
     end,
 })
 
@@ -4316,13 +4212,11 @@ Appearance:Keybind({
     Value = "RightControl",
 
     Callback = function(value)
-
         local key = Enum.KeyCode[value]
 
         if key then
             Window:SetToggleKey(key)
         end
-
     end,
 })
 
@@ -4342,19 +4236,16 @@ ThemeDropdown = Appearance:Dropdown({
     Value = "Dark",
 
     Callback = function(value)
-
         if UpdatingThemeDropdown then
             return
         end
 
         if SelectedBackground ~= "None" then
-
             pcall(function()
                 WindUI:SetTheme("Dark")
             end)
 
             if value ~= "Dark" then
-
                 UpdatingThemeDropdown = true
 
                 pcall(function()
@@ -4362,7 +4253,6 @@ ThemeDropdown = Appearance:Dropdown({
                 end)
 
                 UpdatingThemeDropdown = false
-
             end
 
             return
@@ -4377,7 +4267,6 @@ ThemeDropdown = Appearance:Dropdown({
             "Selected theme: " .. value,
             "palette"
         )
-
     end,
 })
 
@@ -4403,14 +4292,12 @@ Appearance:Dropdown({
 })
 
 if SelectedBackground ~= "None" then
-
     pcall(function()
         WindUI:SetTheme("Dark")
     end)
 
     SetControlLocked(ThemeDropdown, true)
     ApplyBackgroundTransparency()
-
 end
 
 local FloatingButtonThemeDropdown = ButtonSettings:Dropdown({
@@ -4428,7 +4315,6 @@ local FloatingButtonThemeDropdown = ButtonSettings:Dropdown({
     Value = "Dark",
 
     Callback = function(value)
-
         if not FloatingButtonColors[value] then
             return
         end
@@ -4442,7 +4328,6 @@ local FloatingButtonThemeDropdown = ButtonSettings:Dropdown({
             "Selected color: " .. value,
             "palette"
         )
-
     end,
 })
 
@@ -4462,10 +4347,8 @@ ButtonSettings:Slider({
     IsTextbox = true,
 
     Callback = function(value)
-
         ButtonScale = value
         ApplyFloatingButtonStyle()
-
     end,
 })
 
@@ -4478,10 +4361,8 @@ local MasterNotificationToggle = NotificationSettings:Toggle({
     Value = true,
 
     Callback = function(value)
-
         NotificationsEnabled = value
         UpdateNotificationControls()
-
     end,
 })
 
@@ -4532,13 +4413,11 @@ local TestNotificationButton = NotificationSettings:Button({
     Icon = "bell-ring",
 
     Callback = function()
-
         Notify(
             "Test",
             "Notifications are working!",
             "check-circle"
         )
-
     end,
 })
 
@@ -4563,14 +4442,12 @@ ConsoleSection:Toggle({
     Value = false,
 
     Callback = function(value)
-
         AutoClearConsole = value
 
         if AutoClearConsole
         and #ConsoleItems >= MAX_CONSOLE_MESSAGES then
             ClearConsole()
         end
-
     end,
 })
 
@@ -4579,7 +4456,6 @@ ConsoleSection:Button({
     Icon = "trash-2",
 
     Callback = function()
-
         ClearConsole()
 
         Notify(
@@ -4587,7 +4463,6 @@ ConsoleSection:Button({
             "All messages have been cleared.",
             "check"
         )
-
     end,
 })
 
