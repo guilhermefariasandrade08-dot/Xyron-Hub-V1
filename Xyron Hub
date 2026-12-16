@@ -894,11 +894,16 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
-
-
 --==============================================================--
 -- 12. SISTEMA DE CARGOS COMPARTILHADO (MM2)
 --==============================================================--
+
+local HighlightESPConfig = {
+    Active = false,
+    Target = "My ESP player", -- "My ESP player" ou "No my ESP player"
+    Mode = "Highlight", -- "Highlight" ou "Outline"
+    FillTransparency = 0.5,
+}
 
 local NameESPConfig = {
     Active = false,
@@ -906,6 +911,7 @@ local NameESPConfig = {
     IncludeSelf = false,
 }
 
+local HighlightESPList = {}
 local NameESPList = {}
 local DadosCargos = {}
 local UltimaChecagemCargo = 0
@@ -982,6 +988,7 @@ local function ObterCorCargo(nomeJogador)
     return CorBranca
 end
 
+
 --==============================================================--
 -- SISTEMA DE HIGHLIGHT / OUTLINE ESP
 --==============================================================--
@@ -1036,138 +1043,25 @@ end
 
 
 --==============================================================--
--- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
---==============================================================--
-
-if Tabs and Tabs.ESP then
-    local HighlightSection = Tabs.ESP:Section({
-        Title = "Highlight ESP",
-        Desc = "Highlight = só preenchimento | Outline = só linha em volta.",
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-
-    if HighlightSection then
-        pcall(function()
-            HighlightSection:Dropdown({
-                Title = "Target",
-                Desc = "Escolha entre My ESP player ou No my ESP player.",
-                Values = { "My ESP player", "No my ESP player" },
-                Value = HighlightESPConfig.Target,
-                Callback = function(Value)
-                    HighlightESPConfig.Target = Value
-                    LimparHighlightESP()
-                end,
-            })
-        end)
-
-        pcall(function()
-            HighlightSection:Dropdown({
-                Title = "Mode",
-                Desc = "Escolha entre Highlight ou Outline.",
-                Values = { "Highlight", "Outline" },
-                Value = HighlightESPConfig.Mode,
-                Callback = function(Value)
-                    HighlightESPConfig.Mode = Value
-                    AtualizarEstadoSliderHighlight()
-                end,
-            })
-        end)
-
-        pcall(function()
-            HighlightTransparencySlider = HighlightSection:Slider({
-                Title = "Highlight Transparency",
-                Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
-                Step = 0.05,
-                Value = {
-                    Min = 0,
-                    Max = 1,
-                    Default = HighlightESPConfig.FillTransparency,
-                },
-                IsTooltip = true,
-                IsTextbox = true,
-                Callback = function(Value)
-                    if HighlightESPConfig.Mode == "Outline" then return end
-                    HighlightESPConfig.FillTransparency = Value
-                end,
-            })
-        end)
-
-        AtualizarEstadoSliderHighlight()
-
-        pcall(function()
-            HighlightSection:Toggle({
-                Title = "Enable ESP",
-                Desc = "Liga ou desliga o Highlight / Outline ESP.",
-                Value = false,
-                Callback = function(Value)
-                    HighlightESPConfig.Active = Value
-                    if not Value then
-                        LimparHighlightESP()
-                    end
-                end,
-            })
-        end)
-    end
-
-    local NameSection = Tabs.ESP:Section({
-        Title = "Name ESP",
-        Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-
-    if NameSection then
-        pcall(function()
-            NameSection:Dropdown({
-                Title = "Name Style",
-                Desc = "Escolha entre Simple ou Customized.",
-                Values = { "Simple", "Customized" },
-                Value = NameESPConfig.Mode,
-                Callback = function(Value)
-                    NameESPConfig.Mode = Value
-                    if NameESPConfig.Active then
-                        LimparNameESP()
-                    end
-                end,
-            })
-        end)
-
-        pcall(function()
-            NameSection:Toggle({
-                Title = "Enable Name ESP",
-                Desc = "Liga ou desliga o Name ESP.",
-                Value = false,
-                Callback = function(Value)
-                    NameESPConfig.Active = Value
-                    if not Value then
-                        LimparNameESP()
-                    end
-                end,
-            })
-        end)
-    end
-end
-
-
---==============================================================--
 -- SISTEMA DE NAME ESP / BILLBOARD
 --==============================================================--
 
 function LimparNameESP()
-    for _, espObj in pairs(NameESPList) do
-        if espObj and espObj.Parent then
-            espObj:Destroy()
+    for espKey, espObj in pairs(NameESPList) do
+        if espObj then
+            pcall(function()
+                espObj:Destroy()
+            end)
         end
+        NameESPList[espKey] = nil
     end
-    table.clear(NameESPList)
 end
 
 local function CriarBillboardPlayer(p)
     if NameESPList[p] then
-        NameESPList[p]:Destroy()
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
         NameESPList[p] = nil
     end
     if not NameESPConfig.Active then return end
@@ -1185,13 +1079,15 @@ local function CriarBillboardPlayer(p)
     billboard.AlwaysOnTop = true
     billboard.ResetOnSpawn = false
 
+    local corCargo = ObterCorCargo(p.Name)
+
     if NameESPConfig.Mode == "Simple" then
         local nameLabel = Instance.new("TextLabel")
         nameLabel.Name = "NameLabel"
         nameLabel.Size = UDim2.new(1, 0, 1, 0)
         nameLabel.BackgroundTransparency = 1
         nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextColor3 = corCargo
         nameLabel.TextSize = 14
         nameLabel.Font = Enum.Font.SourceSansBold
         nameLabel.TextStrokeTransparency = 0
@@ -1230,7 +1126,7 @@ local function CriarBillboardPlayer(p)
         nameLabel.Position = UDim2.new(0, 32, 0, 0)
         nameLabel.BackgroundTransparency = 1
         nameLabel.Text = p.Name
-        nameLabel.TextColor3 = ObterCorCargo(p.Name)
+        nameLabel.TextColor3 = corCargo
         nameLabel.TextSize = 13
         nameLabel.Font = Enum.Font.GothamBold
         nameLabel.AutomaticSize = Enum.AutomaticSize.X
@@ -1238,7 +1134,7 @@ local function CriarBillboardPlayer(p)
 
         task.spawn(function()
             task.wait(0.05)
-            if container and nameLabel then
+            if container and container.Parent and nameLabel and nameLabel.Parent then
                 container.Size = UDim2.new(0, nameLabel.AbsoluteSize.X + 38, 0, 28)
             end
         end)
@@ -1248,18 +1144,82 @@ local function CriarBillboardPlayer(p)
     NameESPList[p] = billboard
 end
 
+
+--==============================================================--
+-- LOOP COMPARTILHADO (HIGHLIGHT + NAME ESP)
+--==============================================================--
+
 RunService.RenderStepped:Connect(function()
+    if HighlightESPConfig.Active or NameESPConfig.Active then
+        PegarCargos()
+    end
+
+    -- Atualiza Highlight / Outline ESP
+    if not HighlightESPConfig.Active then
+        LimparHighlightESP()
+    else
+        for _, p in ipairs(Players:GetPlayers()) do
+            local ignorarLocal = (HighlightESPConfig.Target == "No my ESP player" and p == LocalPlayer)
+
+            if ignorarLocal then
+                if HighlightESPList[p] then
+                    pcall(function()
+                        HighlightESPList[p]:Destroy()
+                    end)
+                    HighlightESPList[p] = nil
+                end
+            elseif p.Character then
+                local char = p.Character
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+
+                if hum and hum.Health > 0 and hrp then
+                    local corCargo = ObterCorCargo(p.Name)
+                    local hObj = HighlightESPList[p]
+
+                    if not hObj or hObj.Parent ~= char then
+                        if hObj then
+                            pcall(function()
+                                hObj:Destroy()
+                            end)
+                        end
+
+                        local okNew, novo = pcall(function()
+                            local h = Instance.new("Highlight")
+                            h.Name = "XyronHub_HighlightESP"
+                            h.Parent = char
+                            return h
+                        end)
+
+                        if okNew and novo then
+                            AplicarEstiloHighlightESP(novo, corCargo)
+                            HighlightESPList[p] = novo
+                        end
+                    else
+                        AplicarEstiloHighlightESP(hObj, corCargo)
+                    end
+                elseif HighlightESPList[p] then
+                    pcall(function()
+                        HighlightESPList[p]:Destroy()
+                    end)
+                    HighlightESPList[p] = nil
+                end
+            end
+        end
+    end
+
+    -- Atualiza Name ESP
     if not NameESPConfig.Active then
         LimparNameESP()
         return
     end
 
-    PegarCargos()
-
     for _, p in ipairs(Players:GetPlayers()) do
         if p == LocalPlayer and not NameESPConfig.IncludeSelf then
             if NameESPList[p] then
-                NameESPList[p]:Destroy()
+                pcall(function()
+                    NameESPList[p]:Destroy()
+                end)
                 NameESPList[p] = nil
             end
             continue
@@ -1271,25 +1231,27 @@ RunService.RenderStepped:Connect(function()
             local hrp = char:FindFirstChild("HumanoidRootPart")
             if hum and hum.Health > 0 and hrp then
                 local billboard = NameESPList[p]
-                local novaCor = ObterCorCargo(p.Name)
+                local corCargo = ObterCorCargo(p.Name)
 
                 if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
                     CriarBillboardPlayer(p)
                 else
                     if NameESPConfig.Mode == "Simple" then
                         local lbl = billboard:FindFirstChild("NameLabel")
-                        if lbl then lbl.TextColor3 = novaCor end
+                        if lbl then lbl.TextColor3 = corCargo end
                     elseif NameESPConfig.Mode == "Customized" then
                         local cont = billboard:FindFirstChild("CustomContainer")
                         if cont then
                             local lbl = cont:FindFirstChild("CustomNameLabel")
-                            if lbl then lbl.TextColor3 = novaCor end
+                            if lbl then lbl.TextColor3 = corCargo end
                         end
                     end
                 end
             else
                 if NameESPList[p] then
-                    NameESPList[p]:Destroy()
+                    pcall(function()
+                        NameESPList[p]:Destroy()
+                    end)
                     NameESPList[p] = nil
                 end
             end
@@ -1298,19 +1260,106 @@ RunService.RenderStepped:Connect(function()
 end)
 
 Players.PlayerRemoving:Connect(function(p)
+    if HighlightESPList[p] then
+        pcall(function()
+            HighlightESPList[p]:Destroy()
+        end)
+        HighlightESPList[p] = nil
+    end
+
     if NameESPList[p] then
-        NameESPList[p]:Destroy()
+        pcall(function()
+            NameESPList[p]:Destroy()
+        end)
         NameESPList[p] = nil
     end
 end)
 
 
 --==============================================================--
--- INTERFACE NAME ESP (ABA ESP)
+-- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
 --==============================================================--
 
-pcall(function()
-    if not Tabs or not Tabs.ESP then return end
+if Tabs and Tabs.ESP then
+    local HighlightSection = Tabs.ESP:Section({
+        Title = "Highlight ESP",
+        Desc = "Highlight = só preenchimento | Outline = só linha em volta.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if HighlightSection then
+        pcall(function()
+            HighlightSection:Dropdown({
+                Title = "Target",
+                Desc = "Escolha entre My ESP player ou No my ESP player.",
+                Values = { "My ESP player", "No my ESP player" },
+                Value = HighlightESPConfig.Target,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        HighlightESPConfig.Target = tostring(escolhido)
+                        LimparHighlightESP()
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            HighlightSection:Dropdown({
+                Title = "Mode",
+                Desc = "Escolha entre Highlight ou Outline.",
+                Values = { "Highlight", "Outline" },
+                Value = HighlightESPConfig.Mode,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        HighlightESPConfig.Mode = tostring(escolhido)
+                        AtualizarEstadoSliderHighlight()
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            HighlightTransparencySlider = HighlightSection:Slider({
+                Title = "Highlight Transparency",
+                Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
+                Step = 0.05,
+                Value = {
+                    Min = 0,
+                    Max = 1,
+                    Default = HighlightESPConfig.FillTransparency,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    if HighlightESPConfig.Mode == "Outline" then return end
+                    local num = tonumber(Value)
+                    if num then
+                        HighlightESPConfig.FillTransparency = num
+                    end
+                end,
+            })
+        end)
+
+        AtualizarEstadoSliderHighlight()
+
+        pcall(function()
+            HighlightSection:Toggle({
+                Title = "Enable ESP",
+                Desc = "Liga ou desliga o Highlight / Outline ESP.",
+                Value = false,
+                Callback = function(Value)
+                    HighlightESPConfig.Active = Value
+                    if not Value then
+                        LimparHighlightESP()
+                    end
+                end,
+            })
+        end)
+    end
 
     local NameSection = Tabs.ESP:Section({
         Title = "Name ESP",
@@ -1320,33 +1369,49 @@ pcall(function()
         Opened = true,
     })
 
-    if not NameSection then return end
+    if NameSection then
+        pcall(function()
+            NameSection:Dropdown({
+                Title = "Name Style",
+                Desc = "Escolha entre Simple ou Customized.",
+                Values = { "Simple", "Customized" },
+                Value = NameESPConfig.Mode,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        NameESPConfig.Mode = tostring(escolhido)
+                        if NameESPConfig.Active then
+                            LimparNameESP()
+                        end
+                    end
+                end,
+            })
+        end)
 
-    NameSection:Dropdown({
-        Title = "Name Style",
-        Desc = "Escolha entre Simple ou Customized.",
-        Values = { "Simple", "Customized" },
-        Value = NameESPConfig.Mode,
-        Callback = function(Value)
-            NameESPConfig.Mode = Value
-            if NameESPConfig.Active then
-                LimparNameESP()
-            end
-        end,
-    })
+        pcall(function()
+            NameSection:Toggle({
+                Title = "Enable Name ESP",
+                Desc = "Liga ou desliga o Name ESP.",
+                Value = false,
+                Callback = function(Value)
+                    NameESPConfig.Active = Value
+                    if not Value then
+                        LimparNameESP()
+                    end
+                end,
+            })
+        end)
+    end
+end
 
-    NameSection:Toggle({
-        Title = "Enable Name ESP",
-        Desc = "Liga ou desliga o Name ESP.",
-        Value = false,
-        Callback = function(Value)
-            NameESPConfig.Active = Value
-            if not Value then
-                LimparNameESP()
-            end
-        end,
-    })
-end)
+
+
+
+
+
+
+
+
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
