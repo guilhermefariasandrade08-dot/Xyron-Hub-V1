@@ -965,7 +965,7 @@ local function JogadorParticipandoAtivo(playerObj)
     return false
 end
 
-local function ObterCorCargo(nomeJogador)
+local function ObterCargosMurdererMystery(nomeJogador)
     local CorBranca = Color3.fromRGB(255, 255, 255)
     local playerObj = Players:FindFirstChild(nomeJogador)
     if not JogadorParticipandoAtivo(playerObj) then
@@ -1079,7 +1079,7 @@ local function CriarBillboardPlayer(p)
     billboard.AlwaysOnTop = true
     billboard.ResetOnSpawn = false
 
-    local corCargo = ObterCorCargo(p.Name)
+    local corCargo = ObterCargosMurdererMystery(p.Name)
 
     if NameESPConfig.Mode == "Simple" then
         local nameLabel = Instance.new("TextLabel")
@@ -1174,7 +1174,7 @@ RunService.RenderStepped:Connect(function()
                 local hrp = char:FindFirstChild("HumanoidRootPart")
 
                 if hum and hum.Health > 0 and hrp then
-                    local corCargo = ObterCorCargo(p.Name)
+                    local corCargo = ObterCargosMurdererMystery(p.Name)
                     local hObj = HighlightESPList[p]
 
                     if not hObj or hObj.Parent ~= char then
@@ -1231,7 +1231,7 @@ RunService.RenderStepped:Connect(function()
             local hrp = char:FindFirstChild("HumanoidRootPart")
             if hum and hum.Health > 0 and hrp then
                 local billboard = NameESPList[p]
-                local corCargo = ObterCorCargo(p.Name)
+                local corCargo = ObterCargosMurdererMystery(p.Name)
 
                 if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
                     CriarBillboardPlayer(p)
@@ -1403,8 +1403,6 @@ if Tabs and Tabs.ESP then
         end)
     end
 end
-
-
 
 
 
