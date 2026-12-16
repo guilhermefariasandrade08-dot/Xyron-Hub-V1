@@ -5,37 +5,40 @@
 
 
 --==================================================
--- 01. LOADING LIBRARY
+-- 01. SERVICES, PLAYER AND WINDUI
 --==================================================
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Stats = game:GetService("Stats")
+local RunService = game:GetService("RunService")
+local LogService = game:GetService("LogService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local player = LocalPlayer
+
 local Version = "1.6.66"
-
 local WindUI
+
 local okLib, errLib = pcall(function()
-    local src = game:HttpGet(
-        "https://github.com/Footagesus/WindUI/releases/download/"
-        .. Version .. "/main.lua",
+    local lib = loadstring(game:HttpGet(
+        "https://github.com/Footagesus/WindUI/releases/download/" .. Version .. "/main.lua",
         true
-    )
+    ))()
 
-    if not src or src == "" then
-        error("HttpGet vazio / link dead")
+    if type(lib) ~= "table" then
+        error("WindUI não retornou uma tabela válida")
     end
 
-    local func, errLoad = loadstring(src)
-    if not func then
-        error("Loadstring: " .. tostring(errLoad))
-    end
-
-    WindUI = func()
+    WindUI = lib
 end)
 
 if not okLib or not WindUI then
     warn("[XYRON] Falha WindUI: " .. tostring(errLib))
-end
-
-if WindUI then
-    print("[XYRON] WindUI carregado!")
+else
+    print("[XYRON] WindUI OK!")
 end
 
 local function XyronError(err)
@@ -49,18 +52,8 @@ local okMain, errMain = pcall(function()
 
 
 --==================================================
--- 02. SERVICES AND CONFIGURATIONS
+-- 02. CONFIGURATIONS
 --==================================================
-
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Stats = game:GetService("Stats")
-local RunService = game:GetService("RunService")
-local LogService = game:GetService("LogService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-
-local LocalPlayer = Players.LocalPlayer
 
 local HUB_NAME = "Xyron Hub"
 local HUB_VERSION = "1.0.0"
@@ -1062,11 +1055,9 @@ local function AplicarEstiloHighlightESP(hObj, cor)
         hObj.OutlineColor = cor
 
         if HighlightESPConfig.Mode == "Outline" then
-            -- Apenas linha em volta; o slider do Highlight não afeta o Outline
             hObj.FillTransparency = 1
             hObj.OutlineTransparency = 0
         else
-            -- Apenas preenchimento controlado pelo slider; sem linha em volta
             hObj.FillTransparency = HighlightESPConfig.FillTransparency
             hObj.OutlineTransparency = 1
         end
@@ -1918,7 +1909,7 @@ task.spawn(function()
         local isBagFull = CheckBagFullText()
         local currentCoinContainer = workspace:FindFirstChild("CoinContainer", true)
         if currentCoinContainer ~= cachedCoinContainer then
-            cachedCoinContainer = currentCoinContainer
+            cachedCoinContainer = currentContainer
             StoppedUntilNewRound = false
             bagFullByEvent = false
             BolsaCheia = false
@@ -2220,8 +2211,6 @@ end)
 -- ==================================
 -- 🎯 AUTO SHOOT + INVISIBILITY
 -- ==================================
-local player = LocalPlayer
-
 AutoShootAtivo = false
 InvisivelAtivo = InvisivelAtivo or false
 local TempoAteTeleportarAtirar = 3.0
@@ -4756,8 +4745,9 @@ Notify(
     "check-circle"
 )
 
-end)
+end) -- fecha okMain
 
 if not okMain then
-    XyronError(errMain)
+    warn("[XYRON ERRO] " .. tostring(errMain))
+    warn(debug.traceback(tostring(errMain), 2))
 end
