@@ -19,8 +19,41 @@ local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local player = LocalPlayer
 local env = (type(getgenv) == "function" and getgenv()) or _G
 
+local function SafeCall(fn, label)
+    local ok, err = pcall(fn)
+    if not ok then
+        warn("⚠️ [" .. tostring(label or "XyronHub") .. "] Erro evitado:", err)
+    end
+    return ok, err
+end
+
 local Version = "1.6.66"
-local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/download/" .. Version .. "/main.lua"))()
+local WindUI
+
+local okRelease, libRelease = pcall(function()
+    return loadstring(game:HttpGet(
+        "https://github.com/Footagesus/WindUI/releases/download/" .. Version .. "/main.lua"
+    ))()
+end)
+
+if okRelease and type(libRelease) == "table" then
+    WindUI = libRelease
+else
+    local okMain, libMain = pcall(function()
+        return loadstring(game:HttpGet(
+            "https://raw.githubusercontent.com/Footagesus/WindUI/refs/heads/main/dist/main.lua"
+        ))()
+    end)
+    if okMain and type(libMain) == "table" then
+        WindUI = libMain
+        Version = "main"
+    end
+end
+
+if not WindUI then
+    warn("❌ Não foi possível carregar o WindUI.")
+    return
+end
 
 local function ExtrairValorDropdown(val)
     if type(val) == "table" then
@@ -95,6 +128,17 @@ local SelectedBackground = "None"
 
 local Themes = {
     {
+        Name = "Dark",
+        Accent = WHITE,
+        Background = Color3.fromRGB(24,24,27),
+        Outline = Color3.fromRGB(48,48,54),
+        Text = WHITE,
+        Placeholder = Color3.fromRGB(140,140,140),
+        Button = Color3.fromRGB(45,45,50),
+        Icon = WHITE,
+    },
+
+    {
         Name = "Red",
         Accent = Color3.fromRGB(255,45,45),
         Background = Color3.fromRGB(35,8,8),
@@ -151,68 +195,81 @@ local Themes = {
 }
 
 for _, theme in ipairs(Themes) do
-    WindUI:AddTheme(theme)
+    SafeCall(function()
+        WindUI:AddTheme(theme)
+    end, "AddTheme:" .. tostring(theme.Name))
 end
 
 --==================================================
 -- 05. WINDOW CREATION
 --==================================================
 
-local Window = WindUI:CreateWindow({
-    Title = HUB_NAME,
-    Author = "Footagesus",
-    Icon = "orbit",
-
-    Folder = "XyronHub_Config",
-
-    Size = UDim2.fromOffset(
-        WINDOW_WIDTH,
-        WINDOW_HEIGHT
-    ),
-
-    MinSize = Vector2.new(450,350),
-    MaxSize = Vector2.new(900,750),
-
-    SideBarWidth = SIDEBAR_WIDTH,
-
-    Theme = "Dark",
-    Transparent = true,
-
-    Background = BackgroundImages[SelectedBackground],
-    BackgroundImageTransparency = IMAGE_TRANSPARENCY,
-    HidePanelBackground = false,
-
-    Resizable = true,
-    ToggleKey = Enum.KeyCode.RightControl,
-
-    HideSearchBar = false,
-
-    User = {
-        Enabled = true,
-        Anonymous = false,
-    },
-
-    OpenButton = {
-        Title = "Xyron Hub",
+local okWin, Window = pcall(function()
+    return WindUI:CreateWindow({
+        Title = HUB_NAME,
+        Author = "Footagesus",
         Icon = "orbit",
 
-        Enabled = true,
-        Draggable = true,
-        OnlyMobile = false,
+        Folder = "XyronHub_Config",
 
-        Scale = ButtonScale,
-        CornerRadius = UDim.new(0,8),
-        StrokeThickness = 2,
-
-        Color = ColorSequence.new(
-            FloatingButtonColors.Blue,
-            BLACK
+        Size = UDim2.fromOffset(
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT
         ),
-    },
-})
+
+        MinSize = Vector2.new(450,350),
+        MaxSize = Vector2.new(900,750),
+
+        SideBarWidth = SIDEBAR_WIDTH,
+
+        Theme = "Blue",
+        Transparent = true,
+
+        Background = BackgroundImages[SelectedBackground],
+        BackgroundImageTransparency = IMAGE_TRANSPARENCY,
+        HidePanelBackground = false,
+
+        Resizable = true,
+        ToggleKey = Enum.KeyCode.RightControl,
+
+        HideSearchBar = false,
+
+        User = {
+            Enabled = true,
+            Anonymous = false,
+        },
+
+        OpenButton = {
+            Title = "Xyron Hub",
+            Icon = "orbit",
+
+            Enabled = true,
+            Draggable = true,
+            OnlyMobile = false,
+
+            Scale = ButtonScale,
+            CornerRadius = UDim.new(0,8),
+            StrokeThickness = 2,
+
+            Color = ColorSequence.new(
+                FloatingButtonColors.Blue,
+                BLACK
+            ),
+        },
+    })
+end)
+
+if not okWin or not Window then
+    warn("❌ Falha ao criar a janela do WindUI.")
+    return
+end
 
 task.defer(function()
-    WindUI:SetTheme("Blue")
+    SafeCall(function()
+        if WindUI.SetTheme then
+            WindUI:SetTheme("Blue")
+        end
+    end, "SetThemeInicial")
 end)
 
 --==================================================
@@ -244,22 +301,24 @@ local function ApplyFloatingButtonStyle()
         ColorSequenceKeypoint.new(1, selectedColor),
     })
 
-    if Window.EditOpenButton then
-        Window:EditOpenButton({
-            Title = "Xyron Hub",
-            Icon = "orbit",
+    SafeCall(function()
+        if Window.EditOpenButton then
+            Window:EditOpenButton({
+                Title = "Xyron Hub",
+                Icon = "orbit",
 
-            Enabled = true,
-            Draggable = true,
-            OnlyMobile = false,
+                Enabled = true,
+                Draggable = true,
+                OnlyMobile = false,
 
-            Scale = ButtonScale,
-            CornerRadius = UDim.new(0,8),
-            StrokeThickness = 2,
+                Scale = ButtonScale,
+                CornerRadius = UDim.new(0,8),
+                StrokeThickness = 2,
 
-            Color = colorSequence,
-        })
-    end
+                Color = colorSequence,
+            })
+        end
+    end, "EditOpenButton")
 
     local gradient = GetNativeButtonGradient()
     if gradient then
@@ -277,20 +336,22 @@ task.spawn(function()
     if not gradient then return end
 
     while gradient and gradient.Parent do
-        gradient.Offset = Vector2.new(-1,0)
-        local tween = TweenService:Create(
-            gradient,
-            TweenInfo.new(
-                2.5,
-                Enum.EasingStyle.Linear,
-                Enum.EasingDirection.InOut
-            ),
-            {
-                Offset = Vector2.new(1,0)
-            }
-        )
-        tween:Play()
-        tween.Completed:Wait()
+        SafeCall(function()
+            gradient.Offset = Vector2.new(-1,0)
+            local tween = TweenService:Create(
+                gradient,
+                TweenInfo.new(
+                    2.5,
+                    Enum.EasingStyle.Linear,
+                    Enum.EasingDirection.InOut
+                ),
+                {
+                    Offset = Vector2.new(1,0)
+                }
+            )
+            tween:Play()
+            tween.Completed:Wait()
+        end, "AnimacaoBotao")
     end
 end)
 
@@ -298,19 +359,21 @@ end)
 -- 07. WINDOW TAGS
 --==================================================
 
-Window:Tag({
-    Title = HUB_VERSION,
-    Icon = "rocket",
-    Color = Color3.fromRGB(190,35,35),
-    Border = true,
-})
+SafeCall(function()
+    Window:Tag({
+        Title = HUB_VERSION,
+        Icon = "rocket",
+        Color = Color3.fromRGB(190,35,35),
+        Border = true,
+    })
 
-Window:Tag({
-    Title = GAME_NAME,
-    Icon = "gamepad-2",
-    Color = Color3.fromRGB(190,35,35),
-    Border = true,
-})
+    Window:Tag({
+        Title = GAME_NAME,
+        Icon = "gamepad-2",
+        Color = Color3.fromRGB(190,35,35),
+        Border = true,
+    })
+end, "WindowTags")
 
 --==================================================
 -- 08. TABS CREATION
@@ -359,12 +422,14 @@ local function Notify(title, content, icon)
         return
     end
 
-    WindUI:Notify({
-        Title = title,
-        Content = content,
-        Icon = icon or "bell",
-        Duration = NotificationDuration,
-    })
+    SafeCall(function()
+        WindUI:Notify({
+            Title = title,
+            Content = content,
+            Icon = icon or "bell",
+            Duration = NotificationDuration,
+        })
+    end, "Notify")
 end
 
 local function SetControlLocked(control, locked)
@@ -372,11 +437,13 @@ local function SetControlLocked(control, locked)
         return
     end
 
-    if locked and control.Lock then
-        control:Lock()
-    elseif not locked and control.Unlock then
-        control:Unlock()
-    end
+    SafeCall(function()
+        if locked and control.Lock then
+            control:Lock()
+        elseif not locked and control.Unlock then
+            control:Unlock()
+        end
+    end, "SetControlLocked")
 end
 
 local function UpdateNotificationControls()
@@ -395,9 +462,11 @@ local function ApplyBackgroundTransparency()
         transparency = IMAGE_TRANSPARENCY
     end
 
-    if Window.SetBackgroundImageTransparency then
-        Window:SetBackgroundImageTransparency(transparency)
-    end
+    SafeCall(function()
+        if Window.SetBackgroundImageTransparency then
+            Window:SetBackgroundImageTransparency(transparency)
+        end
+    end, "BackgroundTransparency")
 end
 
 local function ApplyBackgroundImage(imageName)
@@ -410,29 +479,39 @@ local function ApplyBackgroundImage(imageName)
     local selectedImage = BackgroundImages[imageName]
 
     if selectedImage then
-        WindUI:SetTheme("Dark")
+        SafeCall(function()
+            WindUI:SetTheme("Dark")
+        end, "SetThemeDark")
 
         if ThemeDropdown then
             SetControlLocked(ThemeDropdown, true)
             if not UpdatingThemeDropdown then
                 UpdatingThemeDropdown = true
-                if ThemeDropdown.Select then
-                    ThemeDropdown:Select("Dark")
-                end
+                SafeCall(function()
+                    if ThemeDropdown.Select then
+                        ThemeDropdown:Select("Dark")
+                    end
+                end, "SelectDark")
                 UpdatingThemeDropdown = false
             end
         end
 
-        local success = pcall(function()
-            Window:SetBackgroundImage(selectedImage)
+        local success = SafeCall(function()
+            if Window.SetBackgroundImage then
+                Window:SetBackgroundImage(selectedImage)
+            end
             ApplyBackgroundTransparency()
-        end)
+        end, "SetBackgroundImage")
 
         if success then
             Notify("Background Applied", imageName .. " applied!", "image")
         end
     else
-        Window:SetBackgroundImage("")
+        SafeCall(function()
+            if Window.SetBackgroundImage then
+                Window:SetBackgroundImage("")
+            end
+        end, "ClearBackgroundImage")
         SetControlLocked(ThemeDropdown, false)
         Notify("Background Removed", "Theme selection unlocked.", "image-off")
     end
@@ -457,10 +536,14 @@ local function ClearConsole()
         EmptyConsole = nil
     end
 
-    EmptyConsole = ConsoleSection:Paragraph({
-        Title = "Console Empty",
-        Desc = "Aguardando mensagens...",
-    })
+    if ConsoleSection then
+        SafeCall(function()
+            EmptyConsole = ConsoleSection:Paragraph({
+                Title = "Console Empty",
+                Desc = "Aguardando mensagens...",
+            })
+        end, "EmptyConsole")
+    end
 end
 
 local function AddConsoleMessage(message, messageType)
@@ -484,12 +567,13 @@ local function AddConsoleMessage(message, messageType)
         typeName = "INFO"
     end
 
-    local newMessage = ConsoleSection:Paragraph({
-        Title = typeName,
-        Desc = tostring(message),
-    })
-
-    table.insert(ConsoleItems, newMessage)
+    SafeCall(function()
+        local newMessage = ConsoleSection:Paragraph({
+            Title = typeName,
+            Desc = tostring(message),
+        })
+        table.insert(ConsoleItems, newMessage)
+    end, "AddConsoleMessage")
 
     if typeName == "ERROR" and ErrorNotifications then
         Notify("Console Error", tostring(message), "alert-circle")
@@ -540,33 +624,35 @@ end)
 
 task.spawn(function()
     while task.wait(1) do
-        local currentFPS = FrameCount
-        FrameCount = 0
+        SafeCall(function()
+            local currentFPS = FrameCount
+            FrameCount = 0
 
-        if FPSInfo then FPSInfo:SetDesc(tostring(currentFPS) .. " FPS") end
-        if PingInfo then PingInfo:SetDesc(GetPing()) end
+            if FPSInfo then FPSInfo:SetDesc(tostring(currentFPS) .. " FPS") end
+            if PingInfo then PingInfo:SetDesc(GetPing()) end
 
-        local receiveSuccess, receive = pcall(function() return Stats.DataReceiveKbps end)
-        local sendSuccess, send = pcall(function() return Stats.DataSendKbps end)
+            local receiveSuccess, receive = pcall(function() return Stats.DataReceiveKbps end)
+            local sendSuccess, send = pcall(function() return Stats.DataSendKbps end)
 
-        if ReceiveInfo then
-            ReceiveInfo:SetDesc(receiveSuccess and string.format("%.1f KB/s", receive) or "Unavailable")
-        end
-        if SendInfo then
-            SendInfo:SetDesc(sendSuccess and string.format("%.1f KB/s", send) or "Unavailable")
-        end
-        if ServerPlayers then
-            ServerPlayers:SetDesc(#Players:GetPlayers() .. " / " .. Players.MaxPlayers)
-        end
+            if ReceiveInfo then
+                ReceiveInfo:SetDesc(receiveSuccess and string.format("%.1f KB/s", receive) or "Unavailable")
+            end
+            if SendInfo then
+                SendInfo:SetDesc(sendSuccess and string.format("%.1f KB/s", send) or "Unavailable")
+            end
+            if ServerPlayers then
+                ServerPlayers:SetDesc(#Players:GetPlayers() .. " / " .. Players.MaxPlayers)
+            end
 
-        local elapsed = math.floor(os.clock() - SessionStart)
-        local hours = math.floor(elapsed / 3600)
-        local minutes = math.floor((elapsed % 3600) / 60)
-        local seconds = elapsed % 60
+            local elapsed = math.floor(os.clock() - SessionStart)
+            local hours = math.floor(elapsed / 3600)
+            local minutes = math.floor((elapsed % 3600) / 60)
+            local seconds = elapsed % 60
 
-        if SessionInfo then
-            SessionInfo:SetDesc(string.format("%02d:%02d:%02d", hours, minutes, seconds))
-        end
+            if SessionInfo then
+                SessionInfo:SetDesc(string.format("%02d:%02d:%02d", hours, minutes, seconds))
+            end
+        end, "InfoUpdates")
     end
 end)
 
@@ -585,7 +671,7 @@ local HubInfo = Tabs.Informations:Section({
 HubInfo:Paragraph({ Title = "Hub Name", Desc = HUB_NAME })
 HubInfo:Paragraph({ Title = "Version", Desc = HUB_VERSION })
 HubInfo:Paragraph({ Title = "Game", Desc = GAME_NAME })
-HubInfo:Paragraph({ Title = "Library", Desc = "Footagesus WindUI " .. Version })
+HubInfo:Paragraph({ Title = "Library", Desc = "Footagesus WindUI " .. tostring(Version) })
 HubInfo:Paragraph({ Title = "Player", Desc = LocalPlayer.Name })
 HubInfo:Paragraph({ Title = "User ID", Desc = tostring(LocalPlayer.UserId) })
 SessionInfo = HubInfo:Paragraph({ Title = "Session Time", Desc = "00:00:00" })
@@ -1108,15 +1194,17 @@ local HighlightTransparencySlider = nil
 local function AtualizarEstadoSliderHighlight()
     if not HighlightTransparencySlider then return end
 
-    if HighlightESPConfig.Mode == "Outline" then
-        if HighlightTransparencySlider.Lock then
-            HighlightTransparencySlider:Lock("Outline Mode")
+    SafeCall(function()
+        if HighlightESPConfig.Mode == "Outline" then
+            if HighlightTransparencySlider.Lock then
+                HighlightTransparencySlider:Lock("Outline Mode")
+            end
+        else
+            if HighlightTransparencySlider.Unlock then
+                HighlightTransparencySlider:Unlock()
+            end
         end
-    else
-        if HighlightTransparencySlider.Unlock then
-            HighlightTransparencySlider:Unlock()
-        end
-    end
+    end, "SliderHighlight")
 end
 
 local function LimparHighlightESP()
@@ -1236,91 +1324,93 @@ local function CriarBillboardPlayer(p)
 end
 
 RunService.RenderStepped:Connect(function()
-    if HighlightESPConfig.Active or NameESPConfig.Active then
-        PegarCargos()
-    end
+    SafeCall(function()
+        if HighlightESPConfig.Active or NameESPConfig.Active then
+            PegarCargos()
+        end
 
-    if not HighlightESPConfig.Active then
-        LimparHighlightESP()
-    else
-        for _, p in ipairs(Players:GetPlayers()) do
-            local ignorarLocal = (HighlightESPConfig.Target == "No my ESP player" and p == LocalPlayer)
+        if not HighlightESPConfig.Active then
+            LimparHighlightESP()
+        else
+            for _, p in ipairs(Players:GetPlayers()) do
+                local ignorarLocal = (HighlightESPConfig.Target == "No my ESP player" and p == LocalPlayer)
 
-            if ignorarLocal then
-                if HighlightESPList[p] then
-                    HighlightESPList[p]:Destroy()
-                    HighlightESPList[p] = nil
+                if ignorarLocal then
+                    if HighlightESPList[p] then
+                        HighlightESPList[p]:Destroy()
+                        HighlightESPList[p] = nil
+                    end
+                elseif p.Character then
+                    local char = p.Character
+                    local hum = char:FindFirstChildOfClass("Humanoid")
+                    local hrp = char:FindFirstChild("HumanoidRootPart")
+
+                    if hum and hum.Health > 0 and hrp then
+                        local corCargo = ObterCargosMurdererMystery(p.Name)
+                        local hObj = HighlightESPList[p]
+
+                        if not hObj or hObj.Parent ~= char then
+                            if hObj then hObj:Destroy() end
+
+                            local h = Instance.new("Highlight")
+                            h.Name = "XyronHub_HighlightESP"
+                            h.Parent = char
+                            AplicarEstiloHighlightESP(h, corCargo)
+                            HighlightESPList[p] = h
+                        else
+                            AplicarEstiloHighlightESP(hObj, corCargo)
+                        end
+                    elseif HighlightESPList[p] then
+                        HighlightESPList[p]:Destroy()
+                        HighlightESPList[p] = nil
+                    end
                 end
-            elseif p.Character then
+            end
+        end
+
+        if not NameESPConfig.Active then
+            LimparNameESP()
+            return
+        end
+
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p == LocalPlayer and not NameESPConfig.IncludeSelf then
+                if NameESPList[p] then
+                    NameESPList[p]:Destroy()
+                    NameESPList[p] = nil
+                end
+                continue
+            end
+
+            if p.Character then
                 local char = p.Character
                 local hum = char:FindFirstChildOfClass("Humanoid")
                 local hrp = char:FindFirstChild("HumanoidRootPart")
-
                 if hum and hum.Health > 0 and hrp then
+                    local billboard = NameESPList[p]
                     local corCargo = ObterCargosMurdererMystery(p.Name)
-                    local hObj = HighlightESPList[p]
 
-                    if not hObj or hObj.Parent ~= char then
-                        if hObj then hObj:Destroy() end
-
-                        local h = Instance.new("Highlight")
-                        h.Name = "XyronHub_HighlightESP"
-                        h.Parent = char
-                        AplicarEstiloHighlightESP(h, corCargo)
-                        HighlightESPList[p] = h
+                    if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
+                        CriarBillboardPlayer(p)
                     else
-                        AplicarEstiloHighlightESP(hObj, corCargo)
-                    end
-                elseif HighlightESPList[p] then
-                    HighlightESPList[p]:Destroy()
-                    HighlightESPList[p] = nil
-                end
-            end
-        end
-    end
-
-    if not NameESPConfig.Active then
-        LimparNameESP()
-        return
-    end
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p == LocalPlayer and not NameESPConfig.IncludeSelf then
-            if NameESPList[p] then
-                NameESPList[p]:Destroy()
-                NameESPList[p] = nil
-            end
-            continue
-        end
-
-        if p.Character then
-            local char = p.Character
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hum and hum.Health > 0 and hrp then
-                local billboard = NameESPList[p]
-                local corCargo = ObterCargosMurdererMystery(p.Name)
-
-                if not billboard or billboard.Parent ~= char:FindFirstChild("Head") then
-                    CriarBillboardPlayer(p)
-                else
-                    if NameESPConfig.Mode == "Simple" then
-                        local lbl = billboard:FindFirstChild("NameLabel")
-                        if lbl then lbl.TextColor3 = corCargo end
-                    elseif NameESPConfig.Mode == "Customized" then
-                        local cont = billboard:FindFirstChild("CustomContainer")
-                        if cont then
-                            local lbl = cont:FindFirstChild("CustomNameLabel")
+                        if NameESPConfig.Mode == "Simple" then
+                            local lbl = billboard:FindFirstChild("NameLabel")
                             if lbl then lbl.TextColor3 = corCargo end
+                        elseif NameESPConfig.Mode == "Customized" then
+                            local cont = billboard:FindFirstChild("CustomContainer")
+                            if cont then
+                                local lbl = cont:FindFirstChild("CustomNameLabel")
+                                if lbl then lbl.TextColor3 = corCargo end
+                            end
                         end
                     end
+                elseif NameESPList[p] then
+                    NameESPList[p]:Destroy()
+                    NameESPList[p] = nil
                 end
-            elseif NameESPList[p] then
-                NameESPList[p]:Destroy()
-                NameESPList[p] = nil
             end
         end
-    end
+    end, "ESPRender")
 end)
 
 Players.PlayerRemoving:Connect(function(p)
@@ -1532,65 +1622,67 @@ local function ObterPosicaoAlvoTrace(char, hrp)
 end
 
 RunService.RenderStepped:Connect(function()
-    if not TracesConfig.Active then
-        LimparTraces()
-        return
-    end
+    SafeCall(function()
+        if not TracesConfig.Active then
+            LimparTraces()
+            return
+        end
 
-    PegarCargos()
+        PegarCargos()
 
-    local cam = workspace.CurrentCamera
-    if not cam then
-        LimparTraces()
-        return
-    end
+        local cam = workspace.CurrentCamera
+        if not cam then
+            LimparTraces()
+            return
+        end
 
-    local gui = GarantirTracesGui()
-    if not gui then return end
+        local gui = GarantirTracesGui()
+        if not gui then return end
 
-    local origem = ObterPontoOrigem(cam.ViewportSize)
-    local espessura = math.clamp(tonumber(TracesConfig.Thickness) or 2, 1, 10)
-    local ativosNoFrame = {}
+        local origem = ObterPontoOrigem(cam.ViewportSize)
+        local espessura = math.clamp(tonumber(TracesConfig.Thickness) or 2, 1, 10)
+        local ativosNoFrame = {}
 
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character then
-            local char = p.Character
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local hrp = char:FindFirstChild("HumanoidRootPart")
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then
+                local char = p.Character
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                local hrp = char:FindFirstChild("HumanoidRootPart")
 
-            if hum and hum.Health > 0 and hrp then
-                local alvoWorldPos = ObterPosicaoAlvoTrace(char, hrp)
-                local screenPos, _ = cam:WorldToViewportPoint(alvoWorldPos)
-                if screenPos.Z > 0 then
-                    local destino = Vector2.new(screenPos.X, screenPos.Y)
-                    local delta = destino - origem
-                    local distancia = delta.Magnitude
+                if hum and hum.Health > 0 and hrp then
+                    local alvoWorldPos = ObterPosicaoAlvoTrace(char, hrp)
+                    local screenPos, _ = cam:WorldToViewportPoint(alvoWorldPos)
+                    if screenPos.Z > 0 then
+                        local destino = Vector2.new(screenPos.X, screenPos.Y)
+                        local delta = destino - origem
+                        local distancia = delta.Magnitude
 
-                    if distancia > 1 then
-                        local line = ObterLinhaTrace(p)
-                        if line then
-                            local angulo = math.deg(math.atan2(delta.Y, delta.X))
-                            line.Size = UDim2.fromOffset(distancia, espessura)
-                            line.Position = UDim2.fromOffset(
-                                (origem.X + destino.X) * 0.5,
-                                (origem.Y + destino.Y) * 0.5
-                            )
-                            line.Rotation = angulo
-                            line.BackgroundColor3 = ObterCargosMurdererMystery(p.Name)
-                            line.Visible = true
-                            ativosNoFrame[p] = true
+                        if distancia > 1 then
+                            local line = ObterLinhaTrace(p)
+                            if line then
+                                local angulo = math.deg(math.atan2(delta.Y, delta.X))
+                                line.Size = UDim2.fromOffset(distancia, espessura)
+                                line.Position = UDim2.fromOffset(
+                                    (origem.X + destino.X) * 0.5,
+                                    (origem.Y + destino.Y) * 0.5
+                                )
+                                line.Rotation = angulo
+                                line.BackgroundColor3 = ObterCargosMurdererMystery(p.Name)
+                                line.Visible = true
+                                ativosNoFrame[p] = true
+                            end
                         end
                     end
                 end
             end
         end
-    end
 
-    for playerObj, lineFrame in pairs(TracesPool) do
-        if not ativosNoFrame[playerObj] and lineFrame then
-            lineFrame.Visible = false
+        for playerObj, lineFrame in pairs(TracesPool) do
+            if not ativosNoFrame[playerObj] and lineFrame then
+                lineFrame.Visible = false
+            end
         end
-    end
+    end, "TracesRender")
 end)
 
 Players.PlayerRemoving:Connect(function(p)
@@ -1913,140 +2005,144 @@ task.spawn(function()
     while true do
         task.wait(0.1)
 
-        if CONFIG_FARM.Active and not toggleAnterior then
-            StoppedUntilNewRound = false
-            bagFullByEvent = false
-            BolsaCheia = false
-            TeleportadoParaDestinoBolsaCheia = false
-        end
-        toggleAnterior = CONFIG_FARM.Active
+        SafeCall(function()
+            if CONFIG_FARM.Active and not toggleAnterior then
+                StoppedUntilNewRound = false
+                bagFullByEvent = false
+                BolsaCheia = false
+                TeleportadoParaDestinoBolsaCheia = false
+            end
+            toggleAnterior = CONFIG_FARM.Active
 
-        if not InGame() then
-            bagFullByEvent = false
-            BolsaCheia = false
-            TeleportadoParaDestinoBolsaCheia = false
-            continue
-        end
+            if not InGame() then
+                bagFullByEvent = false
+                BolsaCheia = false
+                TeleportadoParaDestinoBolsaCheia = false
+                return
+            end
 
-        local isBagFull = CheckBagFullText()
-        local currentCoinContainer = workspace:FindFirstChild("CoinContainer", true)
-        if currentCoinContainer ~= cachedCoinContainer then
-            cachedCoinContainer = currentCoinContainer
-            StoppedUntilNewRound = false
-            bagFullByEvent = false
-            BolsaCheia = false
-            TeleportadoParaDestinoBolsaCheia = false
-        end
+            local isBagFull = CheckBagFullText()
+            local currentCoinContainer = workspace:FindFirstChild("CoinContainer", true)
+            if currentCoinContainer ~= cachedCoinContainer then
+                cachedCoinContainer = currentCoinContainer
+                StoppedUntilNewRound = false
+                bagFullByEvent = false
+                BolsaCheia = false
+                TeleportadoParaDestinoBolsaCheia = false
+            end
 
-        if not StoppedUntilNewRound and isBagFull then
-            StoppedUntilNewRound = true
-            TeleportadoParaDestinoBolsaCheia = false
-            if CONFIG_FARM.Active then
-                RestaurarColisoes()
-                local char = LocalPlayer.Character
-                local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-                local finalDestination = nil
-                if CONFIG_FARM.FullDestination == "Map" then
-                    finalDestination = GetSafeMapSpawn() or (hrp and hrp.CFrame)
-                elseif CONFIG_FARM.FullDestination == "Lobby" then
-                    finalDestination = CFrame.new(LOBBY_SAFE_POS)
-                elseif CONFIG_FARM.FullDestination == "Above Lobby" then
-                    finalDestination = CFrame.new(ACIMA_LOBBY_POS)
-                elseif CONFIG_FARM.FullDestination == "Platform" then
-                    finalDestination = GarantirPlataforma()
-                else
-                    finalDestination = CFrame.new(LOBBY_SAFE_POS)
-                end
-
-                if finalDestination and hrp then
-                    if hum then hum.PlatformStand = true end
-                    local holdStart = os.clock()
-                    while os.clock() - holdStart < 1.5 and InGame() and CONFIG_FARM.Active do
-                        hrp.CFrame = finalDestination
-                        hrp.AssemblyLinearVelocity = Vector3.zero
-                        RunService.Heartbeat:Wait()
-                    end
-                    if hum and InGame() then hum.PlatformStand = false end
-                end
-
+            if not StoppedUntilNewRound and isBagFull then
                 StoppedUntilNewRound = true
-                if InGame() then
-                    TeleportadoParaDestinoBolsaCheia = true
-                end
-                RestaurarColisoes()
-            else
-                if InGame() then
-                    TeleportadoParaDestinoBolsaCheia = true
+                TeleportadoParaDestinoBolsaCheia = false
+                if CONFIG_FARM.Active then
+                    RestaurarColisoes()
+                    local char = LocalPlayer.Character
+                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+                    local finalDestination = nil
+                    if CONFIG_FARM.FullDestination == "Map" then
+                        finalDestination = GetSafeMapSpawn() or (hrp and hrp.CFrame)
+                    elseif CONFIG_FARM.FullDestination == "Lobby" then
+                        finalDestination = CFrame.new(LOBBY_SAFE_POS)
+                    elseif CONFIG_FARM.FullDestination == "Above Lobby" then
+                        finalDestination = CFrame.new(ACIMA_LOBBY_POS)
+                    elseif CONFIG_FARM.FullDestination == "Platform" then
+                        finalDestination = GarantirPlataforma()
+                    else
+                        finalDestination = CFrame.new(LOBBY_SAFE_POS)
+                    end
+
+                    if finalDestination and hrp then
+                        if hum then hum.PlatformStand = true end
+                        local holdStart = os.clock()
+                        while os.clock() - holdStart < 1.5 and InGame() and CONFIG_FARM.Active do
+                            hrp.CFrame = finalDestination
+                            hrp.AssemblyLinearVelocity = Vector3.zero
+                            RunService.Heartbeat:Wait()
+                        end
+                        if hum and InGame() then hum.PlatformStand = false end
+                    end
+
+                    StoppedUntilNewRound = true
+                    if InGame() then
+                        TeleportadoParaDestinoBolsaCheia = true
+                    end
+                    RestaurarColisoes()
+                else
+                    if InGame() then
+                        TeleportadoParaDestinoBolsaCheia = true
+                    end
                 end
             end
-        end
+        end, "FarmBagMonitor")
     end
 end)
 
 task.spawn(function()
     while true do
-        local currentContainer = workspace:FindFirstChild("CoinContainer", true)
-        if currentContainer and currentContainer ~= cachedCoinContainer then
-            cachedCoinContainer = currentContainer
-            table.clear(collectedCoins)
-            StoppedUntilNewRound = false
-            bagFullByEvent = false
-            BolsaCheia = false
-            TeleportadoParaDestinoBolsaCheia = false
-        end
-
-        if CONFIG_FARM.Active and not StoppedUntilNewRound and not CheckBagFullText() and InGame() then
-            local c = LocalPlayer.Character
-            local hrp = c and c:FindFirstChild("HumanoidRootPart")
-            local humanoid = c and c:FindFirstChildOfClass("Humanoid")
-
-            if not InGame() or not hrp or not humanoid then
-                RestaurarColisoes()
-                if humanoid then humanoid.PlatformStand = false end
-                task.wait(0.4)
-                continue
+        SafeCall(function()
+            local currentContainer = workspace:FindFirstChild("CoinContainer", true)
+            if currentContainer and currentContainer ~= cachedCoinContainer then
+                cachedCoinContainer = currentContainer
+                table.clear(collectedCoins)
+                StoppedUntilNewRound = false
+                bagFullByEvent = false
+                BolsaCheia = false
+                TeleportadoParaDestinoBolsaCheia = false
             end
 
-            local target = GetNearestCoin(hrp.Position)
-            if target and not StoppedUntilNewRound and not CheckBagFullText() then
-                humanoid.PlatformStand = true
+            if CONFIG_FARM.Active and not StoppedUntilNewRound and not CheckBagFullText() and InGame() then
+                local c = LocalPlayer.Character
+                local hrp = c and c:FindFirstChild("HumanoidRootPart")
+                local humanoid = c and c:FindFirstChildOfClass("Humanoid")
 
-                local heightOffset = (CONFIG_FARM.Posture == "Lying") and Vector3.new(0, 4, 0) or Vector3.new(0, 0, 0)
-                local targetPos = target.Position - heightOffset
-                local currentPos = hrp.Position
-                local direction = (targetPos - currentPos)
-                local distance = direction.Magnitude
-
-                if distance <= 0.8 then
-                    collectedCoins[target] = true
-                else
-                    local currentSpeed = math.clamp(CONFIG_FARM.Speed, 16, 25)
-                    local dt = RunService.Heartbeat:Wait()
-                    local step = math.min(currentSpeed * dt, distance)
-                    local newPos = currentPos + (direction.Unit * step)
-
-                    if CONFIG_FARM.Posture == "Lying" then
-                        hrp.CFrame = CFrame.new(newPos) * CFrame.Angles(math.rad(90), 0, 0)
-                    else
-                        hrp.CFrame = CFrame.new(newPos)
-                    end
-                    hrp.AssemblyLinearVelocity = Vector3.zero
+                if not InGame() or not hrp or not humanoid then
+                    RestaurarColisoes()
+                    if humanoid then humanoid.PlatformStand = false end
+                    task.wait(0.4)
+                    return
                 end
-                humanoid.PlatformStand = false
+
+                local target = GetNearestCoin(hrp.Position)
+                if target and not StoppedUntilNewRound and not CheckBagFullText() then
+                    humanoid.PlatformStand = true
+
+                    local heightOffset = (CONFIG_FARM.Posture == "Lying") and Vector3.new(0, 4, 0) or Vector3.new(0, 0, 0)
+                    local targetPos = target.Position - heightOffset
+                    local currentPos = hrp.Position
+                    local direction = (targetPos - currentPos)
+                    local distance = direction.Magnitude
+
+                    if distance <= 0.8 then
+                        collectedCoins[target] = true
+                    else
+                        local currentSpeed = math.clamp(CONFIG_FARM.Speed, 16, 25)
+                        local dt = RunService.Heartbeat:Wait()
+                        local step = math.min(currentSpeed * dt, distance)
+                        local newPos = currentPos + (direction.Unit * step)
+
+                        if CONFIG_FARM.Posture == "Lying" then
+                            hrp.CFrame = CFrame.new(newPos) * CFrame.Angles(math.rad(90), 0, 0)
+                        else
+                            hrp.CFrame = CFrame.new(newPos)
+                        end
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                    end
+                    humanoid.PlatformStand = false
+                else
+                    RestaurarColisoes()
+                    if humanoid then humanoid.PlatformStand = false end
+                    task.wait(0.2)
+                end
             else
                 RestaurarColisoes()
-                humanoid.PlatformStand = false
-                task.wait(0.2)
+                local c = LocalPlayer.Character
+                local hum = c and c:FindFirstChildOfClass("Humanoid")
+                if hum then hum.PlatformStand = false end
+                task.wait(0.5)
             end
-        else
-            RestaurarColisoes()
-            local c = LocalPlayer.Character
-            local hum = c and c:FindFirstChildOfClass("Humanoid")
-            if hum then hum.PlatformStand = false end
-            task.wait(0.5)
-        end
+        end, "FarmLoop")
     end
 end)
 
@@ -2054,7 +2150,7 @@ end)
 -- 🔪 AUTO KILL ALL (MURDERER + FULL BAG)
 -- ==================================
 
-KillAllAoEncher = true
+local KillAllAoEncher = true
 local TempoKillAll = 0.6
 local JaDisparouNestaRodada = false
 
@@ -2083,59 +2179,62 @@ task.spawn(function()
     while true do
         task.wait(0.3)
 
-        local estaComBolsaCheia = bagFullByEvent or CheckBagFullText() or BolsaCheia
-        local estaEmPartida = InGame()
+        SafeCall(function()
+            local estaComBolsaCheia = bagFullByEvent or CheckBagFullText() or BolsaCheia
+            local estaEmPartida = InGame()
 
-        if not estaEmPartida or not estaComBolsaCheia then
-            JaDisparouNestaRodada = false
-        end
+            if not estaEmPartida or not estaComBolsaCheia then
+                JaDisparouNestaRodada = false
+            end
 
-        if KillAllAoEncher and not JaDisparouNestaRodada and estaEmPartida and estaComBolsaCheia then
-            local facaEquipada = EquiparFaca()
+            if KillAllAoEncher and not JaDisparouNestaRodada and estaEmPartida and estaComBolsaCheia then
+                local facaEquipada = EquiparFaca()
 
-            if facaEquipada then
-                JaDisparouNestaRodada = true
-                local espera = math.max(0, tonumber(TempoKillAll) or 0)
-                if espera > 0 then
-                    task.wait(espera)
-                end
+                if facaEquipada then
+                    JaDisparouNestaRodada = true
+                    local espera = math.max(0, tonumber(TempoKillAll) or 0)
+                    if espera > 0 then
+                        task.wait(espera)
+                    end
 
-                if InGame() then
-                    local Faca = EquiparFaca()
-                    if Faca then
-                        local Eventos = Faca:FindFirstChild("Events")
-                        for _, Alvo in ipairs(Players:GetPlayers()) do
-                            if Alvo ~= LocalPlayer and Alvo.Character and Alvo.Character:FindFirstChild("Head") then
-                                local hum = Alvo.Character:FindFirstChildOfClass("Humanoid")
-                                if hum and hum.Health > 0 then
-                                    pcall(function()
-                                        if Eventos then
-                                            if Eventos:FindFirstChild("KnifeStabbed") then
-                                                Eventos.KnifeStabbed:FireServer()
+                    if InGame() then
+                        local Faca = EquiparFaca()
+                        if Faca then
+                            local Eventos = Faca:FindFirstChild("Events")
+                            for _, Alvo in ipairs(Players:GetPlayers()) do
+                                if Alvo ~= LocalPlayer and Alvo.Character and Alvo.Character:FindFirstChild("Head") then
+                                    local hum = Alvo.Character:FindFirstChildOfClass("Humanoid")
+                                    if hum and hum.Health > 0 then
+                                        pcall(function()
+                                            if Eventos then
+                                                if Eventos:FindFirstChild("KnifeStabbed") then
+                                                    Eventos.KnifeStabbed:FireServer()
+                                                end
+                                                if Eventos:FindFirstChild("HandleTouched") then
+                                                    Eventos.HandleTouched:FireServer(Alvo.Character.Head)
+                                                end
                                             end
-                                            if Eventos:FindFirstChild("HandleTouched") then
-                                                Eventos.HandleTouched:FireServer(Alvo.Character.Head)
-                                            end
-                                        end
-                                    end)
+                                        end)
+                                    end
                                 end
                             end
                         end
                     end
                 end
             end
-        end
+        end, "KillAllFullBag")
     end
 end)
 
 -- ==================================
 -- 🔄 AUTO RESET ON FULL BAG
 -- ==================================
-AutoResetAoEncher = true
+local AutoResetAoEncher = true
 local TempoAteReset = 10
 local JaResetouNestaRodada = false
 local AssassinoFoiVistoNestaRodada = false
 local AssassinoMorreuNestaRodada = false
+local AutoShootAtivo = true
 
 local function AssassinoEstaVivo()
     return GetMurderer() ~= nil
@@ -2158,83 +2257,84 @@ task.spawn(function()
     while true do
         task.wait(0.2)
 
-        local rodadaAtiva = RodadaAindaEmAndamento()
+        SafeCall(function()
+            local rodadaAtiva = RodadaAindaEmAndamento()
 
-        if not rodadaAtiva then
-            JaResetouNestaRodada = false
-            AssassinoFoiVistoNestaRodada = false
-            AssassinoMorreuNestaRodada = false
-            bagFullByEvent = false
-            BolsaCheia = false
-            TeleportadoParaDestinoBolsaCheia = false
-            continue
-        end
-
-        if AssassinoEstaVivo() then
-            AssassinoFoiVistoNestaRodada = true
-            AssassinoMorreuNestaRodada = false
-        elseif AssassinoFoiVistoNestaRodada then
-            AssassinoMorreuNestaRodada = true
-        end
-
-        local estaComBolsaCheia = bagFullByEvent or CheckBagFullText() or BolsaCheia
-
-        if not estaComBolsaCheia then
-            JaResetouNestaRodada = false
-        end
-
-        local prontoParaContar = estaComBolsaCheia
-            and not AssassinoMorreuNestaRodada
-            and AssassinoEstaVivo()
-            and (TeleportadoParaDestinoBolsaCheia or not CONFIG_FARM.Active)
-
-        if AutoResetAoEncher and not JaResetouNestaRodada and prontoParaContar then
-            JaResetouNestaRodada = true
-
-            local espera = math.max(0, tonumber(TempoAteReset) or 10)
-            local inicio = os.clock()
-
-            while (os.clock() - inicio) < espera do
-                if AssassinoEstaVivo() then
-                    AssassinoFoiVistoNestaRodada = true
-                elseif AssassinoFoiVistoNestaRodada then
-                    AssassinoMorreuNestaRodada = true
-                end
-
-                if not AutoResetAoEncher or not RodadaAindaEmAndamento() or AssassinoMorreuNestaRodada then
-                    break
-                end
-                task.wait(0.05)
+            if not rodadaAtiva then
+                JaResetouNestaRodada = false
+                AssassinoFoiVistoNestaRodada = false
+                AssassinoMorreuNestaRodada = false
+                bagFullByEvent = false
+                BolsaCheia = false
+                TeleportadoParaDestinoBolsaCheia = false
+                return
             end
 
-            while AutoResetAoEncher and RodadaAindaEmAndamento() and not AssassinoMorreuNestaRodada and TemArmaEAutoShootLigado() do
-                if not AssassinoEstaVivo() and AssassinoFoiVistoNestaRodada then
-                    AssassinoMorreuNestaRodada = true
-                    break
-                end
-                task.wait(0.1)
+            if AssassinoEstaVivo() then
+                AssassinoFoiVistoNestaRodada = true
+                AssassinoMorreuNestaRodada = false
+            elseif AssassinoFoiVistoNestaRodada then
+                AssassinoMorreuNestaRodada = true
             end
 
-            if AutoResetAoEncher
-                and RodadaAindaEmAndamento()
+            local estaComBolsaCheia = bagFullByEvent or CheckBagFullText() or BolsaCheia
+
+            if not estaComBolsaCheia then
+                JaResetouNestaRodada = false
+            end
+
+            local prontoParaContar = estaComBolsaCheia
                 and not AssassinoMorreuNestaRodada
                 and AssassinoEstaVivo()
-                and not TemArmaEAutoShootLigado() then
-                local char = LocalPlayer.Character
-                local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-                if humanoid and humanoid.Health > 0 then
-                    humanoid.Health = 0
+                and (TeleportadoParaDestinoBolsaCheia or not CONFIG_FARM.Active)
+
+            if AutoResetAoEncher and not JaResetouNestaRodada and prontoParaContar then
+                JaResetouNestaRodada = true
+
+                local espera = math.max(0, tonumber(TempoAteReset) or 10)
+                local inicio = os.clock()
+
+                while (os.clock() - inicio) < espera do
+                    if AssassinoEstaVivo() then
+                        AssassinoFoiVistoNestaRodada = true
+                    elseif AssassinoFoiVistoNestaRodada then
+                        AssassinoMorreuNestaRodada = true
+                    end
+
+                    if not AutoResetAoEncher or not RodadaAindaEmAndamento() or AssassinoMorreuNestaRodada then
+                        break
+                    end
+                    task.wait(0.05)
+                end
+
+                while AutoResetAoEncher and RodadaAindaEmAndamento() and not AssassinoMorreuNestaRodada and TemArmaEAutoShootLigado() do
+                    if not AssassinoEstaVivo() and AssassinoFoiVistoNestaRodada then
+                        AssassinoMorreuNestaRodada = true
+                        break
+                    end
+                    task.wait(0.1)
+                end
+
+                if AutoResetAoEncher
+                    and RodadaAindaEmAndamento()
+                    and not AssassinoMorreuNestaRodada
+                    and AssassinoEstaVivo()
+                    and not TemArmaEAutoShootLigado() then
+                    local char = LocalPlayer.Character
+                    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+                    if humanoid and humanoid.Health > 0 then
+                        humanoid.Health = 0
+                    end
                 end
             end
-        end
+        end, "AutoResetFullBag")
     end
 end)
 
 -- ==================================
 -- 🎯 AUTO SHOOT + INVISIBILITY
 -- ==================================
-AutoShootAtivo = true
-InvisivelAtivo = InvisivelAtivo or false
+local InvisivelAtivo = false
 local TempoAteTeleportarAtirar = 2
 local ExecutandoShoot = false
 local PRECISAO_FIXA = 50
@@ -2480,7 +2580,7 @@ end
 task.spawn(function()
     while true do
         if AutoShootAtivo and not ExecutandoShoot then
-            IniciarSequenciaShoot()
+            SafeCall(IniciarSequenciaShoot, "IniciarSequenciaShoot")
         end
         RunService.Heartbeat:Wait()
     end
@@ -2507,33 +2607,35 @@ end)
 RunService.Heartbeat:Connect(function()
     if not InvisivelAtivo then return end
 
-    if not Personagem or not Personagem.Parent or not Raiz or not Humanoid or Humanoid.Health <= 0 then
-        ConfigurarPersonagem()
-        return
-    end
+    SafeCall(function()
+        if not Personagem or not Personagem.Parent or not Raiz or not Humanoid or Humanoid.Health <= 0 then
+            ConfigurarPersonagem()
+            return
+        end
 
-    for _, parte in ipairs(PartesCorpo) do
-        if parte and parte.Parent then
-            if parte.Name == "HumanoidRootPart" then
-                parte.Transparency = 1
-            else
-                parte.Transparency = 0.5
+        for _, parte in ipairs(PartesCorpo) do
+            if parte and parte.Parent then
+                if parte.Name == "HumanoidRootPart" then
+                    parte.Transparency = 1
+                else
+                    parte.Transparency = 0.5
+                end
             end
         end
-    end
 
-    local PosOriginal = Raiz.CFrame
-    local CamOffset = Humanoid.CameraOffset
+        local PosOriginal = Raiz.CFrame
+        local CamOffset = Humanoid.CameraOffset
 
-    Raiz.CFrame = PosOriginal * CFrame.new(0, -200000, 0)
-    Humanoid.CameraOffset = Raiz.CFrame:ToObjectSpace(CFrame.new(PosOriginal.Position)).Position
+        Raiz.CFrame = PosOriginal * CFrame.new(0, -200000, 0)
+        Humanoid.CameraOffset = Raiz.CFrame:ToObjectSpace(CFrame.new(PosOriginal.Position)).Position
 
-    RunService.RenderStepped:Wait()
+        RunService.RenderStepped:Wait()
 
-    if Raiz and Raiz.Parent then
-        Raiz.CFrame = PosOriginal
-        Humanoid.CameraOffset = CamOffset
-    end
+        if Raiz and Raiz.Parent then
+            Raiz.CFrame = PosOriginal
+            Humanoid.CameraOffset = CamOffset
+        end
+    end, "InvisivelHeartbeat")
 end)
 
 task.spawn(function()
@@ -3692,14 +3794,16 @@ end
 task.spawn(function()
     while true do
         task.wait(0.4)
-        if FlingPorCargo_Ativo and FlingPorCargo_CargoAlvo then
-            local Alvo = GetPlayerPorCargoFling(FlingPorCargo_CargoAlvo)
-            if Alvo then
-                SkidFlingPorCargo(Alvo)
+        SafeCall(function()
+            if FlingPorCargo_Ativo and FlingPorCargo_CargoAlvo then
+                local Alvo = GetPlayerPorCargoFling(FlingPorCargo_CargoAlvo)
+                if Alvo then
+                    SkidFlingPorCargo(Alvo)
+                end
+            elseif not FlingPorCargo_Ativo and FlingPorCargo_SalvoPosicao then
+                VoltarParaPosicaoOriginal()
             end
-        elseif not FlingPorCargo_Ativo and FlingPorCargo_SalvoPosicao then
-            VoltarParaPosicaoOriginal()
-        end
+        end, "FlingByRoleLoop")
     end
 end)
 
@@ -4023,9 +4127,11 @@ MapTeleportButton = TeleportLobbySection:Button({
     end
 })
 
-pcall(function()
-    MapTeleportButton:Lock("Loading")
-end)
+SafeCall(function()
+    if MapTeleportButton and MapTeleportButton.Lock then
+        MapTeleportButton:Lock("Loading")
+    end
+end, "LockMapButton")
 
 TeleportLobbySection:Button({
     Title = "Teleport Platform",
@@ -4326,14 +4432,16 @@ UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
     or input.UserInputType == Enum.UserInputType.Touch then
         ScaleChangePending = false
-        if Window.SetSize then
-            Window:SetSize(
-                UDim2.fromOffset(
-                    WINDOW_WIDTH * PendingWindowScale,
-                    WINDOW_HEIGHT * PendingWindowScale
+        SafeCall(function()
+            if Window.SetSize then
+                Window:SetSize(
+                    UDim2.fromOffset(
+                        WINDOW_WIDTH * PendingWindowScale,
+                        WINDOW_HEIGHT * PendingWindowScale
+                    )
                 )
-            )
-        end
+            end
+        end, "SetSize")
     end
 end)
 
@@ -4343,9 +4451,11 @@ Appearance:Toggle({
     Value = true,
     Callback = function(value)
         InterfaceTransparency = value
-        if Window.ToggleTransparency then
-            Window:ToggleTransparency(value)
-        end
+        SafeCall(function()
+            if Window.ToggleTransparency then
+                Window:ToggleTransparency(value)
+            end
+        end, "ToggleTransparency")
         ApplyBackgroundTransparency()
     end,
 })
@@ -4357,9 +4467,11 @@ Appearance:Keybind({
     Callback = function(value)
         local nomeTecla = tostring(ExtrairValorDropdown(value) or "")
         local key = Enum.KeyCode[nomeTecla]
-        if key and Window.SetToggleKey then
-            Window:SetToggleKey(key)
-        end
+        SafeCall(function()
+            if key and Window.SetToggleKey then
+                Window:SetToggleKey(key)
+            end
+        end, "SetToggleKey")
     end,
 })
 
@@ -4376,18 +4488,22 @@ ThemeDropdown = Appearance:Dropdown({
         escolhido = tostring(escolhido)
 
         if SelectedBackground ~= "None" then
-            WindUI:SetTheme("Dark")
+            SafeCall(function() WindUI:SetTheme("Dark") end, "ThemeBgLock")
             if escolhido ~= "Dark" then
                 UpdatingThemeDropdown = true
-                if ThemeDropdown and ThemeDropdown.Select then
-                    ThemeDropdown:Select("Dark")
-                end
+                SafeCall(function()
+                    if ThemeDropdown and ThemeDropdown.Select then
+                        ThemeDropdown:Select("Dark")
+                    end
+                end, "SelectBgLock")
                 UpdatingThemeDropdown = false
             end
             return
         end
 
-        WindUI:SetTheme(escolhido)
+        SafeCall(function()
+            WindUI:SetTheme(escolhido)
+        end, "SetTheme")
         Notify("Theme Changed", "Selected theme: " .. escolhido, "palette")
     end,
 })
@@ -4403,7 +4519,7 @@ Appearance:Dropdown({
 })
 
 if SelectedBackground ~= "None" then
-    WindUI:SetTheme("Dark")
+    SafeCall(function() WindUI:SetTheme("Dark") end, "InitBgTheme")
     SetControlLocked(ThemeDropdown, true)
     ApplyBackgroundTransparency()
 end
