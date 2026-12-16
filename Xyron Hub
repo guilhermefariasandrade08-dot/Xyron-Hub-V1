@@ -941,6 +941,330 @@ LogService.MessageOut:Connect(function(message, messageType)
     AddConsoleMessage(message, messageType)
 end)
 
+-- =========================================================================
+-- 🔫 SHERIFF SYSTEM — GRAB & TELEPORT GUN (BUTTON + AUTO)
+-- =========================================================================
+
+local Sheriff_PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local modoGrabAtual = "Grab" -- "Grab" ou "Teleport"
+local modoExecucaoGrabAtual = "Button Grab" -- "Button Grab" ou "Auto Grab"
+local toggleGrabAtivo = false
+
+local tamanhoGrabBase = 110
+local GrabPressed = false
+local isDraggingGrab = false
+local GrabButtonGui = nil
+local currentGrabBtnRef = nil
+local currentGrabCornerRef = nil
+local currentGrabStrokeRef = nil
+local currentGrabTextRef = nil
+local AutoGrabLoopRunning = false
+
+local function AtualizarTextoPadraoBotaoGrab()
+    if currentGrabTextRef and currentGrabTextRef.Parent then
+        if modoGrabAtual == "Grab" then
+            currentGrabTextRef.Text = "Grab Gun"
+        else
+            currentGrabTextRef.Text = "Teleport Gun"
+        end
+    end
+end
+
+local function GetGunDrop()
+    local coinContainer = workspace:FindFirstChild("CoinContainer", true)
+    local mapContainer = coinContainer and coinContainer.Parent
+    local mapToSearch = mapContainer or workspace
+
+    local gunDrop = mapToSearch:FindFirstChild("GunDrop", true) or workspace:FindFirstChild("GunDrop", true)
+    if gunDrop and gunDrop:IsA("BasePart") then
+        return gunDrop
+    end
+
+    return nil
+end
+
+local function TriggerGrabGun(TextoLabel)
+    if GrabPressed then
+        return
+    end
+
+    local Char = LocalPlayer.Character
+    local hrp = Char and Char:FindFirstChild("HumanoidRootPart")
+    if not Char or not hrp then
+        return
+    end
+
+    local gunDrop = GetGunDrop()
+
+    if not gunDrop then
+        if TextoLabel and currentGrabBtnRef and currentGrabStrokeRef then
+            GrabPressed = true
+            TextoLabel.Text = "Not Gun"
+            currentGrabBtnRef.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+            currentGrabStrokeRef.Color = Color3.fromRGB(255, 60, 60)
+
+            task.delay(1, function()
+                if TextoLabel and TextoLabel.Parent and currentGrabBtnRef and currentGrabStrokeRef then
+                    AtualizarTextoPadraoBotaoGrab()
+                    currentGrabBtnRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+                    currentGrabStrokeRef.Color = Color3.fromRGB(39, 40, 48)
+                end
+                GrabPressed = false
+            end)
+        end
+        return
+    end
+
+    GrabPressed = true
+
+    if modoGrabAtual == "Grab" then
+        pcall(function()
+            gunDrop.CFrame = hrp.CFrame
+        end)
+
+        if TextoLabel then
+            TextoLabel.Text = "Grabbed!"
+        end
+
+        task.delay(1, function()
+            if TextoLabel and TextoLabel.Parent then
+                AtualizarTextoPadraoBotaoGrab()
+            end
+            GrabPressed = false
+        end)
+    elseif modoGrabAtual == "Teleport" then
+        local posOriginal = hrp.CFrame
+
+        pcall(function()
+            hrp.CFrame = gunDrop.CFrame * CFrame.new(0, 1.5, 0)
+        end)
+
+        task.wait(0.08)
+
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and posOriginal then
+            pcall(function()
+                LocalPlayer.Character.HumanoidRootPart.CFrame = posOriginal
+                LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+                LocalPlayer.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+            end)
+        end
+
+        if TextoLabel then
+            TextoLabel.Text = "Teleported!"
+        end
+
+        task.delay(1, function()
+            if TextoLabel and TextoLabel.Parent then
+                AtualizarTextoPadraoBotaoGrab()
+            end
+            GrabPressed = false
+        end)
+    else
+        GrabPressed = false
+    end
+end
+
+local function CreateGrabButton()
+    if GrabButtonGui and GrabButtonGui.Parent then
+        GrabButtonGui.Enabled = true
+        AtualizarTextoPadraoBotaoGrab()
+        return
+    end
+
+    local GuiBtn = Instance.new("ScreenGui")
+    GuiBtn.Name = "Sheriff_GrabGunGui"
+    GuiBtn.ResetOnSpawn = false
+    GuiBtn.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    GuiBtn.Parent = Sheriff_PlayerGui
+
+    local Btn = Instance.new("ImageButton")
+    Btn.AnchorPoint = Vector2.new(0.5, 0.5)
+    Btn.Position = UDim2.new(0.5, 0, 0.45, 0)
+    Btn.Size = UDim2.new(0, tamanhoGrabBase, 0, tamanhoGrabBase / 2.5)
+    Btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    Btn.BackgroundTransparency = 0.4
+    Btn.AutoButtonColor = false
+    Btn.BorderSizePixel = 0
+    Btn.Parent = GuiBtn
+
+    currentGrabBtnRef = Btn
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 8)
+    Corner.Parent = Btn
+    currentGrabCornerRef = Corner
+
+    local Borda = Instance.new("UIStroke")
+    Borda.Color = Color3.fromRGB(39, 40, 48)
+    Borda.Thickness = 1.5
+    Borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    Borda.Parent = Btn
+    currentGrabStrokeRef = Borda
+
+    local Texto = Instance.new("TextLabel")
+    Texto.Name = "GrabText"
+    Texto.Size = UDim2.new(1, 0, 1, 0)
+    Texto.BackgroundTransparency = 1
+    if modoGrabAtual == "Grab" then
+        Texto.Text = "Grab Gun"
+    else
+        Texto.Text = "Teleport Gun"
+    end
+    Texto.TextColor3 = Color3.fromRGB(245, 245, 245)
+    Texto.Font = Enum.Font.GothamBold
+    Texto.TextSize = 13
+    Texto.Parent = Btn
+    currentGrabTextRef = Texto
+
+    task.spawn(function()
+        while GrabButtonGui and GrabButtonGui.Parent and GrabButtonGui.Enabled and Btn and Texto and currentGrabStrokeRef do
+            if Texto.Text ~= "Not Gun" and Texto.Text ~= "Grabbed!" and Texto.Text ~= "Teleported!" then
+                local gunDrop = GetGunDrop()
+                if gunDrop then
+                    currentGrabStrokeRef.Color = Color3.fromRGB(60, 220, 100)
+                else
+                    currentGrabStrokeRef.Color = Color3.fromRGB(39, 40, 48)
+                end
+            end
+            task.wait(0.35)
+        end
+    end)
+
+    local dragStart, startPos
+    Btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            isDraggingGrab = false
+            dragStart = input.Position
+            startPos = Btn.AbsolutePosition
+        end
+    end)
+
+    Btn.InputChanged:Connect(function(input)
+        if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) and dragStart then
+            local delta = input.Position - dragStart
+            if delta.Magnitude > 10 then
+                isDraggingGrab = true
+                Btn.Position = UDim2.new(
+                    0,
+                    startPos.X + delta.X + (Btn.AbsoluteSize.X / 2),
+                    0,
+                    startPos.Y + delta.Y + (Btn.AbsoluteSize.Y / 2)
+                )
+            end
+        end
+    end)
+
+    Btn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            if not isDraggingGrab then
+                TriggerGrabGun(Texto)
+            end
+            dragStart = nil
+            isDraggingGrab = false
+        end
+    end)
+
+    GrabButtonGui = GuiBtn
+end
+
+local function RemoveGrabButton()
+    if GrabButtonGui then
+        GrabButtonGui.Enabled = false
+    end
+end
+
+local function StartAutoGrabLoop()
+    if AutoGrabLoopRunning then
+        return
+    end
+    AutoGrabLoopRunning = true
+
+    task.spawn(function()
+        while toggleGrabAtivo and modoExecucaoGrabAtual == "Auto Grab" do
+            local gunDrop = GetGunDrop()
+            if gunDrop and not GrabPressed then
+                TriggerGrabGun(currentGrabTextRef)
+                task.wait(0.35)
+            else
+                task.wait(0.2)
+            end
+        end
+        AutoGrabLoopRunning = false
+    end)
+end
+
+local function AtualizarModoGrabGun()
+    if not toggleGrabAtivo then
+        RemoveGrabButton()
+        return
+    end
+
+    if modoExecucaoGrabAtual == "Button Grab" then
+        CreateGrabButton()
+    elseif modoExecucaoGrabAtual == "Auto Grab" then
+        RemoveGrabButton()
+        StartAutoGrabLoop()
+    end
+end
+
+-- Interface da seção "Grab gun" na aba Sheriff
+pcall(function()
+    if not Tabs or not Tabs.Sheriff then
+        return
+    end
+
+    local GrabGunSection = Tabs.Sheriff:Section({
+        Title = "Grab gun",
+        Desc = "Escolha entre Grab ou Teleport e entre Button Grab ou Auto Grab.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if not GrabGunSection then
+        return
+    end
+
+    GrabGunSection:Dropdown({
+        Title = "Grab Mode",
+        Desc = "Grab puxa a arma até você; Teleport leva você até a arma e volta.",
+        Values = { "Grab", "Teleport" },
+        Value = modoGrabAtual,
+        Callback = function(Value)
+            modoGrabAtual = Value
+            AtualizarTextoPadraoBotaoGrab()
+        end,
+    })
+
+    GrabGunSection:Dropdown({
+        Title = "Execution Mode",
+        Desc = "Escolha entre Button Grab (botão flutuante) ou Auto Grab (automático).",
+        Values = { "Button Grab", "Auto Grab" },
+        Value = modoExecucaoGrabAtual,
+        Callback = function(Value)
+            modoExecucaoGrabAtual = Value
+            AtualizarModoGrabGun()
+        end,
+    })
+
+    GrabGunSection:Toggle({
+        Title = "Enable Grab Gun",
+        Desc = "Liga o Auto Grab ou exibe o botão flutuante na tela.",
+        Value = false,
+        Callback = function(Value)
+            toggleGrabAtivo = Value
+            AtualizarModoGrabGun()
+
+            if Value then
+                Notify("Sheriff", "Grab gun ativado (" .. modoExecucaoGrabAtual .. " • " .. modoGrabAtual .. ")!", "check")
+            else
+                Notify("Sheriff", "Grab gun desativado!", "info")
+            end
+        end,
+    })
+end)
+
 --==============================================================--
 -- 12. SISTEMA DE CARGOS COMPARTILHADO (MM2)
 --==============================================================--
