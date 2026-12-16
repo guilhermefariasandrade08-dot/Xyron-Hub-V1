@@ -66,7 +66,7 @@ local SIDEBAR_WIDTH = 158
 local ButtonScale = 1
 local NotificationDuration = 4
 
-local NotificationsEnabled = true
+local NotificationsEnabled = false
 local ErrorNotifications = true
 local PlayerNotifications = false
 
@@ -81,7 +81,7 @@ local SessionStart = os.clock()
 local PendingWindowScale = 1
 local ScaleChangePending = false
 
-local FloatingButtonTheme = "Dark"
+local FloatingButtonTheme = "Blue"
 
 
 --==================================================
@@ -110,7 +110,7 @@ local BackgroundImages = {
     ["Image 5"] = "rbxassetid://95753350199160",
 }
 
-local SelectedBackground = "Xyron Hub"
+local SelectedBackground = "None"
 
 
 --==================================================
@@ -200,7 +200,7 @@ local Window = WindUI:CreateWindow({
 
     SideBarWidth = SIDEBAR_WIDTH,
 
-    Theme = "Dark",
+    Theme = "Blue",
     Transparent = true,
 
     Background = BackgroundImages[SelectedBackground],
@@ -230,7 +230,7 @@ local Window = WindUI:CreateWindow({
         StrokeThickness = 2,
 
         Color = ColorSequence.new(
-            FloatingButtonColors.Dark,
+            FloatingButtonColors.Blue,
             BLACK
         ),
     },
@@ -454,7 +454,7 @@ local function Notify(title, content, icon)
     })
 end
 
-local function SetControlLocked(control, locked)
+local function SetControlLocked(control, locked, lockText)
 
     if not control then
         return
@@ -463,7 +463,7 @@ local function SetControlLocked(control, locked)
     pcall(function()
 
         if locked then
-            control:Lock()
+            control:Lock(lockText or "Ligue a função base")
         else
             control:Unlock()
         end
@@ -474,7 +474,7 @@ end
 local function UpdateNotificationControls()
 
     for _, control in ipairs(NotificationControls) do
-        SetControlLocked(control, not NotificationsEnabled)
+        SetControlLocked(control, not NotificationsEnabled, "Ligue a função base")
     end
 end
 
@@ -515,7 +515,7 @@ local function ApplyBackgroundImage(imageName)
 
         if ThemeDropdown then
 
-            SetControlLocked(ThemeDropdown, true)
+            SetControlLocked(ThemeDropdown, true, "Background Active")
 
             if not UpdatingThemeDropdown then
 
@@ -864,6 +864,17 @@ ServerInfo:Paragraph({
     Desc = game.JobId ~= "" and game.JobId or "Unavailable",
 })
 
+local PlayerControl = ServerInfo:Toggle({
+    Title = "Player Notifications",
+    Desc = "Notifica quando alguém entra ou sai.",
+
+    Value = false,
+
+    Callback = function(value)
+        PlayerNotifications = value
+    end,
+})
+
 
 --==================================================
 -- INFORMATION TAB: PERFORMANCE
@@ -910,6 +921,17 @@ ConsoleSection = Tabs.Informations:Section({
     Opened = true,
 })
 
+local ErrorControl = ConsoleSection:Toggle({
+    Title = "Error Notifications",
+    Desc = "Notifica quando aparece um erro no console.",
+
+    Value = true,
+
+    Callback = function(value)
+        ErrorNotifications = value
+    end,
+})
+
 EmptyConsole = ConsoleSection:Paragraph({
     Title = "Console Empty",
     Desc = "Aguardando mensagens...",
@@ -924,15 +946,15 @@ end)
 --==============================================================--
 
 local HighlightESPConfig = {
-    Active = false,
-    Target = "My ESP player", -- "My ESP player" ou "No my ESP player"
+    Active = true,
+    Target = "No my ESP player", -- "My ESP player" ou "No my ESP player"
     Mode = "Highlight", -- "Highlight" ou "Outline"
     FillTransparency = 0.5,
 }
 
 local NameESPConfig = {
     Active = false,
-    Mode = "Simple", -- "Simple" ou "Customized"
+    Mode = "Customized", -- "Simple" ou "Customized"
     IncludeSelf = false,
 }
 
@@ -1371,7 +1393,7 @@ if Tabs and Tabs.ESP then
             HighlightSection:Toggle({
                 Title = "Enable ESP",
                 Desc = "Liga ou desliga o Highlight / Outline ESP.",
-                Value = false,
+                Value = HighlightESPConfig.Active,
                 Callback = function(Value)
                     HighlightESPConfig.Active = Value
                     if not Value then
@@ -1496,6 +1518,36 @@ local function ObterPontoOrigem(viewportSize)
     end
 end
 
+local function ObterPosicaoAlvoTrace(char, hrp)
+    if not char or not hrp then return nil end
+
+    if TracesConfig.Origin == "Em cima" then
+        local head = char:FindFirstChild("Head")
+        if head and head:IsA("BasePart") then
+            return head.Position + Vector3.new(0, head.Size.Y * 0.35, 0)
+        end
+        return hrp.Position + Vector3.new(0, 2.2, 0)
+
+    elseif TracesConfig.Origin == "Centro" then
+        local chest = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+        if chest and chest:IsA("BasePart") then
+            return chest.Position
+        end
+        return hrp.Position + Vector3.new(0, 0.5, 0)
+
+    else
+        local foot = char:FindFirstChild("LeftFoot")
+            or char:FindFirstChild("RightFoot")
+            or char:FindFirstChild("Left Leg")
+            or char:FindFirstChild("Right Leg")
+
+        if foot and foot:IsA("BasePart") then
+            return Vector3.new(hrp.Position.X, foot.Position.Y - (foot.Size.Y * 0.5), hrp.Position.Z)
+        end
+        return hrp.Position - Vector3.new(0, 2.8, 0)
+    end
+end
+
 RunService.RenderStepped:Connect(function()
     if not TracesConfig.Active then
         LimparTraces()
@@ -1524,7 +1576,8 @@ RunService.RenderStepped:Connect(function()
             local hrp = char:FindFirstChild("HumanoidRootPart")
 
             if hum and hum.Health > 0 and hrp then
-                local screenPos, _ = cam:WorldToViewportPoint(hrp.Position)
+                local alvoWorldPos = ObterPosicaoAlvoTrace(char, hrp)
+                local screenPos, _ = cam:WorldToViewportPoint(alvoWorldPos)
                 if screenPos.Z > 0 then
                     local destino = Vector2.new(screenPos.X, screenPos.Y)
                     local delta = destino - origem
@@ -1634,11 +1687,11 @@ end
 
 local CONFIG_FARM = {
     Active = false,
-    Speed = 22,
+    Speed = 20,
     MaxDistance = 500,
     MurdererDangerRadius = 25,
-    Posture = "Standing",
-    FullDestination = "Lobby",
+    Posture = "Lying",
+    FullDestination = "Map",
 }
 
 local LOBBY_SAFE_POS = Vector3.new(13.43, 504.82, -10.03)
@@ -2032,8 +2085,8 @@ end)
 -- 🔪 AUTO KILL ALL (MURDERER + FULL BAG)
 -- ==================================
 
-KillAllAoEncher = KillAllAoEncher or false
-local TempoKillAll = 0.3
+KillAllAoEncher = true
+local TempoKillAll = 0.6
 local JaDisparouNestaRodada = false
 
 local function EquiparFaca()
@@ -2109,8 +2162,8 @@ end)
 -- ==================================
 -- 🔄 AUTO RESET ON FULL BAG
 -- ==================================
-AutoResetAoEncher = AutoResetAoEncher or false
-local TempoAteReset = 3.0
+AutoResetAoEncher = true
+local TempoAteReset = 10
 local JaResetouNestaRodada = false
 local AssassinoFoiVistoNestaRodada = false
 local AssassinoMorreuNestaRodada = false
@@ -2169,7 +2222,7 @@ task.spawn(function()
         if AutoResetAoEncher and not JaResetouNestaRodada and prontoParaContar then
             JaResetouNestaRodada = true
 
-            local espera = math.max(0, tonumber(TempoAteReset) or 3.0)
+            local espera = math.max(0, tonumber(TempoAteReset) or 10)
             local inicio = os.clock()
 
             while (os.clock() - inicio) < espera do
@@ -2211,9 +2264,9 @@ end)
 -- ==================================
 -- 🎯 AUTO SHOOT + INVISIBILITY
 -- ==================================
-AutoShootAtivo = false
+AutoShootAtivo = true
 InvisivelAtivo = InvisivelAtivo or false
-local TempoAteTeleportarAtirar = 3.0
+local TempoAteTeleportarAtirar = 2
 local ExecutandoShoot = false
 local PRECISAO_FIXA = 50
 local ESPERA_ANTES_DE_ATIRAR = 1.0
@@ -2312,7 +2365,7 @@ local function IniciarSequenciaShoot()
 
     ExecutandoShoot = true
 
-    local espera = math.max(0, tonumber(TempoAteTeleportarAtirar) or 3.0)
+    local espera = math.max(0, tonumber(TempoAteTeleportarAtirar) or 2)
     local inicioEspera = os.clock()
     while (os.clock() - inicioEspera) < espera do
         if not AutoShootAtivo or not InGame() then
@@ -2580,7 +2633,7 @@ FarmSection:Dropdown({
     Title = "Full Bag Destination",
     Desc = "Para onde ir ao terminar as moedas.",
     Values = { "Map", "Lobby", "Above Lobby", "Platform" },
-    Value = "Lobby",
+    Value = CONFIG_FARM.FullDestination,
     Callback = function(Value)
         CONFIG_FARM.FullDestination = Value
     end,
@@ -2590,7 +2643,7 @@ FarmSection:Dropdown({
     Title = "Farming Posture",
     Desc = "Como o personagem vai até a moeda.",
     Values = { "Standing", "Lying" },
-    Value = "Standing",
+    Value = CONFIG_FARM.Posture,
     Callback = function(Value)
         CONFIG_FARM.Posture = Value
     end,
@@ -2600,7 +2653,7 @@ FarmSection:Slider({
     Title = "Farm Speed",
     Desc = "Velocidade de movimento.",
     Step = 1,
-    Value = { Min = 16, Max = 25, Default = 22 },
+    Value = { Min = 16, Max = 25, Default = CONFIG_FARM.Speed },
     IsTooltip = true,
     IsTextbox = true,
     Callback = function(Value)
@@ -2619,7 +2672,7 @@ local FarmSettings = Tabs.AutoFarm:Section({
 FarmSettings:Toggle({
     Title = "Kill All on Full Bag",
     Desc = "Quando a bolsa encher e você for o Assassino, espera o tempo escolhido e executa o Kill All.",
-    Value = false,
+    Value = KillAllAoEncher,
     Callback = function(Value)
         KillAllAoEncher = Value
         if Value then
@@ -2635,7 +2688,7 @@ FarmSettings:Input({
     Title = "Kill All Delay",
     Desc = "Tempo em segundos que ele espera após confirmar a bolsa cheia e a faca antes de atacar.",
     Value = tostring(TempoKillAll),
-    Placeholder = "Ex: 0.3",
+    Placeholder = "Ex: 0.6",
     Numeric = true,
     Finished = true,
     Callback = function(Value)
@@ -2649,7 +2702,7 @@ FarmSettings:Input({
 FarmSettings:Toggle({
     Title = "Auto Shoot on Full Bag",
     Desc = "Espera no destino, vai com Lerp até o assassino invisível, aguarda 1s e atira, voltando ao matar.",
-    Value = false,
+    Value = AutoShootAtivo,
     Callback = function(Value)
         AutoShootAtivo = Value
         if Value then
@@ -2666,7 +2719,7 @@ FarmSettings:Input({
     Title = "Shoot Teleport Delay",
     Desc = "Tempo em segundos que ele espera após chegar no destino antes de ir até o assassino.",
     Value = tostring(TempoAteTeleportarAtirar),
-    Placeholder = "Ex: 3.0",
+    Placeholder = "Ex: 2",
     Numeric = true,
     Finished = true,
     Callback = function(Value)
@@ -2680,7 +2733,7 @@ FarmSettings:Input({
 FarmSettings:Toggle({
     Title = "Auto Reset on Full Bag",
     Desc = "Reseta após ir ao destino e esperar o tempo (não reseta se o assassino morrer na rodada, se tiver arma com Auto Shoot ou ao fim da partida).",
-    Value = false,
+    Value = AutoResetAoEncher,
     Callback = function(Value)
         AutoResetAoEncher = Value
         if Value then
@@ -2696,7 +2749,7 @@ FarmSettings:Input({
     Title = "Reset Delay",
     Desc = "Tempo em segundos que ele espera após chegar no destino antes de resetar.",
     Value = tostring(TempoAteReset),
-    Placeholder = "Ex: 3.0",
+    Placeholder = "Ex: 10",
     Numeric = true,
     Finished = true,
     Callback = function(Value)
@@ -2712,15 +2765,15 @@ FarmSettings:Input({
 -- PLAYER MOVEMENT SYSTEM
 -- =========================================================================
 
-local SpeedEnabled = false
+local SpeedEnabled = true
 local JumpEnabled = false
 
-local SpeedValue = 16
+local SpeedValue = 20
 local JumpValue = 50
 
-_G.SpeedNoPulo = false
-local VelocidadeNoPulo = 25  
-local VelocidadePadrao = 16   
+_G.SpeedNoPulo = true
+local VelocidadeNoPulo = 120
+local VelocidadePadrao = 16
 
 local function GetHumanoid()
     local Character = LocalPlayer.Character
@@ -2875,7 +2928,7 @@ end)
 -- INFINITE JUMP SYSTEM
 --==================================================
 
-local InfiniteJumpEnabled = false
+local InfiniteJumpEnabled = true
 
 UserInputService.JumpRequest:Connect(function()
     if not InfiniteJumpEnabled then return end
@@ -2910,7 +2963,7 @@ end)
 -- =========================================================================
 -- 🛡️ ANTI-FLING AND WALK FLING VARIABLES
 -- =========================================================================
-_G.AntiFling = false
+_G.AntiFling = true
 _G.WalkFlingAtivo = false
 
 local FlingPower = 10000
@@ -3776,7 +3829,7 @@ local MovementSection = Tabs.Player:Section({
 MovementSection:Toggle({
     Title = "Speed",
     Desc = "Ativa ou desativa o aumento de velocidade.",
-    Value = false,
+    Value = SpeedEnabled,
     Callback = function(Value)
         SpeedEnabled = Value
         UpdateMovement()
@@ -3790,7 +3843,7 @@ MovementSection:Slider({
     Value = {
         Min = 16,
         Max = 70,
-        Default = 16,
+        Default = SpeedValue,
     },
     IsTooltip = true,
     IsTextbox = true,
@@ -3806,7 +3859,7 @@ MovementSection:Slider({
 MovementSection:Toggle({
     Title = "Jump Power",
     Desc = "Ativa ou desativa o aumento do salto.",
-    Value = false,
+    Value = JumpEnabled,
     Callback = function(Value)
         JumpEnabled = Value
         UpdateMovement()
@@ -3820,7 +3873,7 @@ MovementSection:Slider({
     Value = {
         Min = 50,
         Max = 150,
-        Default = 50,
+        Default = JumpValue,
     },
     IsTooltip = true,
     IsTextbox = true,
@@ -3873,7 +3926,7 @@ ExtrasSection:Slider({
 ExtrasSection:Toggle({
     Title = "Speed Glitch",
     Desc = "Muda a velocidade enquanto você estiver pulando/no ar.",
-    Value = false,
+    Value = _G.SpeedNoPulo,
 
     Callback = function(Ativado)
         _G.SpeedNoPulo = Ativado
@@ -3897,7 +3950,7 @@ ExtrasSection:Slider({
     Value = {
         Min = 16,
         Max = 150,
-        Default = 25,
+        Default = VelocidadeNoPulo,
     },
 
     IsTooltip = true,
@@ -3911,7 +3964,7 @@ ExtrasSection:Slider({
 ExtrasSection:Toggle({
     Title = "Infinite Jump",
     Desc = "Permite pular novamente mesmo estando no ar.",
-    Value = false,
+    Value = InfiniteJumpEnabled,
     Callback = function(Value)
         InfiniteJumpEnabled = Value
     end
@@ -3943,7 +3996,7 @@ ExtrasSection:Toggle({
 ExtrasSection:Toggle({
     Title = "Anti-Fling",
     Desc = "Impede que outros jogadores te joguem longe travando as colisões deles.",
-    Value = false,
+    Value = _G.AntiFling,
 
     Callback = function(Ativado)
         _G.AntiFling = Ativado
@@ -4163,14 +4216,14 @@ local PlayerDropdown = FlingSection:Dropdown({
 })
 
 FlingSection:Button({
-    Title = "🟢 START FLING",
+    Title = "Start Fling",
     Desc = "Inicia o fling no jogador selecionado.",
     Icon = "play",
     Callback = StartFling,
 })
 
 FlingSection:Button({
-    Title = "🔴 STOP FLING",
+    Title = "Stop Fling",
     Desc = "Para o fling e retorna à posição.",
     Icon = "square",
     Callback = StopFling,
@@ -4214,136 +4267,136 @@ local function AtualizarEstadoDosBotoes()
     
     if not FlingPorCargo_Ativo then
         if VoceEhAssassino then
-            ToggleAssassinoRole:Lock("VOCÊ É ELE")
+            ToggleAssassinoRole:Lock("YOU ARE IT")
             ToggleAssassinoRole:SetDesc("Você é o Assassino! Não pode flingar a si mesmo")
         elseif TemAssassino then
             ToggleAssassinoRole:Unlock()
             ToggleAssassinoRole:SetDesc("Ativa fling no Assassino")
         else
-            ToggleAssassinoRole:Lock("NÃO ENCONTRADO")
+            ToggleAssassinoRole:Lock("NOT FOUND")
             ToggleAssassinoRole:SetDesc("Assassino não está no jogo")
         end
         
         if VoceEhSheriff then
-            ToggleSheriffRole:Lock("VOCÊ É ELE")
+            ToggleSheriffRole:Lock("YOU ARE IT")
             ToggleSheriffRole:SetDesc("Você é o Sheriff! Não pode flingar a si mesmo")
         elseif TemSheriff then
             ToggleSheriffRole:Unlock()
             ToggleSheriffRole:SetDesc("Ativa fling no Sheriff")
         else
-            ToggleSheriffRole:Lock("NÃO ENCONTRADO")
+            ToggleSheriffRole:Lock("NOT FOUND")
             ToggleSheriffRole:SetDesc("Sheriff não está no jogo")
         end
         
         if VoceEhHeroi then
-            ToggleHeroiRole:Lock("VOCÊ É ELE")
+            ToggleHeroiRole:Lock("YOU ARE IT")
             ToggleHeroiRole:SetDesc("Você é o Herói! Não pode flingar a si mesmo")
         elseif TemHeroi then
             ToggleHeroiRole:Unlock()
             ToggleHeroiRole:SetDesc("Ativa fling no Herói")
         else
-            ToggleHeroiRole:Lock("NÃO ENCONTRADO")
+            ToggleHeroiRole:Lock("NOT FOUND")
             ToggleHeroiRole:SetDesc("Herói não está no jogo")
         end
     else
         if FlingPorCargo_CargoAlvo == "Murderer" then
-            ToggleSheriffRole:Lock("OCUPADO")
+            ToggleSheriffRole:Lock("BUSY")
             ToggleSheriffRole:SetDesc("Desative o Assassino primeiro")
-            ToggleHeroiRole:Lock("OCUPADO")
+            ToggleHeroiRole:Lock("BUSY")
             ToggleHeroiRole:SetDesc("Desative o Assassino primeiro")
         elseif FlingPorCargo_CargoAlvo == "Sheriff" then
-            ToggleAssassinoRole:Lock("OCUPADO")
+            ToggleAssassinoRole:Lock("BUSY")
             ToggleAssassinoRole:SetDesc("Desative o Sheriff primeiro")
-            ToggleHeroiRole:Lock("OCUPADO")
+            ToggleHeroiRole:Lock("BUSY")
             ToggleHeroiRole:SetDesc("Desative o Sheriff primeiro")
         elseif FlingPorCargo_CargoAlvo == "Hero" then
-            ToggleAssassinoRole:Lock("OCUPADO")
+            ToggleAssassinoRole:Lock("BUSY")
             ToggleAssassinoRole:SetDesc("Desative o Herói primeiro")
-            ToggleSheriffRole:Lock("OCUPADO")
+            ToggleSheriffRole:Lock("BUSY")
             ToggleSheriffRole:SetDesc("Desative o Herói primeiro")
         end
     end
 end
 
 ToggleAssassinoRole = FlingRoleSection:Toggle({
-    Title = "🔴 Murderer",
+    Title = "Murderer",
     Desc = "Verificando...",
     Locked = true,
-    LockedTitle = "CARREGANDO",
+    LockedTitle = "Loading",
     Value = false,
     Callback = function(Ativado)
         if Ativado then
             if SeuCargoFling("Murderer") then
-                Notify("Fling", "Você é o Assassino! ❌", "alert-circle")
+                Notify("Fling", "You are the Murderer!", "alert-circle")
                 return false
             end
             if not CargoExisteFling("Murderer") then
-                Notify("Fling", "Assassino não está no jogo! ❌", "alert-circle")
+                Notify("Fling", "Murderer not in game!", "alert-circle")
                 return false
             end
             FlingPorCargo_CargoAlvo = "Murderer"
             FlingPorCargo_Ativo = true
-            Notify("Fling", "✅ Fling ATIVADO no Assassino 🔴", "check")
+            Notify("Fling", "Fling enabled on Murderer!", "check")
         else
             FlingPorCargo_Ativo = false
             FlingPorCargo_CargoAlvo = nil
-            Notify("Fling", "✅ Fling DESATIVADO — voltando...", "check")
+            Notify("Fling", "Fling disabled, returning...", "check")
         end
         AtualizarEstadoDosBotoes()
     end,
 })
 
 ToggleSheriffRole = FlingRoleSection:Toggle({
-    Title = "🔵 Sheriff",
+    Title = "Sheriff",
     Desc = "Verificando...",
     Locked = true,
-    LockedTitle = "CARREGANDO",
+    LockedTitle = "Loading",
     Value = false,
     Callback = function(Ativado)
         if Ativado then
             if SeuCargoFling("Sheriff") then
-                Notify("Fling", "Você é o Sheriff! ❌", "alert-circle")
+                Notify("Fling", "You are the Sheriff!", "alert-circle")
                 return false
             end
             if not CargoExisteFling("Sheriff") then
-                Notify("Fling", "Sheriff não está no jogo! ❌", "alert-circle")
+                Notify("Fling", "Sheriff not in game!", "alert-circle")
                 return false
             end
             FlingPorCargo_CargoAlvo = "Sheriff"
             FlingPorCargo_Ativo = true
-            Notify("Fling", "✅ Fling ATIVADO no Sheriff 🔵", "check")
+            Notify("Fling", "Fling enabled on Sheriff!", "check")
         else
             FlingPorCargo_Ativo = false
             FlingPorCargo_CargoAlvo = nil
-            Notify("Fling", "✅ Fling DESATIVADO — voltando...", "check")
+            Notify("Fling", "Fling disabled, returning...", "check")
         end
         AtualizarEstadoDosBotoes()
     end,
 })
 
 ToggleHeroiRole = FlingRoleSection:Toggle({
-    Title = "🟡 Hero",
+    Title = "Hero",
     Desc = "Verificando...",
     Locked = true,
-    LockedTitle = "CARREGANDO",
+    LockedTitle = "Loading",
     Value = false,
     Callback = function(Ativado)
         if Ativado then
             if SeuCargoFling("Hero") then
-                Notify("Fling", "Você é o Herói! ❌", "alert-circle")
+                Notify("Fling", "You are the Hero!", "alert-circle")
                 return false
             end
             if not CargoExisteFling("Hero") then
-                Notify("Fling", "Herói não está no jogo! ❌", "alert-circle")
+                Notify("Fling", "Hero not in game!", "alert-circle")
                 return false
             end
             FlingPorCargo_CargoAlvo = "Hero"
             FlingPorCargo_Ativo = true
-            Notify("Fling", "✅ Fling ATIVADO no Herói 🟡", "check")
+            Notify("Fling", "Fling enabled on Hero!", "check")
         else
             FlingPorCargo_Ativo = false
             FlingPorCargo_CargoAlvo = nil
-            Notify("Fling", "✅ Fling DESATIVADO — voltando...", "check")
+            Notify("Fling", "Fling disabled, returning...", "check")
         end
         AtualizarEstadoDosBotoes()
     end,
@@ -4482,7 +4535,7 @@ ThemeDropdown = Appearance:Dropdown({
         "White",
     },
 
-    Value = "Dark",
+    Value = "Blue",
 
     Callback = function(value)
 
@@ -4551,7 +4604,7 @@ if SelectedBackground ~= "None" then
         WindUI:SetTheme("Dark")
     end)
 
-    SetControlLocked(ThemeDropdown, true)
+    SetControlLocked(ThemeDropdown, true, "Background Active")
     ApplyBackgroundTransparency()
 
 end
@@ -4568,7 +4621,7 @@ local FloatingButtonThemeDropdown = ButtonSettings:Dropdown({
         "Green",
     },
 
-    Value = "Dark",
+    Value = FloatingButtonTheme,
 
     Callback = function(value)
 
@@ -4618,7 +4671,7 @@ local MasterNotificationToggle = NotificationSettings:Toggle({
     Title = "Enable Notifications",
     Desc = "Ativa ou desativa todos os avisos.",
 
-    Value = true,
+    Value = NotificationsEnabled,
 
     Callback = function(value)
 
@@ -4645,28 +4698,6 @@ local DurationControl = NotificationSettings:Slider({
 
     Callback = function(value)
         NotificationDuration = value
-    end,
-})
-
-local ErrorControl = NotificationSettings:Toggle({
-    Title = "Error Notifications",
-    Desc = "Notifica quando aparece um erro no console.",
-
-    Value = true,
-
-    Callback = function(value)
-        ErrorNotifications = value
-    end,
-})
-
-local PlayerControl = NotificationSettings:Toggle({
-    Title = "Player Notifications",
-    Desc = "Notifica quando alguém entra ou sai.",
-
-    Value = false,
-
-    Callback = function(value)
-        PlayerNotifications = value
     end,
 })
 
