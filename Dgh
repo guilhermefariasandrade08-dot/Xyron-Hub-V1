@@ -854,7 +854,7 @@ local okMain, errMain = pcall(function()
     end)
 
     -- =========================================================================
-    -- 🔫 SHERIFF SYSTEM — GRAB & TELEPORT GUN (BUTTON + AUTO)
+    -- 🔫 SHERIFF SYSTEM — GRAB & TELEPORT GUN (BUTTON + AUTO + SIZE SLIDER)
     -- =========================================================================
 
     XyronStep("Sheriff System (Grab Gun)")
@@ -866,8 +866,11 @@ local okMain, errMain = pcall(function()
     local toggleGrabAtivo = false
 
     local tamanhoGrabBase = 110
+    local tamanhoGrabAtual = 110
     local GrabPressed = false
     local isDraggingGrab = false
+    local statusBotaoGrab = "Normal" -- "Normal" | "NotDrop" | "Feedback"
+
     local GrabButtonGui = nil
     local currentGrabBtnRef = nil
     local currentGrabCornerRef = nil
@@ -875,13 +878,43 @@ local okMain, errMain = pcall(function()
     local currentGrabTextRef = nil
     local AutoGrabLoopRunning = false
 
-    local function AtualizarTextoPadraoBotaoGrab()
+    local corFundoNormalGrab = Color3.fromRGB(0, 0, 0)
+    local corBordaPadraoGrab = Color3.fromRGB(39, 40, 48)
+    local corBordaArmaNoChaoGrab = Color3.fromRGB(60, 220, 100)
+    local corFundoErroGrab = Color3.fromRGB(200, 35, 35)
+    local corBordaErroGrab = Color3.fromRGB(255, 65, 65)
+
+    local function ObterTextoModoGrab()
+        if modoGrabAtual == "Teleport" then
+            return "Teleport to Gun"
+        end
+        return "Grab Gun"
+    end
+
+    local function CalcularTamanhoBotaoGrab(valor)
+        local v = math.clamp(tonumber(valor) or 0, 0, 200)
+        local largura = math.round((v / 110) * 110)
+        local altura = math.round((v / 110) * 44)
+        return largura, altura, v
+    end
+
+    local function AplicarTamanhoBotaoGrab(valor)
+        local largura, altura, v = CalcularTamanhoBotaoGrab(valor)
+        tamanhoGrabAtual = v
+        tamanhoGrabBase = v
+
+        if currentGrabBtnRef and currentGrabBtnRef.Parent then
+            pcall(function()
+                currentGrabBtnRef.AnchorPoint = Vector2.new(0.5, 0.5)
+                currentGrabBtnRef.Size = UDim2.fromOffset(largura, altura)
+                currentGrabBtnRef.Visible = (largura > 0 and altura > 0)
+            end)
+        end
+
         if currentGrabTextRef and currentGrabTextRef.Parent then
-            if modoGrabAtual == "Grab" then
-                currentGrabTextRef.Text = "Grab Gun"
-            else
-                currentGrabTextRef.Text = "Teleport Gun"
-            end
+            pcall(function()
+                currentGrabTextRef.TextSize = math.clamp(math.round((v / 110) * 13), 1, 26)
+            end)
         end
     end
 
@@ -897,6 +930,20 @@ local okMain, errMain = pcall(function()
         return nil
     end
 
+    local function AtualizarTextoPadraoBotaoGrab()
+        statusBotaoGrab = "Normal"
+        if currentGrabTextRef and currentGrabTextRef.Parent then
+            currentGrabTextRef.Text = ObterTextoModoGrab()
+        end
+        if currentGrabBtnRef and currentGrabBtnRef.Parent then
+            currentGrabBtnRef.BackgroundColor3 = corFundoNormalGrab
+        end
+        if currentGrabStrokeRef and currentGrabStrokeRef.Parent then
+            local gunDrop = GetGunDrop()
+            currentGrabStrokeRef.Color = gunDrop and corBordaArmaNoChaoGrab or corBordaPadraoGrab
+        end
+    end
+
     local function TriggerGrabGun(TextoLabel)
         if GrabPressed then return end
 
@@ -906,31 +953,46 @@ local okMain, errMain = pcall(function()
 
         local gunDrop = GetGunDrop()
         if not gunDrop then
-            if TextoLabel and currentGrabBtnRef and currentGrabStrokeRef then
-                GrabPressed = true
-                TextoLabel.Text = "Not Gun"
-                currentGrabBtnRef.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-                currentGrabStrokeRef.Color = Color3.fromRGB(255, 60, 60)
+            GrabPressed = true
+            statusBotaoGrab = "Feedback"
 
-                task.delay(1, function()
-                    if TextoLabel and TextoLabel.Parent and currentGrabBtnRef and currentGrabStrokeRef then
-                        AtualizarTextoPadraoBotaoGrab()
-                        currentGrabBtnRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-                        currentGrabStrokeRef.Color = Color3.fromRGB(39, 40, 48)
-                    end
-                    GrabPressed = false
-                end)
+            if TextoLabel and TextoLabel.Parent then
+                TextoLabel.Text = ObterTextoModoGrab()
             end
+            if currentGrabBtnRef and currentGrabBtnRef.Parent then
+                currentGrabBtnRef.BackgroundColor3 = corFundoErroGrab
+            end
+            if currentGrabStrokeRef and currentGrabStrokeRef.Parent then
+                currentGrabStrokeRef.Color = corBordaErroGrab
+            end
+
+            task.delay(1, function()
+                if currentGrabBtnRef and currentGrabBtnRef.Parent then
+                    currentGrabBtnRef.BackgroundColor3 = corFundoNormalGrab
+                end
+                if currentGrabStrokeRef and currentGrabStrokeRef.Parent then
+                    currentGrabStrokeRef.Color = corBordaPadraoGrab
+                end
+                if TextoLabel and TextoLabel.Parent then
+                    TextoLabel.Text = "Not Drop Gun"
+                end
+                statusBotaoGrab = "NotDrop"
+                GrabPressed = false
+            end)
             return
         end
 
         GrabPressed = true
+        statusBotaoGrab = "Feedback"
+        if currentGrabBtnRef and currentGrabBtnRef.Parent then
+            currentGrabBtnRef.BackgroundColor3 = corFundoNormalGrab
+        end
 
         if modoGrabAtual == "Grab" then
             pcall(function()
                 gunDrop.CFrame = hrp.CFrame
             end)
-            if TextoLabel then TextoLabel.Text = "Grabbed!" end
+            if TextoLabel and TextoLabel.Parent then TextoLabel.Text = "Grabbed!" end
             task.delay(1, function()
                 if TextoLabel and TextoLabel.Parent then AtualizarTextoPadraoBotaoGrab() end
                 GrabPressed = false
@@ -948,12 +1010,13 @@ local okMain, errMain = pcall(function()
                     LocalPlayer.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
                 end)
             end
-            if TextoLabel then TextoLabel.Text = "Teleported!" end
+            if TextoLabel and TextoLabel.Parent then TextoLabel.Text = "Teleported!" end
             task.delay(1, function()
                 if TextoLabel and TextoLabel.Parent then AtualizarTextoPadraoBotaoGrab() end
                 GrabPressed = false
             end)
         else
+            statusBotaoGrab = "Normal"
             GrabPressed = false
         end
     end
@@ -965,6 +1028,7 @@ local okMain, errMain = pcall(function()
         end
         if GrabButtonGui and GrabButtonGui.Parent then
             GrabButtonGui.Enabled = true
+            AplicarTamanhoBotaoGrab(tamanhoGrabAtual)
             AtualizarTextoPadraoBotaoGrab()
             return
         end
@@ -975,11 +1039,14 @@ local okMain, errMain = pcall(function()
         GuiBtn.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
         GuiBtn.Parent = Sheriff_PlayerGui
 
+        local initW, initH = CalcularTamanhoBotaoGrab(tamanhoGrabAtual)
+
         local Btn = Instance.new("ImageButton")
         Btn.AnchorPoint = Vector2.new(0.5, 0.5)
         Btn.Position = UDim2.new(0.5, 0, 0.45, 0)
-        Btn.Size = UDim2.new(0, tamanhoGrabBase, 0, tamanhoGrabBase / 2.5)
-        Btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        Btn.Size = UDim2.fromOffset(initW, initH)
+        Btn.Visible = (initW > 0 and initH > 0)
+        Btn.BackgroundColor3 = corFundoNormalGrab
         Btn.BackgroundTransparency = 0.4
         Btn.AutoButtonColor = false
         Btn.BorderSizePixel = 0
@@ -992,7 +1059,7 @@ local okMain, errMain = pcall(function()
         currentGrabCornerRef = Corner
 
         local Borda = Instance.new("UIStroke")
-        Borda.Color = Color3.fromRGB(39, 40, 48)
+        Borda.Color = corBordaPadraoGrab
         Borda.Thickness = 1.5
         Borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         Borda.Parent = Btn
@@ -1002,22 +1069,21 @@ local okMain, errMain = pcall(function()
         Texto.Name = "GrabText"
         Texto.Size = UDim2.new(1, 0, 1, 0)
         Texto.BackgroundTransparency = 1
-        Texto.Text = (modoGrabAtual == "Grab") and "Grab Gun" or "Teleport Gun"
+        Texto.Text = ObterTextoModoGrab()
         Texto.TextColor3 = Color3.fromRGB(245, 245, 245)
         Texto.Font = Enum.Font.GothamBold
-        Texto.TextSize = 13
+        Texto.TextSize = math.clamp(math.round((tamanhoGrabAtual / 110) * 13), 1, 26)
         Texto.Parent = Btn
         currentGrabTextRef = Texto
 
         task.spawn(function()
             while GrabButtonGui and GrabButtonGui.Parent and GrabButtonGui.Enabled and Btn and Texto and currentGrabStrokeRef do
-                if Texto.Text ~= "Not Gun" and Texto.Text ~= "Grabbed!" and Texto.Text ~= "Teleported!" then
-                    local gunDrop = GetGunDrop()
-                    if gunDrop then
-                        currentGrabStrokeRef.Color = Color3.fromRGB(60, 220, 100)
-                    else
-                        currentGrabStrokeRef.Color = Color3.fromRGB(39, 40, 48)
+                if statusBotaoGrab == "Normal" then
+                    if Texto.Text ~= ObterTextoModoGrab() then
+                        Texto.Text = ObterTextoModoGrab()
                     end
+                    local gunDrop = GetGunDrop()
+                    currentGrabStrokeRef.Color = gunDrop and corBordaArmaNoChaoGrab or corBordaPadraoGrab
                 end
                 task.wait(0.35)
             end
@@ -1033,7 +1099,7 @@ local okMain, errMain = pcall(function()
         end)
 
         Btn.InputChanged:Connect(function(input)
-            if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) and dragStart then
+            if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) and dragStart then
                 local delta = input.Position - dragStart
                 if delta.Magnitude > 10 then
                     isDraggingGrab = true
@@ -1153,6 +1219,26 @@ local okMain, errMain = pcall(function()
                     Notify("Sheriff", "Grab gun ativado (" .. modoExecucaoGrabAtual .. " • " .. modoGrabAtual .. ")!", "check")
                 else
                     Notify("Sheriff", "Grab gun desativado!", "info")
+                end
+            end,
+        })
+
+        GrabGunSection:Slider({
+            Title = "Button Size",
+            Desc = "Aumenta ou diminui o botão flutuante do centro (0 a 200).",
+            Step = 1,
+            Value = {
+                Min = 0,
+                Max = 200,
+                Default = tamanhoGrabAtual,
+            },
+            IsTooltip = true,
+            IsTextbox = true,
+            Callback = function(Value)
+                local escolhido = ExtrairValorDropdown(Value)
+                local num = tonumber(escolhido)
+                if num ~= nil then
+                    AplicarTamanhoBotaoGrab(num)
                 end
             end,
         })
@@ -2102,7 +2188,7 @@ local okMain, errMain = pcall(function()
             local isBagFull = CheckBagFullText()
             local currentCoinContainer = workspace:FindFirstChild("CoinContainer", true)
             if currentCoinContainer ~= cachedCoinContainer then
-                cachedCoinContainer = currentContainer
+                cachedCoinContainer = currentCoinContainer
                 StoppedUntilNewRound = false
                 bagFullByEvent = false
                 BolsaCheia = false
