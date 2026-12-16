@@ -1434,6 +1434,208 @@ if Tabs and Tabs.ESP then
     end
 end
 
+--==============================================================--
+-- SISTEMA DE TRACES (LINHAS NA TELA)
+--==============================================================--
+
+local TracesConfig = {
+    Active = false,
+    Origin = "Embaixo", -- "Em cima", "Centro" ou "Embaixo"
+    Thickness = 2,
+}
+
+local TracesGui = nil
+local TracesPool = {}
+
+local function GarantirTracesGui()
+    if TracesGui and TracesGui.Parent then
+        return TracesGui
+    end
+
+    local playerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+    if not playerGui then return nil end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "XyronHub_TracesGui"
+    gui.IgnoreGuiInset = true
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 50
+    gui.Parent = playerGui
+
+    TracesGui = gui
+    return gui
+end
+
+local function LimparTraces()
+    for playerObj, lineFrame in pairs(TracesPool) do
+        if lineFrame then
+            pcall(function()
+                lineFrame:Destroy()
+            end)
+        end
+        TracesPool[playerObj] = nil
+    end
+end
+
+local function ObterLinhaTrace(playerObj)
+    local gui = GarantirTracesGui()
+    if not gui then return nil end
+
+    local line = TracesPool[playerObj]
+    if not line or not line.Parent then
+        line = Instance.new("Frame")
+        line.Name = "Trace_" .. playerObj.Name
+        line.AnchorPoint = Vector2.new(0.5, 0.5)
+        line.BorderSizePixel = 0
+        line.BackgroundTransparency = 0.15
+        line.Parent = gui
+        TracesPool[playerObj] = line
+    end
+
+    return line
+end
+
+local function ObterPontoOrigem(viewportSize)
+    if TracesConfig.Origin == "Em cima" then
+        return Vector2.new(viewportSize.X * 0.5, 0)
+    elseif TracesConfig.Origin == "Centro" then
+        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
+    else
+        return Vector2.new(viewportSize.X * 0.5, viewportSize.Y)
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if not TracesConfig.Active then
+        LimparTraces()
+        return
+    end
+
+    PegarCargos()
+
+    local cam = workspace.CurrentCamera
+    if not cam then
+        LimparTraces()
+        return
+    end
+
+    local gui = GarantirTracesGui()
+    if not gui then return end
+
+    local origem = ObterPontoOrigem(cam.ViewportSize)
+    local espessura = math.clamp(tonumber(TracesConfig.Thickness) or 2, 1, 10)
+    local ativosNoFrame = {}
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local char = p.Character
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+
+            if hum and hum.Health > 0 and hrp then
+                local screenPos, _ = cam:WorldToViewportPoint(hrp.Position)
+                if screenPos.Z > 0 then
+                    local destino = Vector2.new(screenPos.X, screenPos.Y)
+                    local delta = destino - origem
+                    local distancia = delta.Magnitude
+
+                    if distancia > 1 then
+                        local line = ObterLinhaTrace(p)
+                        if line then
+                            local angulo = math.deg(math.atan2(delta.Y, delta.X))
+                            line.Size = UDim2.fromOffset(distancia, espessura)
+                            line.Position = UDim2.fromOffset(
+                                (origem.X + destino.X) * 0.5,
+                                (origem.Y + destino.Y) * 0.5
+                            )
+                            line.Rotation = angulo
+                            line.BackgroundColor3 = ObterCargosMurdererMystery(p.Name)
+                            line.Visible = true
+                            ativosNoFrame[p] = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for playerObj, lineFrame in pairs(TracesPool) do
+        if not ativosNoFrame[playerObj] and lineFrame then
+            lineFrame.Visible = false
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if TracesPool[p] then
+        pcall(function()
+            TracesPool[p]:Destroy()
+        end)
+        TracesPool[p] = nil
+    end
+end)
+
+if Tabs and Tabs.ESP then
+    local TracesSection = Tabs.ESP:Section({
+        Title = "Traces",
+        Desc = "Linhas apontando para os jogadores na tela.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if TracesSection then
+        pcall(function()
+            TracesSection:Dropdown({
+                Title = "Trace Origin",
+                Desc = "Escolha de onde a linha sai na tela.",
+                Values = { "Em cima", "Centro", "Embaixo" },
+                Value = TracesConfig.Origin,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        TracesConfig.Origin = tostring(escolhido)
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            TracesSection:Slider({
+                Title = "Trace Thickness",
+                Desc = "Define a grossura da linha na tela.",
+                Step = 1,
+                Value = {
+                    Min = 1,
+                    Max = 8,
+                    Default = TracesConfig.Thickness,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    local num = tonumber(Value)
+                    if num then
+                        TracesConfig.Thickness = num
+                    end
+                end,
+            })
+        end)
+
+        pcall(function()
+            TracesSection:Toggle({
+                Title = "Enable Traces",
+                Desc = "Liga ou desliga os traces na tela.",
+                Value = false,
+                Callback = function(Value)
+                    TracesConfig.Active = Value
+                    if not Value then
+                        LimparTraces()
+                    end
+                end,
+            })
+        end)
+    end
+end
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
