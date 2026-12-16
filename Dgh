@@ -990,10 +990,30 @@ local function ObterCorCargo(nomeJogador)
     return CorBranca
 end
 
-
 --==============================================================--
 -- SISTEMA DE HIGHLIGHT / OUTLINE ESP
 --==============================================================--
+
+local HighlightTransparencySlider = nil
+
+local function AtualizarEstadoSliderHighlight()
+    if not HighlightTransparencySlider then return end
+
+    if HighlightESPConfig.Mode == "Outline" then
+        pcall(function()
+            HighlightTransparencySlider:Lock("Outline Mode")
+        end)
+        pcall(function()
+            if not HighlightTransparencySlider.Locked then
+                HighlightTransparencySlider:Lock()
+            end
+        end)
+    else
+        pcall(function()
+            HighlightTransparencySlider:Unlock()
+        end)
+    end
+end
 
 local function LimparHighlightESP()
     for espKey, hObj in pairs(HighlightESPList) do
@@ -1247,9 +1267,7 @@ end)
 -- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
 --==============================================================--
 
-pcall(function()
-    if not Tabs or not Tabs.ESP then return end
-
+if Tabs and Tabs.ESP then
     local HighlightSection = Tabs.ESP:Section({
         Title = "Highlight ESP",
         Desc = "Highlight = só preenchimento | Outline = só linha em volta.",
@@ -1259,54 +1277,73 @@ pcall(function()
     })
 
     if HighlightSection then
-        HighlightSection:Dropdown({
-            Title = "Target",
-            Desc = "Escolha entre My ESP player ou No my ESP player.",
-            Values = { "My ESP player", "No my ESP player" },
-            Value = HighlightESPConfig.Target,
-            Callback = function(Value)
-                HighlightESPConfig.Target = Value
-                LimparHighlightESP()
-            end,
-        })
+        pcall(function()
+            HighlightSection:Dropdown({
+                Title = "Target",
+                Desc = "Escolha entre My ESP player ou No my ESP player.",
+                Values = { "My ESP player", "No my ESP player" },
+                Value = HighlightESPConfig.Target,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        HighlightESPConfig.Target = tostring(escolhido)
+                        LimparHighlightESP()
+                    end
+                end,
+            })
+        end)
 
-        HighlightSection:Dropdown({
-            Title = "Mode",
-            Desc = "Escolha entre Highlight ou Outline.",
-            Values = { "Highlight", "Outline" },
-            Value = HighlightESPConfig.Mode,
-            Callback = function(Value)
-                HighlightESPConfig.Mode = Value
-            end,
-        })
+        pcall(function()
+            HighlightSection:Dropdown({
+                Title = "Mode",
+                Desc = "Escolha entre Highlight ou Outline.",
+                Values = { "Highlight", "Outline" },
+                Value = HighlightESPConfig.Mode,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        HighlightESPConfig.Mode = tostring(escolhido)
+                        AtualizarEstadoSliderHighlight()
+                    end
+                end,
+            })
+        end)
 
-        HighlightSection:Slider({
-            Title = "Highlight Transparency",
-            Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
-            Step = 0.05,
-            Value = {
-                Min = 0,
-                Max = 1,
-                Default = HighlightESPConfig.FillTransparency,
-            },
-            IsTooltip = true,
-            IsTextbox = true,
-            Callback = function(Value)
-                HighlightESPConfig.FillTransparency = Value
-            end,
-        })
+        pcall(function()
+            HighlightTransparencySlider = HighlightSection:Slider({
+                Title = "Highlight Transparency",
+                Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
+                Step = 0.05,
+                Value = {
+                    Min = 0,
+                    Max = 1,
+                    Default = HighlightESPConfig.FillTransparency,
+                },
+                Callback = function(Value)
+                    if HighlightESPConfig.Mode == "Outline" then return end
+                    local num = tonumber(Value)
+                    if num then
+                        HighlightESPConfig.FillTransparency = num
+                    end
+                end,
+            })
+        end)
 
-        HighlightSection:Toggle({
-            Title = "Enable ESP",
-            Desc = "Liga ou desliga o Highlight / Outline ESP.",
-            Value = false,
-            Callback = function(Value)
-                HighlightESPConfig.Active = Value
-                if not Value then
-                    LimparHighlightESP()
-                end
-            end,
-        })
+        AtualizarEstadoSliderHighlight()
+
+        pcall(function()
+            HighlightSection:Toggle({
+                Title = "Enable ESP",
+                Desc = "Liga ou desliga o Highlight / Outline ESP.",
+                Value = false,
+                Callback = function(Value)
+                    HighlightESPConfig.Active = Value
+                    if not Value then
+                        LimparHighlightESP()
+                    end
+                end,
+            })
+        end)
     end
 
     local NameSection = Tabs.ESP:Section({
@@ -1317,33 +1354,40 @@ pcall(function()
         Opened = true,
     })
 
-    if not NameSection then return end
+    if NameSection then
+        pcall(function()
+            NameSection:Dropdown({
+                Title = "Name Style",
+                Desc = "Escolha entre Simple ou Customized.",
+                Values = { "Simple", "Customized" },
+                Value = NameESPConfig.Mode,
+                Callback = function(Value)
+                    local escolhido = type(Value) == "table" and Value[1] or Value
+                    if escolhido then
+                        NameESPConfig.Mode = tostring(escolhido)
+                        if NameESPConfig.Active then
+                            LimparNameESP()
+                        end
+                    end
+                end,
+            })
+        end)
 
-    NameSection:Dropdown({
-        Title = "Name Style",
-        Desc = "Escolha entre Simple ou Customized.",
-        Values = { "Simple", "Customized" },
-        Value = NameESPConfig.Mode,
-        Callback = function(Value)
-            NameESPConfig.Mode = Value
-            if NameESPConfig.Active then
-                LimparNameESP()
-            end
-        end,
-    })
-
-    NameSection:Toggle({
-        Title = "Enable Name ESP",
-        Desc = "Liga ou desliga o Name ESP.",
-        Value = false,
-        Callback = function(Value)
-            NameESPConfig.Active = Value
-            if not Value then
-                LimparNameESP()
-            end
-        end,
-    })
-end)
+        pcall(function()
+            NameSection:Toggle({
+                Title = "Enable Name ESP",
+                Desc = "Liga ou desliga o Name ESP.",
+                Value = false,
+                Callback = function(Value)
+                    NameESPConfig.Active = Value
+                    if not Value then
+                        LimparNameESP()
+                    end
+                end,
+            })
+        end)
+    end
+end
 
 -- =========================================================================
 -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
