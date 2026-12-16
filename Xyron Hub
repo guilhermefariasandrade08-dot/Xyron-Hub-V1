@@ -110,7 +110,7 @@ local BackgroundImages = {
     ["Image 5"] = "rbxassetid://95753350199160",
 }
 
-local SelectedBackground = "Xyron Hub"
+local SelectedBackground = "None"
 
 
 --==================================================
@@ -2580,7 +2580,7 @@ FarmSection:Dropdown({
     Title = "Full Bag Destination",
     Desc = "Para onde ir ao terminar as moedas.",
     Values = { "Map", "Lobby", "Above Lobby", "Platform" },
-    Value = "Lobby",
+    Value = "Map",
     Callback = function(Value)
         CONFIG_FARM.FullDestination = Value
     end,
@@ -2590,7 +2590,7 @@ FarmSection:Dropdown({
     Title = "Farming Posture",
     Desc = "Como o personagem vai até a moeda.",
     Values = { "Standing", "Lying" },
-    Value = "Standing",
+    Value = "Lying",
     Callback = function(Value)
         CONFIG_FARM.Posture = Value
     end,
@@ -2600,7 +2600,7 @@ FarmSection:Slider({
     Title = "Farm Speed",
     Desc = "Velocidade de movimento.",
     Step = 1,
-    Value = { Min = 16, Max = 25, Default = 22 },
+    Value = { Min = 16, Max = 25, Default = 20 },
     IsTooltip = true,
     IsTextbox = true,
     Callback = function(Value)
@@ -2619,7 +2619,7 @@ local FarmSettings = Tabs.AutoFarm:Section({
 FarmSettings:Toggle({
     Title = "Kill All on Full Bag",
     Desc = "Quando a bolsa encher e você for o Assassino, espera o tempo escolhido e executa o Kill All.",
-    Value = false,
+    Value = true,
     Callback = function(Value)
         KillAllAoEncher = Value
         if Value then
@@ -2635,7 +2635,7 @@ FarmSettings:Input({
     Title = "Kill All Delay",
     Desc = "Tempo em segundos que ele espera após confirmar a bolsa cheia e a faca antes de atacar.",
     Value = tostring(TempoKillAll),
-    Placeholder = "Ex: 0.3",
+    Placeholder = "Ex: 1.5",
     Numeric = true,
     Finished = true,
     Callback = function(Value)
@@ -2649,7 +2649,7 @@ FarmSettings:Input({
 FarmSettings:Toggle({
     Title = "Auto Shoot on Full Bag",
     Desc = "Espera no destino, vai com Lerp até o assassino invisível, aguarda 1s e atira, voltando ao matar.",
-    Value = false,
+    Value = true,
     Callback = function(Value)
         AutoShootAtivo = Value
         if Value then
@@ -2666,7 +2666,7 @@ FarmSettings:Input({
     Title = "Shoot Teleport Delay",
     Desc = "Tempo em segundos que ele espera após chegar no destino antes de ir até o assassino.",
     Value = tostring(TempoAteTeleportarAtirar),
-    Placeholder = "Ex: 3.0",
+    Placeholder = "Ex: 2.0",
     Numeric = true,
     Finished = true,
     Callback = function(Value)
@@ -2680,7 +2680,7 @@ FarmSettings:Input({
 FarmSettings:Toggle({
     Title = "Auto Reset on Full Bag",
     Desc = "Reseta após ir ao destino e esperar o tempo (não reseta se o assassino morrer na rodada, se tiver arma com Auto Shoot ou ao fim da partida).",
-    Value = false,
+    Value = true,
     Callback = function(Value)
         AutoResetAoEncher = Value
         if Value then
@@ -2696,7 +2696,7 @@ FarmSettings:Input({
     Title = "Reset Delay",
     Desc = "Tempo em segundos que ele espera após chegar no destino antes de resetar.",
     Value = tostring(TempoAteReset),
-    Placeholder = "Ex: 3.0",
+    Placeholder = "Ex: 7.0",
     Numeric = true,
     Finished = true,
     Callback = function(Value)
@@ -3776,7 +3776,7 @@ local MovementSection = Tabs.Player:Section({
 MovementSection:Toggle({
     Title = "Speed",
     Desc = "Ativa ou desativa o aumento de velocidade.",
-    Value = false,
+    Value = true,
     Callback = function(Value)
         SpeedEnabled = Value
         UpdateMovement()
@@ -3790,7 +3790,7 @@ MovementSection:Slider({
     Value = {
         Min = 16,
         Max = 70,
-        Default = 16,
+        Default = 20,
     },
     IsTooltip = true,
     IsTextbox = true,
@@ -3820,7 +3820,7 @@ MovementSection:Slider({
     Value = {
         Min = 50,
         Max = 150,
-        Default = 50,
+        Default = 100,
     },
     IsTooltip = true,
     IsTextbox = true,
@@ -3859,7 +3859,7 @@ ExtrasSection:Slider({
     Value = {
         Min = 16,
         Max = 150,
-        Default = 16,
+        Default = 120,
     },
 
     IsTooltip = true,
@@ -3873,7 +3873,7 @@ ExtrasSection:Slider({
 ExtrasSection:Toggle({
     Title = "Speed Glitch",
     Desc = "Muda a velocidade enquanto você estiver pulando/no ar.",
-    Value = false,
+    Value = true,
 
     Callback = function(Ativado)
         _G.SpeedNoPulo = Ativado
@@ -3897,7 +3897,7 @@ ExtrasSection:Slider({
     Value = {
         Min = 16,
         Max = 150,
-        Default = 25,
+        Default = 80,
     },
 
     IsTooltip = true,
@@ -3911,7 +3911,7 @@ ExtrasSection:Slider({
 ExtrasSection:Toggle({
     Title = "Infinite Jump",
     Desc = "Permite pular novamente mesmo estando no ar.",
-    Value = false,
+    Value = true,
     Callback = function(Value)
         InfiniteJumpEnabled = Value
     end
@@ -3943,7 +3943,7 @@ ExtrasSection:Toggle({
 ExtrasSection:Toggle({
     Title = "Anti-Fling",
     Desc = "Impede que outros jogadores te joguem longe travando as colisões deles.",
-    Value = false,
+    Value = true,
 
     Callback = function(Ativado)
         _G.AntiFling = Ativado
@@ -3956,7 +3956,7 @@ ExtrasSection:Toggle({
 })
 
 ExtrasSection:Toggle({
-    Title = "Walk Fling",
+    Title = "Fling",
     Desc = "Gira o personagem invisivelmente para empurrar quem tocar em você.",
     Value = false,
 
@@ -4618,7 +4618,7 @@ local MasterNotificationToggle = NotificationSettings:Toggle({
     Title = "Enable Notifications",
     Desc = "Ativa ou desativa todos os avisos.",
 
-    Value = true,
+    Value = false,
 
     Callback = function(value)
 
@@ -4645,28 +4645,6 @@ local DurationControl = NotificationSettings:Slider({
 
     Callback = function(value)
         NotificationDuration = value
-    end,
-})
-
-local ErrorControl = NotificationSettings:Toggle({
-    Title = "Error Notifications",
-    Desc = "Notifica quando aparece um erro no console.",
-
-    Value = true,
-
-    Callback = function(value)
-        ErrorNotifications = value
-    end,
-})
-
-local PlayerControl = NotificationSettings:Toggle({
-    Title = "Player Notifications",
-    Desc = "Notifica quando alguém entra ou sai.",
-
-    Value = false,
-
-    Callback = function(value)
-        PlayerNotifications = value
     end,
 })
 
@@ -4698,6 +4676,17 @@ UpdateNotificationControls()
 --==================================================
 -- 19. CONSOLE CONTROLS
 --==================================================
+
+local ErrorControl = ConsoleSection:Toggle({
+    Title = "Error Notifications",
+    Desc = "Notifica quando aparece um erro no console.",
+
+    Value = true,
+
+    Callback = function(value)
+        ErrorNotifications = value
+    end,
+})
 
 ConsoleSection:Toggle({
     Title = "Auto Clear",
