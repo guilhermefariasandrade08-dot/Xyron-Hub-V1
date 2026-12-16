@@ -982,6 +982,161 @@ local function ObterCorCargo(nomeJogador)
     return CorBranca
 end
 
+--==============================================================--
+-- SISTEMA DE HIGHLIGHT / OUTLINE ESP
+--==============================================================--
+
+local HighlightTransparencySlider = nil
+
+local function AtualizarEstadoSliderHighlight()
+    if not HighlightTransparencySlider then return end
+
+    pcall(function()
+        if HighlightESPConfig.Mode == "Outline" then
+            HighlightTransparencySlider:Lock("Outline Mode")
+        else
+            HighlightTransparencySlider:Unlock()
+        end
+    end)
+end
+
+local function LimparHighlightESP()
+    for espKey, hObj in pairs(HighlightESPList) do
+        if hObj then
+            pcall(function()
+                hObj:Destroy()
+            end)
+        end
+        HighlightESPList[espKey] = nil
+    end
+end
+
+local function AplicarEstiloHighlightESP(hObj, cor)
+    if not hObj or not hObj.Parent then return end
+
+    pcall(function()
+        hObj.Adornee = hObj.Parent
+        hObj.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hObj.FillColor = cor
+        hObj.OutlineColor = cor
+
+        if HighlightESPConfig.Mode == "Outline" then
+            -- Apenas linha em volta; o slider do Highlight não afeta o Outline
+            hObj.FillTransparency = 1
+            hObj.OutlineTransparency = 0
+        else
+            -- Apenas preenchimento controlado pelo slider; sem linha em volta
+            hObj.FillTransparency = HighlightESPConfig.FillTransparency
+            hObj.OutlineTransparency = 1
+        end
+    end)
+end
+
+
+--==============================================================--
+-- INTERFACE HIGHLIGHT & NAME ESP (ABA ESP)
+--==============================================================--
+
+pcall(function()
+    if not Tabs or not Tabs.ESP then return end
+
+    local HighlightSection = Tabs.ESP:Section({
+        Title = "Highlight ESP",
+        Desc = "Highlight = só preenchimento | Outline = só linha em volta.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if HighlightSection then
+        HighlightSection:Dropdown({
+            Title = "Target",
+            Desc = "Escolha entre My ESP player ou No my ESP player.",
+            Values = { "My ESP player", "No my ESP player" },
+            Value = HighlightESPConfig.Target,
+            Callback = function(Value)
+                HighlightESPConfig.Target = Value
+                LimparHighlightESP()
+            end,
+        })
+
+        HighlightSection:Dropdown({
+            Title = "Mode",
+            Desc = "Escolha entre Highlight ou Outline.",
+            Values = { "Highlight", "Outline" },
+            Value = HighlightESPConfig.Mode,
+            Callback = function(Value)
+                HighlightESPConfig.Mode = Value
+                AtualizarEstadoSliderHighlight()
+            end,
+        })
+
+        HighlightTransparencySlider = HighlightSection:Slider({
+            Title = "Highlight Transparency",
+            Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
+            Step = 0.05,
+            Value = {
+                Min = 0,
+                Max = 1,
+                Default = HighlightESPConfig.FillTransparency,
+            },
+            IsTooltip = true,
+            IsTextbox = true,
+            Callback = function(Value)
+                HighlightESPConfig.FillTransparency = Value
+            end,
+        })
+
+        AtualizarEstadoSliderHighlight()
+
+        HighlightSection:Toggle({
+            Title = "Enable ESP",
+            Desc = "Liga ou desliga o Highlight / Outline ESP.",
+            Value = false,
+            Callback = function(Value)
+                HighlightESPConfig.Active = Value
+                if not Value then
+                    LimparHighlightESP()
+                end
+            end,
+        })
+    end
+
+    local NameSection = Tabs.ESP:Section({
+        Title = "Name ESP",
+        Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    if not NameSection then return end
+
+    NameSection:Dropdown({
+        Title = "Name Style",
+        Desc = "Escolha entre Simple ou Customized.",
+        Values = { "Simple", "Customized" },
+        Value = NameESPConfig.Mode,
+        Callback = function(Value)
+            NameESPConfig.Mode = Value
+            if NameESPConfig.Active then
+                LimparNameESP()
+            end
+        end,
+    })
+
+    NameSection:Toggle({
+        Title = "Enable Name ESP",
+        Desc = "Liga ou desliga o Name ESP.",
+        Value = false,
+        Callback = function(Value)
+            NameESPConfig.Active = Value
+            if not Value then
+                LimparNameESP()
+            end
+        end,
+    })
+end)
 
 --==============================================================--
 -- SISTEMA DE NAME ESP / BILLBOARD
