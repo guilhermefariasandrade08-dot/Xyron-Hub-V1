@@ -860,7 +860,255 @@ local okMain, errMain = pcall(function()
 
 
 
+--==================================================
+-- FOV VISUAL | XYRON HUB
+-- WINDUI 1.6.66
+-- SCREEN FIXED OVERLAY
+--==================================================
 
+local FOV = {
+    Enabled = true,
+    Style = "Simple",
+    Radius = 120,
+    SpinSpeed = 2,
+    Rainbow = false,
+    Angle = 0,
+    Gui = nil,
+    Connection = nil,
+}
+
+local FOV_Colors = {
+    White = Color3.fromRGB(255,255,255)
+}
+
+local FOV_Color = FOV_Colors.White
+
+--==================================================
+-- 01. CREATE SCREEN GUI
+--==================================================
+
+local function FOV_CreateGui()
+    if FOV.Gui and FOV.Gui.Parent then
+        return
+    end
+
+    local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+
+    if not PlayerGui then
+        return
+    end
+
+    local Gui = Instance.new("ScreenGui")
+    Gui.Name = "Xyron_FOV_Visual"
+    Gui.IgnoreGuiInset = true
+    Gui.ResetOnSpawn = false
+    Gui.DisplayOrder = 999
+    Gui.Parent = PlayerGui
+
+    FOV.Gui = Gui
+end
+
+--==================================================
+-- 02. CREATE CIRCLE
+--==================================================
+
+local function FOV_CreateCircle()
+    if not FOV.Gui then
+        return
+    end
+
+    FOV.Gui:ClearAllChildren()
+
+    local Radius = math.clamp(FOV.Radius, 20, 400)
+
+    local Container = Instance.new("Frame")
+    Container.Name = "FOV_Container"
+    Container.AnchorPoint = Vector2.new(0.5, 0.5)
+    Container.Position = UDim2.fromScale(0.5, 0.5)
+    Container.Size = UDim2.fromOffset(Radius * 2, Radius * 2)
+    Container.BackgroundTransparency = 1
+    Container.Parent = FOV.Gui
+
+    local function CreateRing(Name, Scale, Thickness)
+        local Ring = Instance.new("Frame")
+        Ring.Name = Name
+        Ring.AnchorPoint = Vector2.new(0.5, 0.5)
+        Ring.Position = UDim2.fromScale(0.5, 0.5)
+        Ring.Size = UDim2.fromScale(Scale, Scale)
+        Ring.BackgroundTransparency = 1
+        Ring.Parent = Container
+
+        Instance.new("UICorner", Ring).CornerRadius =
+            UDim.new(1, 0)
+
+        local Stroke = Instance.new("UIStroke")
+        Stroke.Thickness = Thickness
+        Stroke.Color = FOV_Color
+        Stroke.Transparency = 0.1
+        Stroke.Parent = Ring
+
+        return Ring
+    end
+
+    if FOV.Style == "Simple" then
+        CreateRing("SimpleCircle", 1, 2)
+    else
+        local Outer = CreateRing("OuterRing", 1, 2.5)
+        local Inner = CreateRing("InnerRing", 0.72, 1.5)
+
+        FOV.OuterRing = Outer
+        FOV.InnerRing = Inner
+
+        for i = 1, 12 do
+            local Angle = math.rad(i * 30)
+
+            local Tick = Instance.new("Frame")
+            Tick.Name = "OuterTick"
+            Tick.AnchorPoint = Vector2.new(0.5, 0.5)
+            Tick.Position = UDim2.new(
+                0.5,
+                math.cos(Angle) * Radius,
+                0.5,
+                math.sin(Angle) * Radius
+            )
+            Tick.Size = UDim2.fromOffset(9, 2)
+            Tick.BorderSizePixel = 0
+            Tick.BackgroundColor3 = FOV_Color
+            Tick.Rotation = math.deg(Angle)
+            Tick.Parent = Container
+        end
+    end
+end
+
+--==================================================
+-- 03. UPDATE VISUAL
+--==================================================
+
+local function FOV_Update()
+    if not FOV.Enabled then
+        if FOV.Gui then
+            FOV.Gui.Enabled = false
+        end
+        return
+    end
+
+    FOV_CreateGui()
+
+    if not FOV.Gui then
+        return
+    end
+
+    FOV.Gui.Enabled = true
+    FOV_CreateCircle()
+end
+
+--==================================================
+-- 04. ANIMATION
+--==================================================
+
+FOV.Connection = RunService.RenderStepped:Connect(function(dt)
+    if not FOV.Enabled or not FOV.Gui then
+        return
+    end
+
+    if FOV.Rainbow then
+        FOV_Color = Color3.fromHSV(
+            (os.clock() % 5) / 5,
+            1,
+            1
+        )
+    else
+        FOV_Color = FOV_Colors.White
+    end
+
+    FOV.Angle += FOV.SpinSpeed * dt * 25
+
+    local Outer = FOV.OuterRing
+    local Inner = FOV.InnerRing
+
+    if Outer and Outer.Parent then
+        Outer.Rotation = -FOV.Angle
+    end
+
+    if Inner and Inner.Parent then
+        Inner.Rotation = FOV.Angle
+    end
+end)
+
+--==================================================
+-- 05. SHERIFF UI
+--==================================================
+
+task.defer(function()
+    local Section = Tabs.Sheriff:Section({
+        Title = "FOV Visual",
+        Desc = "Screen-centered visual overlay.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    Section:Dropdown({
+        Title = "FOV Style",
+        Values = {"Simple", "Custom"},
+        Value = "Simple",
+
+        Callback = function(Value)
+            FOV.Style = Value
+            FOV_Update()
+        end,
+    })
+
+    Section:Slider({
+        Title = "FOV Size",
+        Step = 1,
+        Value = {
+            Min = 20,
+            Max = 400,
+            Default = 120,
+        },
+
+        Callback = function(Value)
+            FOV.Radius = tonumber(Value) or 120
+            FOV_Update()
+        end,
+    })
+
+    Section:Slider({
+        Title = "Spin Speed",
+        Step = 0.5,
+        Value = {
+            Min = 0,
+            Max = 10,
+            Default = 2,
+        },
+
+        Callback = function(Value)
+            FOV.SpinSpeed = tonumber(Value) or 0
+        end,
+    })
+
+    Section:Toggle({
+        Title = "Rainbow FOV",
+        Value = false,
+
+        Callback = function(Value)
+            FOV.Rainbow = Value
+        end,
+    })
+
+    Section:Toggle({
+        Title = "Enable FOV",
+        Value = true,
+
+        Callback = function(Value)
+            FOV.Enabled = Value
+            FOV_Update()
+        end,
+    })
+
+    FOV_Update()
+end)
 
 
 
