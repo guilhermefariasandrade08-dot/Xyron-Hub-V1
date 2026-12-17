@@ -66,8 +66,8 @@ local Version = "1.6.66"
 local WindUI
 
 local WindUIUrls = {
-    "https://github.com/Footagesus/WindUI/releases/download/" .. Version .. "/main.lua",
     "https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua",
+    "https://github.com/Footagesus/WindUI/releases/download/" .. Version .. "/main.lua",
 }
 
 local function BaixarWindUIComRetry()
@@ -853,19 +853,21 @@ local okMain, errMain = pcall(function()
         end)
     end)
 
-
-
-
-
-
-
-
-
-
-
 -- =========================================================================
 -- ⭕ AIMBOT FOV — WINDUI (LISTA, SLIDERS E TOGGLES)
 -- =========================================================================
+
+XyronDiag("FOV", "Verificando Tabs.Sheriff...")
+
+if not Tabs or not Tabs.Sheriff then
+    XyronError("Tabs.Sheriff NÃO existe!", "FOV")
+else
+    XyronDiag("FOV", "Tabs.Sheriff OK!")
+end
+
+if not WindUI then
+    XyronError("WindUI nil antes do FOV!", "FOV")
+end
 
 local FovPlayers = game:GetService("Players")
 local FovRunService = game:GetService("RunService")
@@ -1127,7 +1129,15 @@ end)
 -- =========================================================================
 
 pcall(function()
-    if not Tabs or not Tabs.Sheriff then return end
+    if not Tabs or not Tabs.Sheriff then
+        warn("[XYRON FOV] Sem Sheriff, pulando!")
+        return
+    end
+
+    if not Tabs.Sheriff.Section then
+        warn("[XYRON FOV] Section é nil!")
+        return
+    end
 
     local FovSection = Tabs.Sheriff:Section({
         Title = "Aimbot FOV",
@@ -1137,7 +1147,17 @@ pcall(function()
         Opened = true,
     })
 
-    if not FovSection then return end
+    if not FovSection then
+        warn("[XYRON FOV] FovSection nil!")
+        return
+    end
+
+    warn("[XYRON FOV] Criou a Section!")
+
+    if not FovSection.Dropdown then
+        warn("[XYRON FOV] Dropdown nil!")
+        return
+    end
 
     FovSection:Dropdown({
         Title = "FOV Style",
@@ -1145,6 +1165,7 @@ pcall(function()
         Values = { "Simple", "Custom" },
         Value = (fovEstiloAtual == "Modified") and "Custom" or "Simple",
         Callback = function(Value)
+            warn("[XYRON FOV] Dropdown: " .. tostring(Value))
             FovSafe(function()
                 local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
                 fovEstiloAtual = (tostring(escolhido) == "Custom") and "Modified" or "Simple"
@@ -1153,93 +1174,89 @@ pcall(function()
         end,
     })
 
-    FovSection:Slider({
-        Title = "FOV Size",
-        Desc = "Ajusta o tamanho do círculo FOV na tela.",
-        Step = 1,
-        Value = {
-            Min = 20,
-            Max = 400,
-            Default = fovTamanhoRadius,
-        },
-        IsTooltip = true,
-        IsTextbox = true,
-        Callback = function(Value)
-            FovSafe(function()
-                local num = tonumber(type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value)
-                if num then
-                    fovTamanhoRadius = num
-                    FovAtualizarVisual()
-                end
-            end)
-        end,
-    })
+    warn("[XYRON FOV] Dropdown OK!")
 
-    FovSection:Slider({
-        Title = "Spin Speed",
-        Desc = "Ajusta a velocidade de giro do círculo na tela (0 = parado).",
-        Step = 0.5,
-        Value = {
-            Min = 0,
-            Max = 10,
-            Default = fovVelocidadeGiro,
-        },
-        IsTooltip = true,
-        IsTextbox = true,
-        Callback = function(Value)
-            FovSafe(function()
-                local num = tonumber(type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value)
-                if num then
-                    fovVelocidadeGiro = num
-                end
-            end)
-        end,
-    })
-
-    FovSection:Toggle({
-        Title = "Rainbow FOV",
-        Desc = "Deixa o círculo FOV com efeito arco-íris.",
-        Value = fovRainbowAtivo,
-        Callback = function(Value)
-            FovSafe(function()
-                fovRainbowAtivo = Value
-                if not Value then
-                    FovAtualizarVisual()
-                end
-            end)
-        end,
-    })
-
-    FovSection:Toggle({
-        Title = "Enable Aimbot",
-        Desc = "Liga ou desliga o Aimbot FOV.",
-        Value = fovAtivo,
-        Callback = function(Value)
-            FovSafe(function()
-                fovAtivo = Value
-                if Value then
-                    FovGarantirGui()
-                    if FovGui then
-                        FovGui.Enabled = true
+    if FovSection.Slider then
+        FovSection:Slider({
+            Title = "FOV Size",
+            Desc = "Ajusta o tamanho do círculo FOV na tela.",
+            Step = 1,
+            Value = {
+                Min = 20,
+                Max = 400,
+                Default = fovTamanhoRadius,
+            },
+            IsTooltip = true,
+            IsTextbox = true,
+            Callback = function(Value)
+                FovSafe(function()
+                    local num = tonumber(type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value)
+                    if num then
+                        fovTamanhoRadius = num
+                        FovAtualizarVisual()
                     end
-                    FovAtualizarVisual()
-                else
-                    FovDestruirGui()
-                end
-            end)
-        end,
-    })
+                end)
+            end,
+        })
+
+        FovSection:Slider({
+            Title = "Spin Speed",
+            Desc = "Ajusta a velocidade de giro do círculo na tela (0 = parado).",
+            Step = 0.5,
+            Value = {
+                Min = 0,
+                Max = 10,
+                Default = fovVelocidadeGiro,
+            },
+            IsTooltip = true,
+            IsTextbox = true,
+            Callback = function(Value)
+                FovSafe(function()
+                    local num = tonumber(type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value)
+                    if num then
+                        fovVelocidadeGiro = num
+                    end
+                end)
+            end,
+        })
+    end
+
+    if FovSection.Toggle then
+        FovSection:Toggle({
+            Title = "Rainbow FOV",
+            Desc = "Deixa o círculo FOV com efeito arco-íris.",
+            Value = fovRainbowAtivo,
+            Callback = function(Value)
+                FovSafe(function()
+                    fovRainbowAtivo = Value
+                    if not Value then
+                        FovAtualizarVisual()
+                    end
+                end)
+            end,
+        })
+
+        FovSection:Toggle({
+            Title = "Enable Aimbot",
+            Desc = "Liga ou desliga o Aimbot FOV.",
+            Value = fovAtivo,
+            Callback = function(Value)
+                FovSafe(function()
+                    fovAtivo = Value
+                    if Value then
+                        FovGarantirGui()
+                        if FovGui then
+                            FovGui.Enabled = true
+                        end
+                        FovAtualizarVisual()
+                    else
+                        FovDestruirGui()
+                    end
+                end)
+            end,
+        })
+    end
 end)
-
-
-
-
-
-
-
-
-
-
 
 -- =========================================================================
 -- 🎯 SHERIFF SYSTEM — SILENT AIM & RAGE SHOOT (SEM BORDA VERDE)
@@ -1701,73 +1718,81 @@ local okInitShoot, errInitShoot = pcall(function()
         end)
     end
 
-local ShootModeSection = Tabs.Sheriff:Section({
-        Title = "Silent AIM / Rage Shoot",
-        Desc = "Escolha entre Silent AIM ou Rage Shoot, ajuste o botão e ative na tela.",
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
+    if Tabs and Tabs.Sheriff and type(Tabs.Sheriff.Section) == "function" then
+        local ShootModeSection = Tabs.Sheriff:Section({
+            Title = "Silent AIM / Rage Shoot",
+            Desc = "Escolha entre Silent AIM ou Rage Shoot, ajuste o botão e ative na tela.",
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
 
-    ShootModeSection:Dropdown({
-        Title = "Mode",
-        Desc = "Silent AIM mira com predição; Rage Shoot vai atrás do assassino, atira e volta.",
-        Values = { "Silent AIM", "Rage Shoot" },
-        Value = modoShootAtual,
-        Callback = function(Value)
-            ShootSafeCall(function()
-                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
-                if escolhido then
-                    modoShootAtual = tostring(escolhido)
-                    AtualizarEstiloPadraoBotaoShoot()
-                end
-            end, "DropdownMode")
-        end,
-    })
+        if ShootModeSection then
+            ShootModeSection:Dropdown({
+                Title = "Mode",
+                Desc = "Silent AIM mira com predição; Rage Shoot vai atrás do assassino, atira e volta.",
+                Values = { "Silent AIM", "Rage Shoot" },
+                Value = modoShootAtual,
+                Callback = function(Value)
+                    ShootSafeCall(function()
+                        local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                        if escolhido then
+                            modoShootAtual = tostring(escolhido)
+                            AtualizarEstiloPadraoBotaoShoot()
+                        end
+                    end, "DropdownMode")
+                end,
+            })
 
-    ShootModeSection:Slider({
-        Title = "Button Size",
-        Desc = "Aumenta ou diminui o tamanho do botão flutuante (0 a 200).",
-        Step = 1,
-        Value = {
-            Min = 0,
-            Max = 200,
-            Default = tamanhoShootAtual,
-        },
-        IsTooltip = true,
-        IsTextbox = true,
-        Callback = function(Value)
-            ShootSafeCall(function()
-                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
-                local num = tonumber(escolhido)
-                if num ~= nil then
-                    AplicarTamanhoBotaoShoot(num)
-                end
-            end, "SliderButtonSize")
-        end,
-    })
+            ShootModeSection:Slider({
+                Title = "Button Size",
+                Desc = "Aumenta ou diminui o tamanho do botão flutuante (0 a 200).",
+                Step = 1,
+                Value = {
+                    Min = 0,
+                    Max = 200,
+                    Default = tamanhoShootAtual,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    ShootSafeCall(function()
+                        local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                        local num = tonumber(escolhido)
+                        if num ~= nil then
+                            AplicarTamanhoBotaoShoot(num)
+                        end
+                    end, "SliderButtonSize")
+                end,
+            })
 
-    ShootModeSection:Toggle({
-        Title = "Enable Shoot",
-        Desc = "Exibe ou oculta o botão flutuante de Silent AIM / Rage Shoot.",
-        Value = false,
-        Callback = function(Value)
-            ShootSafeCall(function()
-                toggleShootAtivo = Value
-                if Value then
-                    CreateShootButton()
-                    if type(Notify) == "function" then
-                        Notify("Sheriff", modoShootAtual .. " ativado!", "check")
-                    end
-                else
-                    RemoveShootButton()
-                    if type(Notify) == "function" then
-                        Notify("Sheriff", modoShootAtual .. " desativado!", "info")
-                    end
-                end
-            end, "ToggleEnableShoot")
-        end,
-    })
+            ShootModeSection:Toggle({
+                Title = "Enable Shoot",
+                Desc = "Exibe ou oculta o botão flutuante de Silent AIM / Rage Shoot.",
+                Value = false,
+                Callback = function(Value)
+                    ShootSafeCall(function()
+                        toggleShootAtivo = Value
+                        if Value then
+                            CreateShootButton()
+                            if type(Notify) == "function" then
+                                Notify("Sheriff", modoShootAtual .. " ativado!", "check")
+                            else
+                                warn("[XYRON] Notify nil!")
+                            end
+                        else
+                            RemoveShootButton()
+                            if type(Notify) == "function" then
+                                Notify("Sheriff", modoShootAtual .. " desativado!", "info")
+                            else
+                                warn("[XYRON] Notify nil!")
+                            end
+                        end
+                    end, "ToggleEnableShoot")
+                end,
+            })
+        end
+    end
 end)
 
 if not okInitShoot then
@@ -2739,8 +2764,6 @@ end
             end
         end
     end)
-
-
 
     -- =========================================================================
     -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
@@ -5096,7 +5119,7 @@ end
                 end
             })
 
-            RoleButtons.Hero = RoleTeleport:Button({
+            RoleButtons:Button({
                 Title = "Teleport Hero",
                 Desc = "Teleporta até o Herói vivo",
                 Icon = "star",
