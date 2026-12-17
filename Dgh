@@ -865,6 +865,435 @@ local okMain, errMain = pcall(function()
 
 
 
+-- =========================================================================
+-- ⭕ SHERIFF SYSTEM — AIMBOT FOV (INTEGRADO AO HUB E ISOLADO)
+-- =========================================================================
+
+local XyronFov_Broken = false
+local XyronFov_Gui = nil
+local XyronFov_RenderConn = nil
+
+local function XyronFov_SafeCall(fn, label)
+    if XyronFov_Broken then
+        return false, "XyronFov disabled"
+    end
+
+    local ok, err = pcall(fn)
+    if not ok then
+        warn("⚠️ [XyronFov:" .. tostring(label or "Unknown") .. "] Erro isolado:", err)
+    end
+    return ok, err
+end
+
+local function XyronFov_IsolarModulo(label, err)
+    XyronFov_Broken = true
+    warn("❌ [XyronFov] Módulo isolado por erro em " .. tostring(label or "Init") .. ":", err)
+
+    pcall(function()
+        if XyronFov_RenderConn then
+            XyronFov_RenderConn:Disconnect()
+            XyronFov_RenderConn = nil
+        end
+    end)
+
+    pcall(function()
+        if XyronFov_Gui then
+            XyronFov_Gui:Destroy()
+            XyronFov_Gui = nil
+        end
+    end)
+
+    pcall(function()
+        if type(Notify) == "function" then
+            Notify("Aimbot FOV", "Módulo isolado por erro; o restante do Hub segue normal.", "alert-circle")
+        end
+    end)
+end
+
+local XyronFov_InitOk, XyronFov_InitErr = pcall(function()
+    local FovPlayers = game:GetService("Players")
+    local FovRunService = game:GetService("RunService")
+    local FovLocalPlayer = FovPlayers.LocalPlayer
+
+    local FovStyle = "Simple" -- "Simple" ou "Custom"
+    local FovRadius = 120
+    local SpinSpeed = 2
+    local RainbowFov = false
+    local AimbotEnabled = false
+
+    local FovElements = {}
+    local CustomContainer = nil
+    local OuterRing, InnerRing, OuterTicks, InnerTicks = nil, nil, nil, nil
+    local CurrentAngle = 0
+
+    local function GetMurdererFov()
+        if not FovLocalPlayer then return nil end
+
+        for _, plr in ipairs(FovPlayers:GetPlayers()) do
+            if plr ~= FovLocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+                if hum and hum.Health > 0 then
+                    local bp = plr:FindFirstChild("Backpack")
+                    local hasKnife = plr.Character:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife"))
+                    if hasKnife or plr:GetAttribute("Role") == "Murderer" then
+                        return plr
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    local function HasGunFov()
+        local char = FovLocalPlayer and FovLocalPlayer.Character
+        if not char then return false end
+        if char:FindFirstChild("Gun") then return true end
+        local bp = FovLocalPlayer and FovLocalPlayer:FindFirstChild("Backpack")
+        return bp and bp:FindFirstChild("Gun") ~= nil
+    end
+
+    local function NormalizarEstiloFov(val)
+        local texto = string.lower(tostring(val or "Simple"))
+        if texto == "custom" or texto == "customizado" or texto == "modified" then
+            return "Custom"
+        end
+        return "Simple"
+    end
+
+    local function RegisterColorFov(obj, prop)
+        if obj then
+            table.insert(FovElements, { obj = obj, prop = prop })
+        end
+    end
+
+    local function RebuildFovCircle()
+        XyronFov_SafeCall(function()
+            if not XyronFov_Gui or not XyronFov_Gui.Parent then return end
+
+            for _, child in ipairs(XyronFov_Gui:GetChildren()) do
+                pcall(function()
+                    child:Destroy()
+                end)
+            end
+
+            FovElements = {}
+            CustomContainer = nil
+            OuterRing, InnerRing, OuterTicks, InnerTicks = nil, nil, nil, nil
+
+            local radius = math.clamp(tonumber(FovRadius) or 120, 20, 400)
+            local diameter = radius * 2
+            local baseColor = RainbowFov and Color3.fromHSV((tick() % 5) / 5, 1, 1) or Color3.fromRGB(255, 255, 255)
+
+            if FovStyle == "Simple" then
+                local circle = Instance.new("Frame")
+                circle.Name = "SimpleCircle"
+                circle.AnchorPoint = Vector2.new(0.5, 0.5)
+                circle.Position = UDim2.new(0.5, 0, 0.5, 0)
+                circle.Size = UDim2.fromOffset(diameter, diameter)
+                circle.BackgroundTransparency = 1
+                circle.Parent = XyronFov_Gui
+
+                local corner = Instance.new("UICorner")
+                corner.CornerRadius = UDim.new(1, 0)
+                corner.Parent = circle
+
+                local stroke = Instance.new("UIStroke")
+                stroke.Color = baseColor
+                stroke.Thickness = 2
+                stroke.Transparency = 0.2
+                stroke.Parent = circle
+                RegisterColorFov(stroke, "Color")
+            else
+                local box = Instance.new("Frame")
+                box.Name = "CustomContainer"
+                box.AnchorPoint = Vector2.new(0.5, 0.5)
+                box.Position = UDim2.new(0.5, 0, 0.5, 0)
+                box.Size = UDim2.fromOffset(diameter, diameter)
+                box.BackgroundTransparency = 1
+                box.Parent = XyronFov_Gui
+                CustomContainer = box
+
+                local outer = Instance.new("Frame")
+                outer.Size = UDim2.new(1, 0, 1, 0)
+                outer.BackgroundTransparency = 1
+                outer.AnchorPoint = Vector2.new(0.5, 0.5)
+                outer.Position = UDim2.new(0.5, 0, 0.5, 0)
+                outer.Parent = box
+                Instance.new("UICorner", outer).CornerRadius = UDim.new(1, 0)
+
+                local outStroke = Instance.new("UIStroke")
+                outStroke.Color = baseColor
+                outStroke.Thickness = 2.5
+                outStroke.Transparency = 0.1
+                outStroke.Parent = outer
+                RegisterColorFov(outStroke, "Color")
+                OuterRing = outer
+
+                local outLines = Instance.new("Frame")
+                outLines.Size = UDim2.new(1, 0, 1, 0)
+                outLines.BackgroundTransparency = 1
+                outLines.AnchorPoint = Vector2.new(0.5, 0.5)
+                outLines.Position = UDim2.new(0.5, 0, 0.5, 0)
+                outLines.Parent = box
+                OuterTicks = outLines
+
+                for i = 1, 10 do
+                    local ang = (i / 10) * math.pi * 2
+                    local tickLine = Instance.new("Frame")
+                    tickLine.Size = UDim2.fromOffset(10, 2)
+                    tickLine.AnchorPoint = Vector2.new(0.5, 0.5)
+                    tickLine.BackgroundColor3 = baseColor
+                    tickLine.BorderSizePixel = 0
+                    tickLine.Rotation = math.deg(ang)
+                    tickLine.Position = UDim2.new(0.5, math.cos(ang) * radius, 0.5, math.sin(ang) * radius)
+                    tickLine.Parent = outLines
+                    RegisterColorFov(tickLine, "BackgroundColor3")
+                end
+
+                local inner = Instance.new("Frame")
+                inner.Size = UDim2.new(0.75, 0, 0.75, 0)
+                inner.BackgroundTransparency = 1
+                inner.AnchorPoint = Vector2.new(0.5, 0.5)
+                inner.Position = UDim2.new(0.5, 0, 0.5, 0)
+                inner.Parent = box
+                Instance.new("UICorner", inner).CornerRadius = UDim.new(1, 0)
+
+                local inStroke = Instance.new("UIStroke")
+                inStroke.Color = baseColor
+                inStroke.Thickness = 1.5
+                inStroke.Transparency = 0.3
+                inStroke.Parent = inner
+                RegisterColorFov(inStroke, "Color")
+                InnerRing = inner
+
+                local inLines = Instance.new("Frame")
+                inLines.Size = UDim2.new(1, 0, 1, 0)
+                inLines.BackgroundTransparency = 1
+                inLines.AnchorPoint = Vector2.new(0.5, 0.5)
+                inLines.Position = UDim2.new(0.5, 0, 0.5, 0)
+                inLines.Parent = box
+                InnerTicks = inLines
+
+                for i = 1, 10 do
+                    local ang = (i / 10) * math.pi * 2
+                    local tickLine = Instance.new("Frame")
+                    tickLine.Size = UDim2.fromOffset(8, 2)
+                    tickLine.AnchorPoint = Vector2.new(0.5, 0.5)
+                    tickLine.BackgroundColor3 = baseColor
+                    tickLine.BorderSizePixel = 0
+                    tickLine.Rotation = math.deg(ang)
+                    tickLine.Position = UDim2.new(0.5, math.cos(ang) * (radius * 0.75), 0.5, math.sin(ang) * (radius * 0.75))
+                    tickLine.Parent = inLines
+                    RegisterColorFov(tickLine, "BackgroundColor3")
+                end
+            end
+        end, "RebuildFovCircle")
+    end
+
+    local function GarantirFovGui()
+        if XyronFov_Broken then return end
+        if XyronFov_Gui and XyronFov_Gui.Parent then
+            return XyronFov_Gui
+        end
+
+        local parentGui = FovLocalPlayer and (FovLocalPlayer:FindFirstChildOfClass("PlayerGui") or FovLocalPlayer:FindFirstChild("PlayerGui"))
+        if not parentGui then return nil end
+
+        local sg = Instance.new("ScreenGui")
+        sg.Name = "XyronHub_FovCircleGui"
+        sg.ResetOnSpawn = false
+        sg.IgnoreGuiInset = true
+        sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        sg.DisplayOrder = 999990
+        sg.Enabled = false
+        sg.Parent = parentGui
+
+        XyronFov_Gui = sg
+        RebuildFovCircle()
+        return sg
+    end
+
+    local function DestruirFovGui()
+        pcall(function()
+            if XyronFov_Gui then
+                XyronFov_Gui:Destroy()
+                XyronFov_Gui = nil
+                CustomContainer = nil
+            end
+        end)
+    end
+
+    XyronFov_RenderConn = FovRunService.RenderStepped:Connect(function(dt)
+        if XyronFov_Broken then return end
+
+        local okStep, errStep = pcall(function()
+            if not AimbotEnabled then
+                if XyronFov_Gui and XyronFov_Gui.Parent then
+                    XyronFov_Gui.Enabled = false
+                end
+                return
+            end
+
+            local gui = GarantirFovGui()
+            if not gui then return end
+            gui.Enabled = true
+
+            if RainbowFov then
+                local rainbowColor = Color3.fromHSV((tick() % 4) / 4, 1, 1)
+                for _, item in ipairs(FovElements) do
+                    if item.obj and item.obj.Parent then
+                        item.obj[item.prop] = rainbowColor
+                    end
+                end
+            end
+
+            local speed = tonumber(SpinSpeed) or 0
+            if FovStyle == "Custom" and CustomContainer and speed > 0 then
+                CurrentAngle = CurrentAngle + (speed * (dt or 0.016) * 25)
+                if InnerRing then InnerRing.Rotation = CurrentAngle end
+                if InnerTicks then InnerTicks.Rotation = CurrentAngle end
+                if OuterRing then OuterRing.Rotation = -CurrentAngle end
+                if OuterTicks then OuterTicks.Rotation = -CurrentAngle end
+            end
+
+            if not HasGunFov() then return end
+
+            local cam = workspace.CurrentCamera
+            local murderer = GetMurdererFov()
+            if not cam or not murderer or not murderer.Character then return end
+
+            local targetPart = murderer.Character:FindFirstChild("HumanoidRootPart") or murderer.Character:FindFirstChild("UpperTorso")
+            if not targetPart then return end
+
+            local screenPos, onScreen = cam:WorldToViewportPoint(targetPart.Position)
+            if not onScreen then return end
+
+            local centerScreen = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+            local target2D = Vector2.new(screenPos.X, screenPos.Y)
+            if (target2D - centerScreen).Magnitude <= (tonumber(FovRadius) or 120) then
+                cam.CFrame = CFrame.new(cam.CFrame.Position, targetPart.Position)
+            end
+        end)
+
+        if not okStep then
+            warn("⚠️ [XyronFov:RenderStepped] Erro isolado:", errStep)
+        end
+    end)
+
+    if Tabs and Tabs.Sheriff then
+        local FovSection = Tabs.Sheriff:Section({
+            Title = "Aimbot FOV",
+            Desc = "Escolha o estilo do FOV, ajuste o tamanho e a velocidade de giro, ative o arco-íris e ligue o Aimbot.",
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
+
+        if FovSection then
+            FovSection:Dropdown({
+                Title = "FOV Style",
+                Desc = "Escolha entre Simple ou Custom.",
+                Values = { "Simple", "Custom" },
+                Value = FovStyle,
+                Callback = function(Value)
+                    XyronFov_SafeCall(function()
+                        local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                        if escolhido then
+                            FovStyle = NormalizarEstiloFov(escolhido)
+                            RebuildFovCircle()
+                        end
+                    end, "DropdownStyle")
+                end,
+            })
+
+            FovSection:Slider({
+                Title = "FOV Size",
+                Desc = "Ajusta o tamanho do círculo FOV na tela.",
+                Step = 1,
+                Value = {
+                    Min = 20,
+                    Max = 400,
+                    Default = FovRadius,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    XyronFov_SafeCall(function()
+                        local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                        local num = tonumber(escolhido)
+                        if num ~= nil then
+                            FovRadius = math.clamp(num, 20, 400)
+                            RebuildFovCircle()
+                        end
+                    end, "SliderFovSize")
+                end,
+            })
+
+            FovSection:Slider({
+                Title = "Spin Speed",
+                Desc = "Ajusta a velocidade que o círculo vai ficar girando na tela (0 = parado).",
+                Step = 0.5,
+                Value = {
+                    Min = 0,
+                    Max = 10,
+                    Default = SpinSpeed,
+                },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    XyronFov_SafeCall(function()
+                        local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                        local num = tonumber(escolhido)
+                        if num ~= nil then
+                            SpinSpeed = math.clamp(num, 0, 10)
+                        end
+                    end, "SliderSpinSpeed")
+                end,
+            })
+
+            FovSection:Toggle({
+                Title = "Rainbow FOV",
+                Desc = "Deixa o círculo com efeito arco-íris.",
+                Value = RainbowFov,
+                Callback = function(Value)
+                    XyronFov_SafeCall(function()
+                        RainbowFov = Value
+                        if not Value then
+                            RebuildFovCircle()
+                        end
+                    end, "ToggleRainbowFov")
+                end,
+            })
+
+            FovSection:Toggle({
+                Title = "Enable Aimbot",
+                Desc = "Liga ou desliga o Aimbot FOV.",
+                Value = AimbotEnabled,
+                Callback = function(Value)
+                    XyronFov_SafeCall(function()
+                        AimbotEnabled = Value
+                        if Value then
+                            GarantirFovGui()
+                            if XyronFov_Gui and XyronFov_Gui.Parent then
+                                XyronFov_Gui.Enabled = true
+                            end
+                            RebuildFovCircle()
+                        else
+                            DestruirFovGui()
+                        end
+                        if type(Notify) == "function" then
+                            Notify("Aimbot FOV", Value and "Aimbot FOV ativado!" or "Aimbot FOV desativado!", Value and "check" or "info")
+                        end
+                    end, "ToggleEnableAimbot")
+                end,
+            })
+        end
+    end
+end)
+
+if not XyronFov_InitOk then
+    XyronFov_IsolarModulo("Inicializacao", XyronFov_InitErr)
+end
 
 
 
