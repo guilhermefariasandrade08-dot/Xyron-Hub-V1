@@ -931,6 +931,441 @@ local okMain, errMain = pcall(function()
         end)
     end)
 
+
+
+-- =========================================================================
+-- MURDERER SYSTEM — KILL ALL (BUTTON / AUTO + AURA / TELEPORT)
+-- =========================================================================
+
+XyronStep("Murderer System (Kill All)")
+
+local murderKillModoExecucao = "Button Kill All" -- "Button Kill All" ou "Auto Kill All"
+local murderKillMetodo = "Aura" -- "Aura" ou "Teleport"
+local murderKillAtivo = false
+local murderKillEmExecucao = false
+local murderAutoLoopRunning = false
+
+local KILL_ALL_BUTTON_SIZE = 100
+local KillAllButtonGui = nil
+local currentKillBtnRef = nil
+local currentKillCornerRef = nil
+local currentKillStrokeRef = nil
+local currentKillTextRef = nil
+
+local function PlayerTemFaca()
+    return XyronRoles:HasTool(LocalPlayer, "Knife") ~= nil
+end
+
+local function GarantirFacaEquipada(char, faca)
+    if not char or not faca then return false end
+    if faca.Parent ~= char then
+        pcall(function()
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hum:EquipTool(faca)
+            end
+        end)
+        if faca.Parent ~= char then
+            pcall(function()
+                faca.Parent = char
+            end)
+        end
+        task.wait(0.02)
+    end
+    return faca.Parent == char
+end
+
+local function ExecutarAtaque(alvoPlr)
+    local char = LocalPlayer and LocalPlayer.Character
+    if not char or not alvoPlr or not alvoPlr.Character then return end
+
+    local faca = XyronRoles:HasTool(LocalPlayer, "Knife")
+    if not faca then return end
+
+    GarantirFacaEquipada(char, faca)
+
+    local head = alvoPlr.Character:FindFirstChild("Head")
+    local hrp = alvoPlr.Character:FindFirstChild("HumanoidRootPart")
+    local alvoPart = head or hrp
+    if not alvoPart then return end
+
+    local eventos = faca:FindFirstChild("Events")
+    if eventos then
+        pcall(function()
+            if eventos:FindFirstChild("KnifeStabbed") then
+                eventos.KnifeStabbed:FireServer()
+            end
+            if eventos:FindFirstChild("HandleTouched") and head then
+                eventos.HandleTouched:FireServer(head)
+            end
+        end)
+    end
+
+    pcall(function()
+        faca:Activate()
+    end)
+
+    local handle = faca:FindFirstChild("Handle")
+    if handle and handle:IsA("BasePart") and alvoPart:IsA("BasePart") then
+        pcall(function()
+            firetouchinterest(handle, alvoPart, 0)
+            task.wait(0.02)
+            firetouchinterest(handle, alvoPart, 1)
+        end)
+    end
+end
+
+local function ObterAlvosVivosMurderer()
+    XyronRoles:Refresh(false)
+    local lista = {}
+
+    for _, alvo in ipairs(Players:GetPlayers()) do
+        if alvo ~= LocalPlayer and XyronRoles:IsPlayerAliveInRound(alvo) then
+            local char = alvo.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                table.insert(lista, {
+                    Player = alvo,
+                    Character = char,
+                    HRP = hrp,
+                    Humanoid = hum,
+                })
+            end
+        end
+    end
+
+    return lista
+end
+
+local function MostrarFeedbackBotaoKillAll(textoLabel, texto, corFundo, corBorda, duracao)
+    if textoLabel and textoLabel.Parent then
+        textoLabel.Text = texto
+    end
+    if currentKillBtnRef and currentKillBtnRef.Parent and corFundo then
+        currentKillBtnRef.BackgroundColor3 = corFundo
+    end
+    if currentKillStrokeRef and currentKillStrokeRef.Parent and corBorda then
+        currentKillStrokeRef.Color = corBorda
+    end
+
+    if duracao and duracao > 0 then
+        task.delay(duracao, function()
+            if textoLabel and textoLabel.Parent then
+                textoLabel.Text = "Kill All"
+            end
+            if currentKillBtnRef and currentKillBtnRef.Parent then
+                currentKillBtnRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            end
+            if currentKillStrokeRef and currentKillStrokeRef.Parent then
+                currentKillStrokeRef.Color = PlayerTemFaca() and Color3.fromRGB(60, 220, 100) or Color3.fromRGB(39, 40, 48)
+            end
+        end)
+    end
+end
+
+local function KillAllInstantaneo(textoLabel)
+    if murderKillEmExecucao then return end
+    if not ClaimMotion("MurderKillAll") then return end
+
+    murderKillEmExecucao = true
+
+    local ok, err = pcall(function()
+        if not PlayerTemFaca() then
+            MostrarFeedbackBotaoKillAll(
+                textoLabel,
+                "Not Murderer",
+                Color3.fromRGB(200, 40, 40),
+                Color3.fromRGB(255, 60, 60),
+                1
+            )
+            return
+        end
+
+        local char = LocalPlayer and LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not char or not hrp then return end
+
+        local alvos = ObterAlvosVivosMurderer()
+        if #alvos == 0 then
+            MostrarFeedbackBotaoKillAll(
+                textoLabel,
+                "No Targets",
+                Color3.fromRGB(35, 35, 42),
+                Color3.fromRGB(90, 90, 105),
+                0.9
+            )
+            return
+        end
+
+        MostrarFeedbackBotaoKillAll(
+            textoLabel,
+            "Killing...",
+            Color3.fromRGB(15, 15, 15),
+            Color3.fromRGB(220, 50, 50),
+            nil
+        )
+
+        local posOriginal = hrp.CFrame
+
+        for _, item in ipairs(alvos) do
+            if murderKillModoExecucao == "Auto Kill All" and not murderKillAtivo then
+                break
+            end
+
+            local myChar = LocalPlayer and LocalPlayer.Character
+            local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+            if not myChar or not myHRP or not PlayerTemFaca() then
+                break
+            end
+
+            if item.HRP and item.HRP.Parent and item.Humanoid and item.Humanoid.Health > 0 then
+                if murderKillMetodo == "Teleport" then
+                    myHRP.CFrame = item.HRP.CFrame * CFrame.new(0, 0, 2.2)
+                    ExecutarAtaque(item.Player)
+                    task.wait(0.08)
+                else
+                    -- Aura: traz o alvo para perto do seu alcance e executa o ataque
+                    pcall(function()
+                        item.HRP.CFrame = myHRP.CFrame * CFrame.new(0, 0, -2.5)
+                    end)
+                    ExecutarAtaque(item.Player)
+                    task.wait(0.04)
+                end
+            end
+        end
+
+        if murderKillMetodo == "Teleport" and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and posOriginal then
+            pcall(function()
+                LocalPlayer.Character.HumanoidRootPart.CFrame = posOriginal
+                LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+                LocalPlayer.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+            end)
+        end
+
+        MostrarFeedbackBotaoKillAll(
+            textoLabel,
+            "Kill All",
+            Color3.fromRGB(0, 0, 0),
+            PlayerTemFaca() and Color3.fromRGB(60, 220, 100) or Color3.fromRGB(39, 40, 48),
+            nil
+        )
+    end)
+
+    if not ok then
+        XyronError(err, "MurdererKillAll")
+        MostrarFeedbackBotaoKillAll(textoLabel, "Kill All", Color3.fromRGB(0, 0, 0), Color3.fromRGB(39, 40, 48), nil)
+    end
+
+    ReleaseMotion("MurderKillAll")
+    murderKillEmExecucao = false
+end
+
+local function RemoverKillAllButton()
+    if KillAllButtonGui then
+        pcall(function()
+            KillAllButtonGui.Enabled = false
+        end)
+    end
+end
+
+function CreateKillAllButton()
+    local parentGui = Sheriff_PlayerGui or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")) or CoreGui
+    if not parentGui then return end
+
+    if KillAllButtonGui and KillAllButtonGui.Parent then
+        KillAllButtonGui.Enabled = true
+        if currentKillAllBtnRef then
+            currentKillAllBtnRef.Size = UDim2.fromOffset(KILL_ALL_BUTTON_SIZE, KILL_ALL_BUTTON_SIZE)
+        end
+        return
+    end
+
+    local GuiBtn = Instance.new("ScreenGui")
+    GuiBtn.Name = "Murderer_KillAllGui"
+    GuiBtn.ResetOnSpawn = false
+    GuiBtn.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    GuiBtn.DisplayOrder = 999999
+    GuiBtn.Parent = parentGui
+
+    local Btn = Instance.new("ImageButton")
+    Btn.AnchorPoint = Vector2.new(0.5, 0.5)
+    Btn.Position = UDim2.new(0.5, 0, 0.65, 0)
+    Btn.Size = UDim2.fromOffset(KILL_ALL_BUTTON_SIZE, KILL_ALL_BUTTON_SIZE)
+    Btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    Btn.BackgroundTransparency = 0.4
+    Btn.AutoButtonColor = false
+    Btn.BorderSizePixel = 0
+    Btn.Parent = GuiBtn
+
+    currentKillAllBtnRef = Btn
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 10)
+    Corner.Parent = Btn
+    currentKillAllCornerRef = Corner
+
+    local Borda = Instance.new("UIStroke")
+    Borda.Color = Color3.fromRGB(39, 40, 48)
+    Borda.Thickness = 1.5
+    Borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    Borda.Parent = Btn
+    currentKillAllStrokeRef = Borda
+
+    local Texto = Instance.new("TextLabel")
+    Texto.Name = "KillAllText"
+    Texto.Size = UDim2.new(1, 0, 1, 0)
+    Texto.BackgroundTransparency = 1
+    Texto.Text = "Kill All"
+    Texto.TextColor3 = Color3.fromRGB(245, 245, 245)
+    Texto.Font = Enum.Font.GothamBold
+    Texto.TextSize = 14
+    Texto.TextWrapped = true
+    Texto.Parent = Btn
+    currentKillTextRef = Texto
+
+    task.spawn(function()
+        while KillAllButtonGui and KillAllButtonGui.Parent and Btn and Texto and currentKillAllStrokeRef do
+            if Texto.Text ~= "Not Murderer" and Texto.Text ~= "Killing..." and Texto.Text ~= "No Targets" then
+                if PlayerTemFaca() then
+                    currentKillAllStrokeRef.Color = Color3.fromRGB(60, 220, 100)
+                else
+                    currentKillAllStrokeRef.Color = Color3.fromRGB(39, 40, 48)
+                end
+            end
+            task.wait(0.4)
+        end
+    end)
+
+    local dragStart, startPos, isDraggingKillAll = nil, nil, false
+
+    Btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            isDraggingKillAll = false
+            dragStart = input.Position
+            startPos = Btn.AbsolutePosition
+        end
+    end)
+
+    Btn.InputChanged:Connect(function(input)
+        if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) and dragStart then
+            local delta = input.Position - dragStart
+            if delta.Magnitude > 10 then
+                isDraggingKillAll = true
+                Btn.Position = UDim2.new(
+                    0,
+                    startPos.X + delta.X + (Btn.AbsoluteSize.X / 2),
+                    0,
+                    startPos.Y + delta.Y + (Btn.AbsoluteSize.Y / 2)
+                )
+            end
+        end
+    end)
+
+    Btn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            if not isDraggingKillAll then
+                KillAllInstantaneo(Texto)
+            end
+            dragStart = nil
+            isDraggingKillAll = false
+        end
+    end)
+
+    KillAllButtonGui = GuiBtn
+end
+
+local function IniciarAutoKillAllLoop()
+    if murderAutoLoopRunning then return end
+    murderAutoLoopRunning = true
+
+    task.spawn(function()
+        while murderKillAtivo and murderKillModoExecucao == "Auto Kill All" do
+            if not murderKillEmExecucao then
+                KillAllInstantaneo(currentKillTextRef)
+            end
+            task.wait(0.25)
+        end
+        murderAutoLoopRunning = false
+    end)
+end
+
+local function AtualizarEstadoKillAll()
+    if not murderKillAtivo then
+        RemoverKillAllButton()
+        return
+    end
+
+    if murderKillModoExecucao == "Button Kill All" then
+        CreateKillAllButton()
+    elseif murderKillModoExecucao == "Auto Kill All" then
+        RemoverKillAllButton()
+        IniciarAutoKillAllLoop()
+    end
+end
+
+XyronSafe("Murderer_KillAll_UI", function()
+    if not Tabs or not Tabs.Murderer then return end
+
+    local KillAllSection = Tabs.Murderer:Section({
+        Title = "Kill All",
+        Desc = "Escolha entre Button Kill All ou Auto Kill All e o método Aura ou Teleport.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    if not KillAllSection then return end
+
+    KillAllSection:Dropdown({
+        Title = "Execution Mode",
+        Desc = "Button Kill All exibe o botão (tamanho 100); Auto Kill All executa sozinho.",
+        Values = { "Button Kill All", "Auto Kill All" },
+        Value = murderKillModoExecucao,
+        Callback = function(Value)
+            local escolhido = ExtrairValorDropdown(Value)
+            if escolhido then
+                murderKillModoExecucao = tostring(escolhido)
+                AtualizarEstadoKillAll()
+            end
+        end,
+    })
+
+    KillAllSection:Dropdown({
+        Title = "Kill Method",
+        Desc = "Aura ataca os alvos; Teleport vai até cada alvo e retorna.",
+        Values = { "Aura", "Teleport" },
+        Value = murderKillMetodo,
+        Callback = function(Value)
+            local escolhido = ExtrairValorDropdown(Value)
+            if escolhido then
+                murderKillMetodo = tostring(escolhido)
+            end
+        end,
+    })
+
+    KillAllSection:Toggle({
+        Title = "Enable Kill All",
+        Desc = "Mostra/oculta o botão Kill All ou liga/desliga o Auto Kill All.",
+        Value = false,
+        Callback = function(Value)
+            murderKillAtivo = Value
+            AtualizarEstadoKillAll()
+            if Value then
+                Notify("Murderer", "Kill All ativado (" .. murderKillModoExecucao .. " • " .. murderKillMetodo .. ")!", "check")
+            else
+                Notify("Murderer", "Kill All desativado!", "info")
+            end
+        end,
+    })
+end)
+
+
+
+
+
+
+
+
     -- =========================================================================
     -- 11. SHERIFF SYSTEM — SILENT AIM & RAGE SHOOT
     -- =========================================================================
