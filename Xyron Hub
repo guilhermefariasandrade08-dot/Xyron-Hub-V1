@@ -2,7 +2,7 @@
 -- XYRON HUB | DIAGNOSTIC + UNIFIED FULL BUILD
 -- VERSION 1.0.0
 --==================================================
-
+-- ATUALIZADO
 --==================================================
 -- 00. DIAGNOSTIC LOGGER (CONSOLE EXTREME TRACE)
 --==================================================
@@ -520,7 +520,7 @@ local okMain, errMain = pcall(function()
 
     local function UpdateNotificationControls()
         for _, control in ipairs(NotificationControls) do
-            SetControlLocked(control, not NotificationsEnabled, "Enable Notifications First")
+            SetControlLocked(control, not NotificationsEnabled)
         end
     end
 
@@ -544,7 +544,7 @@ local okMain, errMain = pcall(function()
         if selectedImage then
             pcall(function() WindUI:SetTheme("Dark") end)
             if ThemeDropdown then
-                SetControlLocked(ThemeDropdown, true, "Background Active")
+                SetControlLocked(ThemeDropdown, true)
                 if not UpdatingThemeDropdown then
                     UpdatingThemeDropdown = true
                     pcall(function() ThemeDropdown:Select("Dark") end)
@@ -582,7 +582,7 @@ local okMain, errMain = pcall(function()
             XyronSafe("EmptyConsole", function()
                 EmptyConsole = ConsoleSection:Paragraph({
                     Title = "Console Empty",
-                    Desc = "Nenhuma mensagem registrada no momento.",
+                    Desc = "Aguardando mensagens...",
                 })
             end)
         end
@@ -615,7 +615,7 @@ local okMain, errMain = pcall(function()
             table.insert(ConsoleItems, newMessage)
         end
 
-        if typeName == "ERROR" and NotificationsEnabled and ErrorNotifications then
+        if typeName == "ERROR" and ErrorNotifications then
             Notify("Console Error", tostring(message), "alert-circle")
         end
 
@@ -801,13 +801,13 @@ local okMain, errMain = pcall(function()
     end)
 
     Players.PlayerAdded:Connect(function(plr)
-        if NotificationsEnabled and PlayerNotifications then
+        if PlayerNotifications then
             Notify("Player Joined", plr.Name .. " joined the server.", "user-plus")
         end
     end)
 
     Players.PlayerRemoving:Connect(function(plr)
-        if NotificationsEnabled and PlayerNotifications then
+        if PlayerNotifications then
             Notify("Player Left", plr.Name .. " left the server.", "user-minus")
         end
     end)
@@ -848,94 +848,82 @@ local okMain, errMain = pcall(function()
 
     local HubInfo = Tabs.Informations and Tabs.Informations:Section({
         Title = "Hub Information",
-        Desc = "Contém informações gerais do Hub, versão, jogo, usuário e tempo de sessão.",
+        Desc = "Informações gerais do Hub.",
         Box = true,
         BoxBorder = true,
         Opened = true,
     })
 
     if HubInfo then
-        HubInfo:Paragraph({ Title = "Hub Name", Desc = "Nome atual do Hub." })
-        HubInfo:Paragraph({ Title = "Version", Desc = "Versão atual instalada do script." })
-        HubInfo:Paragraph({ Title = "Game", Desc = "Jogo alvo suportado pelo Hub." })
-        HubInfo:Paragraph({ Title = "Library", Desc = "Biblioteca gráfica usada na interface." })
-        HubInfo:Paragraph({ Title = "Player", Desc = "Seu nome de usuário no Roblox." })
-        HubInfo:Paragraph({ Title = "User ID", Desc = "Seu ID numérico de conta no Roblox." })
+        HubInfo:Paragraph({ Title = "Hub Name", Desc = HUB_NAME })
+        HubInfo:Paragraph({ Title = "Version", Desc = HUB_VERSION })
+        HubInfo:Paragraph({ Title = "Game", Desc = GAME_NAME })
+        HubInfo:Paragraph({ Title = "Library", Desc = "Footagesus WindUI " .. Version })
+        HubInfo:Paragraph({ Title = "Player", Desc = LocalPlayer.Name })
+        HubInfo:Paragraph({ Title = "User ID", Desc = tostring(LocalPlayer.UserId) })
         SessionInfo = HubInfo:Paragraph({ Title = "Session Time", Desc = "00:00:00" })
     end
 
     local ServerInfo = Tabs.Informations and Tabs.Informations:Section({
         Title = "Server",
-        Desc = "Contém dados da partida/servidor e o aviso de entrada ou saída de jogadores.",
+        Desc = "Detalhes do servidor atual.",
         Box = true,
         BoxBorder = true,
         Opened = true,
     })
 
     if ServerInfo then
-        ServerPlayers = ServerInfo:Paragraph({ Title = "Players", Desc = "Carregando quantidade de jogadores..." })
-        ServerInfo:Paragraph({ Title = "Place ID", Desc = "ID do mapa/jogo atual." })
-        ServerInfo:Paragraph({ Title = "Job ID", Desc = "ID único da instância do servidor atual." })
-        local PlayerNotifToggle = ServerInfo:Toggle({
+        ServerPlayers = ServerInfo:Paragraph({ Title = "Players", Desc = "Loading..." })
+        ServerInfo:Paragraph({ Title = "Place ID", Desc = tostring(game.PlaceId) })
+        ServerInfo:Paragraph({ Title = "Job ID", Desc = game.JobId ~= "" and game.JobId or "Unavailable" })
+        ServerInfo:Toggle({
             Title = "Player Notifications",
-            Desc = "Envia um aviso quando um jogador entra ou sai do servidor (requer Enable Notifications ligado).",
-            Value = PlayerNotifications,
+            Desc = "Notifica quando alguém entra ou sai.",
+            Value = false,
             Callback = function(value)
-                if not NotificationsEnabled then
-                    PlayerNotifications = false
-                    return
-                end
                 PlayerNotifications = value
             end,
         })
-        table.insert(NotificationControls, PlayerNotifToggle)
     end
 
     local Performance = Tabs.Informations and Tabs.Informations:Section({
         Title = "Performance",
-        Desc = "Contém leituras em tempo real de FPS, ping e consumo de rede.",
+        Desc = "Monitoramento em tempo real.",
         Box = true,
         BoxBorder = true,
         Opened = true,
     })
 
     if Performance then
-        FPSInfo = Performance:Paragraph({ Title = "FPS", Desc = "Calculando quadros por segundo..." })
-        PingInfo = Performance:Paragraph({ Title = "Ping", Desc = "Calculando latência com o servidor..." })
-        ReceiveInfo = Performance:Paragraph({ Title = "Download", Desc = "Calculando taxa de recebimento de dados..." })
-        SendInfo = Performance:Paragraph({ Title = "Upload", Desc = "Calculando taxa de envio de dados..." })
+        FPSInfo = Performance:Paragraph({ Title = "FPS", Desc = "Calculando..." })
+        PingInfo = Performance:Paragraph({ Title = "Ping", Desc = "Calculando..." })
+        ReceiveInfo = Performance:Paragraph({ Title = "Download", Desc = "Calculando..." })
+        SendInfo = Performance:Paragraph({ Title = "Upload", Desc = "Calculando..." })
     end
 
     ConsoleSection = Tabs.Informations and Tabs.Informations:Section({
         Title = "Console",
-        Desc = "Contém o registro de mensagens do console, o aviso de erros e a limpeza de logs.",
+        Desc = "Mensagens que aparecem durante a execução.",
         Box = true,
         BoxBorder = true,
         Opened = true,
     })
 
     if ConsoleSection then
-        local ErrorNotifToggle = ConsoleSection:Toggle({
+        ConsoleSection:Toggle({
             Title = "Error Notifications",
-            Desc = "Envia um aviso na tela sempre que ocorrer um erro no console (requer Enable Notifications ligado).",
-            Value = ErrorNotifications,
+            Desc = "Notifica quando aparece um erro no console.",
+            Value = true,
             Callback = function(value)
-                if not NotificationsEnabled then
-                    ErrorNotifications = false
-                    return
-                end
                 ErrorNotifications = value
             end,
         })
-        table.insert(NotificationControls, ErrorNotifToggle)
 
         EmptyConsole = ConsoleSection:Paragraph({
             Title = "Console Empty",
-            Desc = "Nenhuma mensagem registrada no momento.",
+            Desc = "Aguardando mensagens...",
         })
     end
-
-    UpdateNotificationControls()
 
     LogService.MessageOut:Connect(function(message, messageType)
         pcall(function()
@@ -957,14 +945,14 @@ pcall(function()
     local CoreGuiRef = game:GetService("CoreGui")
     local PlayerGuiRef = LocalPlr and LocalPlr:FindFirstChild("PlayerGui")
 
-    local murderKillModoExecucao = "Button Kill All"
-    local murderKillMetodo = "Aura"
+    local murderKillModoExecucao = "Button Kill All" -- "Button Kill All" ou "Auto Kill All"
+    local murderKillMetodo = "Aura" -- "Aura" ou "Teleport"
     local murderKillAtivo = false
     local murderKillEmExecucao = false
     local murderAutoLoopRunning = false
 
     local KILL_ALL_WIDTH = 110
-    local KILL_ALL_HEIGHT = 110 / 2.5
+    local KILL_ALL_HEIGHT = 110 / 2.5 -- 44
     local COR_BORDA_PADRAO = Color3.fromRGB(39, 40, 48)
     local COR_FUNDO_PADRAO = Color3.fromRGB(0, 0, 0)
 
@@ -997,6 +985,10 @@ pcall(function()
         if not char then return nil end
         local bp = LocalPlr:FindFirstChild("Backpack")
         return char:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife")) or nil
+    end
+
+    local function PlayerTemFaca()
+        return PegarFaca() ~= nil
     end
 
     local function GarantirFacaEquipada(char, faca)
@@ -1122,6 +1114,7 @@ pcall(function()
                 end)
             end
         else
+            -- Aura: dispara nos alvos válidos sem puxar nem teleportar ninguém
             for _, item in ipairs(alvos) do
                 if murderKillModoExecucao == "Auto Kill All" and not murderKillAtivo then
                     break
@@ -1222,7 +1215,7 @@ pcall(function()
         end)
 
         Btn.InputChanged:Connect(function(input)
-            if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) and dragStart then
+            if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) and dragStart then
                 local delta = input.Position - dragStart
                 if delta.Magnitude > 10 then
                     isDraggingKillAll = true
@@ -1285,7 +1278,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local KillAllSection = Tabs.Murderer:Section({
             Title = "Kill All",
-            Desc = "Contém o modo de execução (botão ou automático), o método (aura ou teleporte) e o interruptor geral.",
+            Desc = "Escolha entre Button Kill All ou Auto Kill All e o método Aura ou Teleport.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1294,7 +1287,7 @@ pcall(function()
         if KillAllSection then
             KillAllSection:Dropdown({
                 Title = "Execution Mode",
-                Desc = "Escolhe se o ataque será disparado pelo botão retangular de 110 na tela ou em loop automático.",
+                Desc = "Button Kill All exibe o botão retângulo (110); Auto Kill All executa em loop.",
                 Values = { "Button Kill All", "Auto Kill All" },
                 Value = murderKillModoExecucao,
                 Callback = function(Value)
@@ -1308,7 +1301,7 @@ pcall(function()
 
             KillAllSection:Dropdown({
                 Title = "Kill Method",
-                Desc = "Escolhe entre atacar os jogadores vivos diretamente (Aura) ou teleportar até cada um e voltar (Teleport).",
+                Desc = "Aura ataca os alvos válidos; Teleport vai até cada alvo e retorna.",
                 Values = { "Aura", "Teleport" },
                 Value = murderKillMetodo,
                 Callback = function(Value)
@@ -1321,15 +1314,15 @@ pcall(function()
 
             KillAllSection:Toggle({
                 Title = "Enable Kill All",
-                Desc = "Mostra ou esconde o botão Kill All na tela ou liga e desliga o loop automático.",
+                Desc = "Mostra/oculta o botão Kill All ou liga/desliga o Auto Kill All.",
                 Value = false,
                 Callback = function(Value)
                     murderKillAtivo = Value
                     AtualizarEstadoKillAll()
                     if Value then
-                        Avisar("Murderer", "Kill All enabled (" .. murderKillModoExecucao .. " • " .. murderKillMetodo .. ")!", "check")
+                        Avisar("Murderer", "Kill All ativado (" .. murderKillModoExecucao .. " • " .. murderKillMetodo .. ")!", "check")
                     else
-                        Avisar("Murderer", "Kill All disabled!", "info")
+                        Avisar("Murderer", "Kill All desativado!", "info")
                     end
                 end,
             })
@@ -1354,7 +1347,7 @@ pcall(function()
 
     local throwKnifeAtivo = false
     local tamanhoThrowBase = 110
-    local LEAD_DISTANCE_MAX = 5
+    local LEAD_DISTANCE_MAX = 5 -- Avanço máximo em studs na direção do movimento
     local COR_BORDA_PADRAO = Color3.fromRGB(39, 40, 48)
     local COR_FUNDO_PADRAO = Color3.fromRGB(0, 0, 0)
 
@@ -1408,18 +1401,24 @@ pcall(function()
         end
     end
 
+    -- Calcula a posição prevista do alvo considerando:
+    -- - velocidade linear (laterais X/Z e vertical Y em pulo/queda)
+    -- - direção de movimento (MoveDirection) com limite de até ~5 studs
     local function CalcularPosicaoPrevista(myPos, targetHRP, targetHum)
         local basePos = targetHRP.Position
         local vel = targetHRP.AssemblyLinearVelocity
         local pingSec = PegarPingSegundos()
         local distancia = (basePos - myPos).Magnitude
 
+        -- Tempo estimado de viagem da faca + compensação de ping
         local velocidadeFaca = 85
         local tempoVoo = math.clamp(distancia / velocidadeFaca, 0.04, 0.45)
         local tempoTotal = pingSec + tempoVoo
 
+        -- Deslocamento pela velocidade real (inclui andar pros lados, pular e cair)
         local deltaVel = vel * tempoTotal
 
+        -- Reforço direcional limitado a LEAD_DISTANCE_MAX (5 studs) na direção do movimento
         local dirMov = Vector3.zero
         if vel.Magnitude > 1.5 then
             dirMov = vel.Unit
@@ -1437,6 +1436,9 @@ pcall(function()
         return basePos + deltaTotal
     end
 
+    -- Acha o jogador vivo mais próximo e retorna:
+    -- 1) origemCF = sua posição olhando para a posição prevista do alvo
+    -- 2) destinoCF = posição prevista do alvo (lado/pulo/queda)
     local function ObterAlvoProximo()
         local myChar = LocalPlr and LocalPlr.Character
         local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
@@ -1604,7 +1606,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local ThrowSection = Tabs.Murderer:Section({
             Title = "Throw Knife",
-            Desc = "Contém o ajuste do tamanho do botão e o interruptor para arremessar a faca com previsão no alvo mais próximo.",
+            Desc = "Arremessa a faca da sua posição acompanhando movimento lateral, pulo e queda.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1613,7 +1615,7 @@ pcall(function()
         if ThrowSection then
             ThrowSection:Slider({
                 Title = "Button Size",
-                Desc = "Ajusta a largura e escala do botão flutuante Throw Knife de 110 a 350.",
+                Desc = "Ajusta o tamanho do botão Throw Knife (110 a 350).",
                 Step = 5,
                 Value = { Min = 110, Max = 350, Default = tamanhoThrowBase },
                 IsTooltip = true,
@@ -1628,16 +1630,16 @@ pcall(function()
 
             ThrowSection:Toggle({
                 Title = "Enable Throw Knife",
-                Desc = "Mostra ou esconde o botão flutuante que joga a faca com previsão de movimento.",
+                Desc = "Exibe ou oculta o botão flutuante de arremessar faca.",
                 Value = false,
                 Callback = function(Value)
                     throwKnifeAtivo = Value
                     if Value then
                         CreateThrowButton()
-                        Avisar("Murderer", "Throw Knife enabled!", "check")
+                        Avisar("Murderer", "Throw Knife ativado!", "check")
                     else
                         RemoverThrowButton()
-                        Avisar("Murderer", "Throw Knife disabled!", "info")
+                        Avisar("Murderer", "Throw Knife desativado!", "info")
                     end
                 end,
             })
@@ -2044,7 +2046,7 @@ end)
 
         local ShootModeSection = Tabs.Sheriff and Tabs.Sheriff:Section({
             Title = "Silent AIM / Rage Shoot",
-            Desc = "Contém a escolha do modo de disparo, o tamanho do botão e o interruptor de ativação.",
+            Desc = "Escolha entre Silent AIM ou Rage Shoot, ajuste o botão e ative na tela.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -2053,7 +2055,7 @@ end)
         if ShootModeSection then
             ShootModeSection:Dropdown({
                 Title = "Mode",
-                Desc = "Escolhe entre atirar com previsão no assassino (Silent AIM) ou ir atrás dele, atirar e voltar (Rage Shoot).",
+                Desc = "Silent AIM mira com predição; Rage Shoot vai atrás do assassino, atira e volta.",
                 Values = { "Silent AIM", "Rage Shoot" },
                 Value = modoShootAtual,
                 Callback = function(Value)
@@ -2069,7 +2071,7 @@ end)
 
             ShootModeSection:Slider({
                 Title = "Button Size",
-                Desc = "Aumenta ou diminui o tamanho do botão flutuante de disparo de 0 a 200.",
+                Desc = "Aumenta ou diminui o tamanho do botão flutuante (0 a 200).",
                 Step = 1,
                 Value = { Min = 0, Max = 200, Default = tamanhoShootAtual },
                 IsTooltip = true,
@@ -2087,17 +2089,17 @@ end)
 
             ShootModeSection:Toggle({
                 Title = "Enable Shoot",
-                Desc = "Mostra ou esconde o botão flutuante de disparo na tela.",
+                Desc = "Exibe ou oculta o botão flutuante de Silent AIM / Rage Shoot.",
                 Value = false,
                 Callback = function(Value)
                     ShootSafeCall(function()
                         toggleShootAtivo = Value
                         if Value then
                             CreateShootButton()
-                            Notify("Sheriff", modoShootAtual .. " enabled!", "check")
+                            Notify("Sheriff", modoShootAtual .. " ativado!", "check")
                         else
                             RemoveShootButton()
-                            Notify("Sheriff", modoShootAtual .. " disabled!", "info")
+                            Notify("Sheriff", modoShootAtual .. " desativado!", "info")
                         end
                     end, "ToggleEnableShoot")
                 end,
@@ -2116,9 +2118,9 @@ end)
 local FovGui = nil
 local fovAtivo = false
 local fovMostrandoCirculo = false
-local fovEstiloAtual = "Simple"
+local fovEstiloAtual = "Simple" -- "Simple" ou "Modified"
 local fovTamanhoRadius = 120
-local fovVelocidadeGiro = 2
+local fovVelocidadeGiro = 2 -- Varia de 0 a 10
 local fovRainbowAtivo = false
 
 local circleFrame = nil
@@ -2189,6 +2191,7 @@ local function AtualizarElementosFov()
         container.Parent = FovGui
         circleFrame = container
 
+        -- Anel Externo
         local outer = Instance.new("Frame")
         outer.Size = UDim2.fromScale(1, 1)
         outer.BackgroundTransparency = 1
@@ -2210,6 +2213,7 @@ local function AtualizarElementosFov()
         AdicionarElementoCorFov(outStroke, "Color")
         modOuterRing = outer
 
+        -- Linhas do Externo
         local outerLinesHolder = Instance.new("Frame")
         outerLinesHolder.Size = UDim2.fromScale(1, 1)
         outerLinesHolder.BackgroundTransparency = 1
@@ -2235,6 +2239,7 @@ local function AtualizarElementosFov()
             AdicionarElementoCorFov(line, "BackgroundColor3")
         end
 
+        -- Anel Interno
         local inner = Instance.new("Frame")
         inner.Size = UDim2.fromScale(0.75, 0.75)
         inner.BackgroundTransparency = 1
@@ -2256,6 +2261,7 @@ local function AtualizarElementosFov()
         AdicionarElementoCorFov(inStroke, "Color")
         modInnerRing = inner
 
+        -- Linhas do Interno
         local innerLinesHolder = Instance.new("Frame")
         innerLinesHolder.Size = UDim2.fromScale(1, 1)
         innerLinesHolder.BackgroundTransparency = 1
@@ -2305,6 +2311,19 @@ local function CriarFovGui()
 
     FovGui = gui
     AtualizarElementosFov()
+end
+
+local function RemoverFovGui()
+    if FovGui then
+        pcall(function() FovGui:Destroy() end)
+        FovGui = nil
+        circleFrame = nil
+        modOuterRing = nil
+        modInnerRing = nil
+        modOuterLinesHolder = nil
+        modInnerLinesHolder = nil
+        table.clear(elementosVisualFov)
+    end
 end
 
 local function PlayerTemArmaFov()
@@ -2366,7 +2385,7 @@ XyronSafe("SheriffFOV_UI", function()
 
     local FovSection = Tabs.Sheriff:Section({
         Title = "FOV Aim Assist",
-        Desc = "Contém o estilo, raio, giro, exibição, arco-íris e ativação da mira assistida por FOV.",
+        Desc = "Mira no assassino dentro do raio do FOV quando você estiver com a arma.",
         Box = true,
         BoxBorder = true,
         Opened = true,
@@ -2375,7 +2394,7 @@ XyronSafe("SheriffFOV_UI", function()
 
     FovSection:Dropdown({
         Title = "FOV Style",
-        Desc = "Escolhe entre o círculo simples (Simple) ou duplo com linhas e giro (Modified).",
+        Desc = "Escolha entre Simple ou Modified.",
         Values = { "Simple", "Modified" },
         Value = fovEstiloAtual,
         Callback = function(Value)
@@ -2392,7 +2411,7 @@ XyronSafe("SheriffFOV_UI", function()
 
     FovSection:Slider({
         Title = "FOV Radius",
-        Desc = "Ajusta o tamanho do raio do círculo de FOV de 30 a 350.",
+        Desc = "Ajusta o raio do círculo de mira (30 a 350).",
         Step = 5,
         Value = { Min = 30, Max = 350, Default = fovTamanhoRadius },
         IsTooltip = true,
@@ -2410,7 +2429,7 @@ XyronSafe("SheriffFOV_UI", function()
 
     FovSpinSpeedSlider = FovSection:Slider({
         Title = "Spin Speed",
-        Desc = "Define a velocidade de rotação de 0 a 10 no estilo Modified.",
+        Desc = "Velocidade de rotação do estilo Modified (0 a 10).",
         Step = 0.5,
         Value = { Min = 0, Max = 10, Default = fovVelocidadeGiro },
         IsTooltip = true,
@@ -2426,7 +2445,7 @@ XyronSafe("SheriffFOV_UI", function()
 
     FovSection:Toggle({
         Title = "Show FOV Circle",
-        Desc = "Mostra ou esconde o círculo do FOV no centro da tela.",
+        Desc = "Exibe ou oculta o círculo do FOV na tela.",
         Value = fovMostrandoCirculo,
         Callback = function(Value)
             fovMostrandoCirculo = Value
@@ -2441,7 +2460,7 @@ XyronSafe("SheriffFOV_UI", function()
 
     FovSection:Toggle({
         Title = "Rainbow FOV",
-        Desc = "Alterna continuamente as cores do círculo do FOV no modo arco-íris.",
+        Desc = "Alterna as cores do FOV em arco-íris.",
         Value = fovRainbowAtivo,
         Callback = function(Value)
             fovRainbowAtivo = Value
@@ -2453,20 +2472,22 @@ XyronSafe("SheriffFOV_UI", function()
 
     FovSection:Toggle({
         Title = "Enable FOV Aim",
-        Desc = "Puxa a câmera na direção do assassino quando ele entra no raio do FOV com você armado.",
+        Desc = "Ativa ou desativa a puxada de câmera no assassino dentro do FOV.",
         Value = fovAtivo,
         Callback = function(Value)
             fovAtivo = Value
             if Value and fovMostrandoCirculo then
                 CriarFovGui()
             end
-            Notify("Sheriff FOV", Value and "FOV Aim enabled!" or "FOV Aim disabled!", Value and "check" or "info")
+            Notify("Sheriff FOV", Value and "FOV Aim ativado!" or "FOV Aim desativado!", Value and "check" or "info")
         end,
     })
 end)
 
+
+
     -- =========================================================================
-    -- 12. SHERIFF SYSTEM — GRAB & TELEPORT GUN (AUTO GRAB RÁPIDO)
+    -- 12. SHERIFF SYSTEM — GRAB & TELEPORT GUN
     -- =========================================================================
 
     XyronStep("Sheriff System (Grab Gun)")
@@ -2490,86 +2511,16 @@ end)
         end
     end
 
-    local function LocalPlayerJaTemGun()
-        local char = LocalPlayer and LocalPlayer.Character
-        local bp = LocalPlayer and LocalPlayer:FindFirstChild("Backpack")
-        if char and char:FindFirstChild("Gun") then return true end
-        if bp and bp:FindFirstChild("Gun") then return true end
-        return false
-    end
-
     local function GetGunDrop()
         local coinContainer = workspace:FindFirstChild("CoinContainer", true)
         local mapContainer = coinContainer and coinContainer.Parent
         local mapToSearch = mapContainer or workspace
 
         local gunDrop = mapToSearch:FindFirstChild("GunDrop", true) or workspace:FindFirstChild("GunDrop", true)
-        if gunDrop and gunDrop:IsA("BasePart") and gunDrop.Parent then
+        if gunDrop and gunDrop:IsA("BasePart") then
             return gunDrop
         end
         return nil
-    end
-
-    local function ForcarColetaGunDrop(gunDrop, hrp)
-        if not gunDrop or not gunDrop.Parent or not hrp or not hrp.Parent then return end
-
-        pcall(function()
-            if gunDrop.Anchored then
-                gunDrop.Anchored = false
-            end
-            gunDrop.AssemblyLinearVelocity = Vector3.zero
-            gunDrop.AssemblyAngularVelocity = Vector3.zero
-            gunDrop.CFrame = hrp.CFrame
-        end)
-
-        if type(firetouchinterest) == "function" then
-            pcall(function()
-                firetouchinterest(hrp, gunDrop, 0)
-                task.wait()
-                firetouchinterest(hrp, gunDrop, 1)
-            end)
-        end
-    end
-
-    local function ExecutarGrabRapidoAuto(gunDrop, hrp)
-        if not gunDrop or not gunDrop.Parent or not hrp or not hrp.Parent then return end
-        if LocalPlayerJaTemGun() then return end
-
-        if modoGrabAtual == "Grab" then
-            ForcarColetaGunDrop(gunDrop, hrp)
-        elseif modoGrabAtual == "Teleport" then
-            if GrabPressed then return end
-            GrabPressed = true
-
-            local posOriginal = hrp.CFrame
-            pcall(function()
-                hrp.CFrame = gunDrop.CFrame * CFrame.new(0, 1.5, 0)
-            end)
-
-            if type(firetouchinterest) == "function" then
-                pcall(function()
-                    firetouchinterest(hrp, gunDrop, 0)
-                    task.wait(0.05)
-                    firetouchinterest(hrp, gunDrop, 1)
-                end)
-            else
-                task.wait(0.08)
-            end
-
-            local currentChar = LocalPlayer and LocalPlayer.Character
-            local currentHRP = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
-            if currentHRP and posOriginal then
-                pcall(function()
-                    currentHRP.CFrame = posOriginal
-                    currentHRP.AssemblyLinearVelocity = Vector3.zero
-                    currentHRP.AssemblyAngularVelocity = Vector3.zero
-                end)
-            end
-
-            task.delay(0.15, function()
-                GrabPressed = false
-            end)
-        end
     end
 
     local function TriggerGrabGun(TextoLabel)
@@ -2602,24 +2553,16 @@ end)
         GrabPressed = true
 
         if modoGrabAtual == "Grab" then
-            ForcarColetaGunDrop(gunDrop, hrp)
+            pcall(function() gunDrop.CFrame = hrp.CFrame end)
             if TextoLabel then TextoLabel.Text = "Grabbed!" end
-            task.delay(0.45, function()
+            task.delay(1, function()
                 if TextoLabel and TextoLabel.Parent then AtualizarTextoPadraoBotaoGrab() end
                 GrabPressed = false
             end)
         elseif modoGrabAtual == "Teleport" then
             local posOriginal = hrp.CFrame
             pcall(function() hrp.CFrame = gunDrop.CFrame * CFrame.new(0, 1.5, 0) end)
-            if type(firetouchinterest) == "function" then
-                pcall(function()
-                    firetouchinterest(hrp, gunDrop, 0)
-                    task.wait(0.05)
-                    firetouchinterest(hrp, gunDrop, 1)
-                end)
-            else
-                task.wait(0.08)
-            end
+            task.wait(0.08)
             if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and posOriginal then
                 pcall(function()
                     LocalPlayer.Character.HumanoidRootPart.CFrame = posOriginal
@@ -2628,7 +2571,7 @@ end)
                 end)
             end
             if TextoLabel then TextoLabel.Text = "Teleported!" end
-            task.delay(0.8, function()
+            task.delay(1, function()
                 if TextoLabel and TextoLabel.Parent then AtualizarTextoPadraoBotaoGrab() end
                 GrabPressed = false
             end)
@@ -2694,7 +2637,7 @@ end)
                     local gunDrop = GetGunDrop()
                     currentGrabStrokeRef.Color = gunDrop and Color3.fromRGB(60, 220, 100) or Color3.fromRGB(39, 40, 48)
                 end
-                task.wait(0.25)
+                task.wait(0.35)
             end
         end)
 
@@ -2747,15 +2690,12 @@ end)
 
         task.spawn(function()
             while toggleGrabAtivo and modoExecucaoGrabAtual == "Auto Grab" do
-                local char = LocalPlayer and LocalPlayer.Character
-                local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 local gunDrop = GetGunDrop()
-
-                if gunDrop and hrp and not LocalPlayerJaTemGun() then
-                    ExecutarGrabRapidoAuto(gunDrop, hrp)
-                    task.wait(modoGrabAtual == "Grab" and 0.05 or 0.15)
+                if gunDrop and not GrabPressed then
+                    TriggerGrabGun(currentGrabTextRef)
+                    task.wait(0.35)
                 else
-                    task.wait(0.1)
+                    task.wait(0.2)
                 end
             end
             AutoGrabLoopRunning = false
@@ -2780,8 +2720,8 @@ end)
         if not Tabs or not Tabs.Sheriff then return end
 
         local GrabGunSection = Tabs.Sheriff:Section({
-            Title = "Grab Gun",
-            Desc = "Contém o modo de pegar a arma, o modo de execução (botão ou automático) e o interruptor.",
+            Title = "Grab gun",
+            Desc = "Escolha entre Grab ou Teleport e entre Button Grab ou Auto Grab.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -2790,7 +2730,7 @@ end)
 
         GrabGunSection:Dropdown({
             Title = "Grab Mode",
-            Desc = "Escolhe entre puxar a arma caída até você (Grab) ou teleportar até ela e voltar (Teleport).",
+            Desc = "Grab puxa a arma até você; Teleport leva você até a arma e volta.",
             Values = { "Grab", "Teleport" },
             Value = modoGrabAtual,
             Callback = function(Value)
@@ -2798,14 +2738,13 @@ end)
                 if escolhido then
                     modoGrabAtual = tostring(escolhido)
                     AtualizarTextoPadraoBotaoGrab()
-                    AtualizarModoGrabGun()
                 end
             end,
         })
 
         GrabGunSection:Dropdown({
             Title = "Execution Mode",
-            Desc = "Escolhe entre pegar manualmente pelo botão na tela (Button Grab) ou automaticamente (Auto Grab).",
+            Desc = "Escolha entre Button Grab (botão flutuante) ou Auto Grab (automático).",
             Values = { "Button Grab", "Auto Grab" },
             Value = modoExecucaoGrabAtual,
             Callback = function(Value)
@@ -2819,15 +2758,15 @@ end)
 
         GrabGunSection:Toggle({
             Title = "Enable Grab Gun",
-            Desc = "Mostra o botão de pegar a arma na tela ou liga a coleta automática.",
+            Desc = "Liga o Auto Grab ou exibe o botão flutuante na tela.",
             Value = false,
             Callback = function(Value)
                 toggleGrabAtivo = Value
                 AtualizarModoGrabGun()
                 if Value then
-                    Notify("Sheriff", "Grab Gun enabled (" .. modoExecucaoGrabAtual .. " • " .. modoGrabAtual .. ")!", "check")
+                    Notify("Sheriff", "Grab gun ativado (" .. modoExecucaoGrabAtual .. " • " .. modoGrabAtual .. ")!", "check")
                 else
-                    Notify("Sheriff", "Grab Gun disabled!", "info")
+                    Notify("Sheriff", "Grab gun desativado!", "info")
                 end
             end,
         })
@@ -2854,7 +2793,7 @@ end)
 
     local TracesConfig = {
         Active = false,
-        Origin = "Bottom",
+        Origin = "Embaixo",
         Thickness = 2,
     }
 
@@ -3032,9 +2971,9 @@ end)
     end
 
     local function ObterPontoOrigem(viewportSize)
-        if TracesConfig.Origin == "Top" then
+        if TracesConfig.Origin == "Em cima" then
             return Vector2.new(viewportSize.X * 0.5, 0)
-        elseif TracesConfig.Origin == "Center" then
+        elseif TracesConfig.Origin == "Centro" then
             return Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
         else
             return Vector2.new(viewportSize.X * 0.5, viewportSize.Y)
@@ -3044,13 +2983,13 @@ end)
     local function ObterPosicaoAlvoTrace(char, hrp)
         if not char or not hrp then return nil end
 
-        if TracesConfig.Origin == "Top" then
+        if TracesConfig.Origin == "Em cima" then
             local head = char:FindFirstChild("Head")
             if head and head:IsA("BasePart") then
                 return head.Position + Vector3.new(0, head.Size.Y * 0.35, 0)
             end
             return hrp.Position + Vector3.new(0, 2.2, 0)
-        elseif TracesConfig.Origin == "Center" then
+        elseif TracesConfig.Origin == "Centro" then
             local chest = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
             if chest and chest:IsA("BasePart") then
                 return chest.Position
@@ -3231,7 +3170,7 @@ end)
 
         local HighlightSection = Tabs.ESP:Section({
             Title = "Highlight ESP",
-            Desc = "Contém o alvo, modo de destaque, transparência e interruptor do ESP nos corpos dos jogadores.",
+            Desc = "Highlight = só preenchimento | Outline = só linha em volta.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -3240,7 +3179,7 @@ end)
         if HighlightSection then
             HighlightSection:Dropdown({
                 Title = "Target",
-                Desc = "Escolhe se o ESP destaca apenas outros jogadores ou inclui o seu personagem.",
+                Desc = "Escolha entre My ESP player ou No my ESP player.",
                 Values = { "My ESP player", "No my ESP player" },
                 Value = HighlightESPConfig.Target,
                 Callback = function(Value)
@@ -3254,7 +3193,7 @@ end)
 
             HighlightSection:Dropdown({
                 Title = "Mode",
-                Desc = "Escolhe entre preencher o corpo (Highlight) ou mostrar só a borda (Outline).",
+                Desc = "Escolha entre Highlight ou Outline.",
                 Values = { "Highlight", "Outline" },
                 Value = HighlightESPConfig.Mode,
                 Callback = function(Value)
@@ -3268,7 +3207,7 @@ end)
 
             HighlightTransparencySlider = HighlightSection:Slider({
                 Title = "Highlight Transparency",
-                Desc = "Ajusta o nível de transparência do preenchimento no modo Highlight de 0 a 1.",
+                Desc = "Altera apenas a transparência do Highlight (não afeta o Outline).",
                 Step = 0.05,
                 Value = { Min = 0, Max = 1, Default = HighlightESPConfig.FillTransparency },
                 IsTooltip = true,
@@ -3284,7 +3223,7 @@ end)
 
             HighlightSection:Toggle({
                 Title = "Enable ESP",
-                Desc = "Liga ou desliga o destaque visual dos jogadores através das paredes.",
+                Desc = "Liga ou desliga o Highlight / Outline ESP.",
                 Value = HighlightESPConfig.Active,
                 Callback = function(Value)
                     HighlightESPConfig.Active = Value
@@ -3295,7 +3234,7 @@ end)
 
         local NameSection = Tabs.ESP:Section({
             Title = "Name ESP",
-            Desc = "Contém o estilo do nome acima da cabeça e o interruptor para exibir os nomes.",
+            Desc = "Exibe o nome dos jogadores no estilo simples ou customizado.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -3304,7 +3243,7 @@ end)
         if NameSection then
             NameSection:Dropdown({
                 Title = "Name Style",
-                Desc = "Escolhe entre texto simples (Simple) ou etiqueta com avatar e fundo (Customized).",
+                Desc = "Escolha entre Simple ou Customized.",
                 Values = { "Simple", "Customized" },
                 Value = NameESPConfig.Mode,
                 Callback = function(Value)
@@ -3318,7 +3257,7 @@ end)
 
             NameSection:Toggle({
                 Title = "Enable Name ESP",
-                Desc = "Mostra ou esconde o nome dos jogadores coloridos pelo cargo acima da cabeça.",
+                Desc = "Liga ou desliga o Name ESP.",
                 Value = false,
                 Callback = function(Value)
                     NameESPConfig.Active = Value
@@ -3329,7 +3268,7 @@ end)
 
         local TracesSection = Tabs.ESP:Section({
             Title = "Traces",
-            Desc = "Contém a origem, espessura e ativação das linhas indicadoras até os jogadores.",
+            Desc = "Linhas apontando para os jogadores na tela.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -3338,8 +3277,8 @@ end)
         if TracesSection then
             TracesSection:Dropdown({
                 Title = "Trace Origin",
-                Desc = "Escolhe se as linhas partem do topo (Top), centro (Center) ou base (Bottom) da tela.",
-                Values = { "Top", "Center", "Bottom" },
+                Desc = "Escolha de onde a linha sai na tela.",
+                Values = { "Em cima", "Centro", "Embaixo" },
                 Value = TracesConfig.Origin,
                 Callback = function(Value)
                     local escolhido = ExtrairValorDropdown(Value)
@@ -3349,7 +3288,7 @@ end)
 
             TracesSection:Slider({
                 Title = "Trace Thickness",
-                Desc = "Altera a grossura das linhas na tela de 1 a 8.",
+                Desc = "Define a grossura da linha na tela.",
                 Step = 1,
                 Value = { Min = 1, Max = 8, Default = TracesConfig.Thickness },
                 IsTooltip = true,
@@ -3362,7 +3301,7 @@ end)
 
             TracesSection:Toggle({
                 Title = "Enable Traces",
-                Desc = "Liga ou desliga as linhas na tela que apontam para cada jogador vivo.",
+                Desc = "Liga ou desliga os traces na tela.",
                 Value = false,
                 Callback = function(Value)
                     TracesConfig.Active = Value
@@ -4370,7 +4309,7 @@ end)
 
         local FarmSection = Tabs.AutoFarm:Section({
             Title = "Coin Auto Farm",
-            Desc = "Contém a coleta automática de moedas, destino com bolsa cheia, postura e velocidade.",
+            Desc = "Coleta automática de moedas.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -4379,7 +4318,7 @@ end)
         if FarmSection then
             FarmSection:Toggle({
                 Title = "Enable Auto Farm",
-                Desc = "Inicia ou pausa a coleta automática de moedas durante a partida.",
+                Desc = "Inicia a coleta de moedas.",
                 Value = false,
                 Callback = function(Value)
                     CONFIG_FARM.Active = Value
@@ -4394,7 +4333,7 @@ end)
 
             FarmSection:Dropdown({
                 Title = "Full Bag Destination",
-                Desc = "Escolhe para onde o personagem vai quando a bolsa de moedas enche.",
+                Desc = "Para onde ir ao terminar as moedas.",
                 Values = { "Map", "Lobby", "Above Lobby", "Platform" },
                 Value = CONFIG_FARM.FullDestination,
                 Callback = function(Value)
@@ -4405,7 +4344,7 @@ end)
 
             FarmSection:Dropdown({
                 Title = "Farming Posture",
-                Desc = "Escolhe se o personagem se move em pé (Standing) ou deitado (Lying) até as moedas.",
+                Desc = "Como o personagem vai até a moeda.",
                 Values = { "Standing", "Lying" },
                 Value = CONFIG_FARM.Posture,
                 Callback = function(Value)
@@ -4416,7 +4355,7 @@ end)
 
             FarmSection:Slider({
                 Title = "Farm Speed",
-                Desc = "Define a velocidade de deslocamento até as moedas de 16 a 25.",
+                Desc = "Velocidade de movimento.",
                 Step = 1,
                 Value = { Min = 16, Max = 25, Default = CONFIG_FARM.Speed },
                 IsTooltip = true,
@@ -4430,7 +4369,7 @@ end)
 
         local FarmSettings = Tabs.AutoFarm:Section({
             Title = "Coin Auto Farm Settings",
-            Desc = "Contém ações automáticas e tempos de espera ativados quando a bolsa de moedas enche.",
+            Desc = "Configurações extras ao encher a bolsa.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -4439,7 +4378,7 @@ end)
         if FarmSettings then
             FarmSettings:Toggle({
                 Title = "Kill All on Full Bag",
-                Desc = "Ataca todos os jogadores vivos quando a bolsa enche e você estiver com a faca.",
+                Desc = "Quando a bolsa encher e você for o Assassino, espera o tempo escolhido e executa o Kill All.",
                 Value = XyronState.KillAllOnFullBag,
                 Callback = function(Value)
                     XyronState.KillAllOnFullBag = Value
@@ -4454,7 +4393,7 @@ end)
 
             FarmSettings:Input({
                 Title = "Kill All Delay",
-                Desc = "Define quantos segundos esperar após a bolsa encher e a faca equipar antes de atacar.",
+                Desc = "Tempo em segundos que ele espera após confirmar a bolsa cheia e a faca antes de atacar.",
                 Value = tostring(XyronState.KillAllDelay),
                 Placeholder = "Ex: 0.6",
                 Numeric = true,
@@ -4469,7 +4408,7 @@ end)
 
             FarmSettings:Toggle({
                 Title = "Auto Shoot on Full Bag",
-                Desc = "Vai até o assassino quando a bolsa enche, espera 1s, atira nele e retorna à posição.",
+                Desc = "Espera no destino, vai com Lerp até o assassino invisível, aguarda 1s e atira, voltando ao matar.",
                 Value = XyronState.AutoShootOnFullBag,
                 Callback = function(Value)
                     XyronState.AutoShootOnFullBag = Value
@@ -4486,7 +4425,7 @@ end)
 
             FarmSettings:Input({
                 Title = "Shoot Teleport Delay",
-                Desc = "Define quantos segundos esperar no destino de bolsa cheia antes de ir atrás do assassino.",
+                Desc = "Tempo em segundos que ele espera após chegar no destino antes de ir até o assassino.",
                 Value = tostring(XyronState.ShootTeleportDelay),
                 Placeholder = "Ex: 2",
                 Numeric = true,
@@ -4501,7 +4440,7 @@ end)
 
             FarmSettings:Toggle({
                 Title = "Auto Reset on Full Bag",
-                Desc = "Reseta o personagem após o tempo de espera com bolsa cheia se o assassino ainda estiver vivo.",
+                Desc = "Reseta após ir ao destino e esperar o tempo (não reseta se o assassino morrer na rodada, se tiver arma com Auto Shoot ou ao fim da partida).",
                 Value = XyronState.AutoResetOnFullBag,
                 Callback = function(Value)
                     XyronState.AutoResetOnFullBag = Value
@@ -4516,7 +4455,7 @@ end)
 
             FarmSettings:Input({
                 Title = "Reset Delay",
-                Desc = "Define quantos segundos esperar após chegar ao destino com bolsa cheia antes de resetar.",
+                Desc = "Tempo em segundos que ele espera após chegar no destino antes de resetar.",
                 Value = tostring(XyronState.ResetDelay),
                 Placeholder = "Ex: 10",
                 Numeric = true,
@@ -5151,7 +5090,7 @@ end)
 
         local MovementSection = Tabs.Player:Section({
             Title = "Movement",
-            Desc = "Contém os controles de velocidade de caminhada e força de pulo do personagem.",
+            Desc = "Mude a velocidade/pulo de seu personagem",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5160,7 +5099,7 @@ end)
         if MovementSection then
             MovementSection:Toggle({
                 Title = "Speed",
-                Desc = "Ativa ou desativa a velocidade personalizada definida no slider.",
+                Desc = "Ativa ou desativa o aumento de velocidade.",
                 Value = SpeedEnabled,
                 Callback = function(Value)
                     SpeedEnabled = Value
@@ -5170,7 +5109,7 @@ end)
 
             MovementSection:Slider({
                 Title = "Speed Amount",
-                Desc = "Ajusta a velocidade de caminhada do personagem de 16 a 70.",
+                Desc = "Escolha a velocidade de caminhada.",
                 Step = 1,
                 Value = { Min = 16, Max = 70, Default = SpeedValue },
                 IsTooltip = true,
@@ -5186,7 +5125,7 @@ end)
 
             MovementSection:Toggle({
                 Title = "Jump Power",
-                Desc = "Ativa ou desativa a altura extra de pulo configurada abaixo.",
+                Desc = "Ativa ou desativa o aumento do salto.",
                 Value = JumpEnabled,
                 Callback = function(Value)
                     JumpEnabled = Value
@@ -5196,7 +5135,7 @@ end)
 
             MovementSection:Slider({
                 Title = "Jump Amount",
-                Desc = "Ajusta a força do salto do personagem de 50 a 150.",
+                Desc = "Escolha a força do salto.",
                 Step = 1,
                 Value = { Min = 50, Max = 150, Default = JumpValue },
                 IsTooltip = true,
@@ -5213,7 +5152,7 @@ end)
 
         local ExtrasSection = Tabs.Player:Section({
             Title = "Extras",
-            Desc = "Contém voo, velocidade no ar, pulo infinito, atravessar paredes e proteção/impulso.",
+            Desc = "Configurações extras do jogador.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5222,14 +5161,14 @@ end)
         if ExtrasSection then
             ExtrasSection:Toggle({
                 Title = "Fly",
-                Desc = "Ativa ou desativa o modo de voo livre controlado pela câmera e movimento.",
+                Desc = "Ativa ou desativa o modo de voo.",
                 Value = false,
                 Callback = function(Value) ToggleFly(Value) end
             })
 
             ExtrasSection:Slider({
                 Title = "Fly Speed",
-                Desc = "Define a velocidade de deslocamento durante o voo de 16 a 150.",
+                Desc = "Escolha a velocidade do voo.",
                 Step = 1,
                 Value = { Min = 16, Max = 150, Default = 16 },
                 IsTooltip = true,
@@ -5242,7 +5181,7 @@ end)
 
             ExtrasSection:Toggle({
                 Title = "Speed Glitch",
-                Desc = "Aumenta a velocidade automaticamente enquanto o personagem está no ar.",
+                Desc = "Muda a velocidade enquanto você estiver pulando/no ar.",
                 Value = _G.SpeedNoPulo,
                 Callback = function(Ativado)
                     _G.SpeedNoPulo = Ativado
@@ -5260,7 +5199,7 @@ end)
 
             ExtrasSection:Slider({
                 Title = "Glitch Speed",
-                Desc = "Define a velocidade aplicada quando o personagem estiver pulando ou caindo de 16 a 150.",
+                Desc = "Define qual será a velocidade no ar.",
                 Step = 1,
                 Value = { Min = 16, Max = 150, Default = VelocidadeNoPulo },
                 IsTooltip = true,
@@ -5273,14 +5212,14 @@ end)
 
             ExtrasSection:Toggle({
                 Title = "Infinite Jump",
-                Desc = "Permite pular quantas vezes quiser mesmo sem encostar no chão.",
+                Desc = "Permite pular novamente mesmo estando no ar.",
                 Value = InfiniteJumpEnabled,
                 Callback = function(Value) InfiniteJumpEnabled = Value end
             })
 
             ExtrasSection:Toggle({
                 Title = "Noclip",
-                Desc = "Desativa a colisão do personagem para atravessar paredes e obstáculos.",
+                Desc = "Permite atravessar paredes e objetos.",
                 Value = false,
                 Callback = function(Ativado)
                     _G.NoclipAtivo = Ativado
@@ -5302,7 +5241,7 @@ end)
 
             ExtrasSection:Toggle({
                 Title = "Anti-Fling",
-                Desc = "Reduz o impacto e remove velocidades anormais de outros jogadores para evitar ser jogado longe.",
+                Desc = "Impede que outros jogadores te joguem longe travando as colisões deles.",
                 Value = _G.AntiFling,
                 Callback = function(Ativado)
                     _G.AntiFling = Ativado
@@ -5312,7 +5251,7 @@ end)
 
             ExtrasSection:Toggle({
                 Title = "Walk Fling",
-                Desc = "Aplica rotação rápida no personagem para empurrar jogadores que encostarem em você.",
+                Desc = "Gira o personagem invisivelmente para empurrar quem tocar em você.",
                 Value = false,
                 Callback = function(Ativado)
                     ToggleWalkFling(Ativado)
@@ -5327,7 +5266,7 @@ end)
 
         local PlayerTeleport = Tabs.Teleport:Section({
             Title = "Player Teleports",
-            Desc = "Contém a seleção de jogador, teleporte instantâneo e seguir continuamente.",
+            Desc = "Selecione jogadores para teleportar ou acompanhar",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5336,7 +5275,7 @@ end)
         if PlayerTeleport then
             PlayerDropdown = PlayerTeleport:Dropdown({
                 Title = "Select Player",
-                Desc = "Seleciona o jogador alvo para teleportar ou acompanhar.",
+                Desc = "Escolha um jogador para usar as funções abaixo",
                 Values = GetPlayerList(),
                 Value = nil,
                 AllowNone = true,
@@ -5349,14 +5288,14 @@ end)
 
             PlayerTeleport:Button({
                 Title = "Teleport to Player",
-                Desc = "Teleporta o seu personagem uma única vez para perto do jogador selecionado.",
+                Desc = "Teleporta seu personagem para trás do jogador selecionado",
                 Icon = "user-round",
                 Callback = TeleportarParaJogador
             })
 
             PlayerTeleport:Toggle({
                 Title = "Follow Player",
-                Desc = "Mantém seu personagem acompanhando continuamente o jogador selecionado.",
+                Desc = "Acompanha continuamente o jogador selecionado",
                 Default = false,
                 Callback = SeguirJogador
             })
@@ -5364,7 +5303,7 @@ end)
 
         local RoleTeleport = Tabs.Teleport:Section({
             Title = "Role Teleports",
-            Desc = "Contém atalhos de teleporte direto para os jogadores vivos com cargo na rodada.",
+            Desc = "Teleporte para jogadores com cargos específicos da partida",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5373,7 +5312,7 @@ end)
         if RoleTeleport then
             RoleButtons.Murderer = RoleTeleport:Button({
                 Title = "Teleport Murderer",
-                Desc = "Teleporta até o jogador vivo que está com o cargo de Assassino.",
+                Desc = "Teleporta até o Assassino vivo",
                 Icon = "skull",
                 Locked = true,
                 LockedTitle = "Loading",
@@ -5382,7 +5321,7 @@ end)
 
             RoleButtons.Sheriff = RoleTeleport:Button({
                 Title = "Teleport Sheriff",
-                Desc = "Teleporta até o jogador vivo que está com o cargo de Xerife.",
+                Desc = "Teleporta até o Xerife vivo",
                 Icon = "shield",
                 Locked = true,
                 LockedTitle = "Loading",
@@ -5391,7 +5330,7 @@ end)
 
             RoleButtons.Hero = RoleTeleport:Button({
                 Title = "Teleport Hero",
-                Desc = "Teleporta até o jogador vivo que está com o cargo de Herói.",
+                Desc = "Teleporta até o Herói vivo",
                 Icon = "star",
                 Locked = true,
                 LockedTitle = "Loading",
@@ -5401,7 +5340,7 @@ end)
 
         local TeleportLobbySection = Tabs.Teleport:Section({
             Title = "Quick Teleports",
-            Desc = "Contém teleportes rápidos para o lobby, acima do lobby, local seguro do mapa e plataforma.",
+            Desc = "Teleporte para lugares salvos.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5421,21 +5360,21 @@ end)
         if TeleportLobbySection then
             TeleportLobbySection:Button({
                 Title = "Teleport Lobby",
-                Desc = "Teleporta o personagem para a área segura do Lobby.",
+                Desc = "Teleporta seu personagem para o spawn do Lobby",
                 Icon = "house",
                 Callback = IrParaLobby,
             })
 
             TeleportLobbySection:Button({
                 Title = "Teleport Above Lobby",
-                Desc = "Teleporta o personagem para a posição elevada acima do Lobby.",
+                Desc = "Teleportar para cima do lobby",
                 Icon = "house",
                 Callback = TeleportarParaCimaDoLobby,
             })
 
             MapTeleportButton = TeleportLobbySection:Button({
                 Title = "Teleport Map",
-                Desc = "Teleporta para um ponto seguro dentro do mapa atual, priorizando distância do assassino.",
+                Desc = "Teleporta para um lugar seguro do mapa atual longe do assassino",
                 Icon = "map-pin",
                 Locked = true,
                 LockedTitle = "Loading",
@@ -5448,7 +5387,7 @@ end)
 
             TeleportLobbySection:Button({
                 Title = "Teleport Platform",
-                Desc = "Teleporta o personagem para a plataforma isolada criada pelo Hub.",
+                Desc = "Teleporta seu personagem para uma plataforma",
                 Icon = "layers",
                 Callback = TeleportarParaPlataforma,
             })
@@ -5466,7 +5405,7 @@ end)
 
         local FlingSection = Tabs.Fling:Section({
             Title = "Fling System",
-            Desc = "Contém a seleção de jogador e os botões para iniciar ou parar o fling.",
+            Desc = "Escolha o jogador e controle o fling.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5487,7 +5426,7 @@ end)
         if FlingSection then
             FlingPlayerDropdown = FlingSection:Dropdown({
                 Title = "Select Player",
-                Desc = "Escolhe o jogador que será o alvo do fling.",
+                Desc = "Lista atualizada automaticamente.",
                 Values = GetPlayerNames(),
                 Value = nil,
                 AllowNone = true,
@@ -5502,15 +5441,15 @@ end)
             })
 
             FlingSection:Button({
-                Title = "START FLING",
-                Desc = "Inicia o fling contínuo no jogador selecionado e retorna à posição anterior.",
+                Title = "🟢 START FLING",
+                Desc = "Inicia o fling no jogador selecionado.",
                 Icon = "play",
                 Callback = StartFling,
             })
 
             FlingSection:Button({
-                Title = "STOP FLING",
-                Desc = "Interrompe o fling ativo e restaura o controle normal.",
+                Title = "🔴 STOP FLING",
+                Desc = "Para o fling e retorna à posição.",
                 Icon = "square",
                 Callback = StopFling,
             })
@@ -5534,7 +5473,7 @@ end)
 
         local FlingRoleSection = Tabs.Fling:Section({
             Title = "Fling by Role",
-            Desc = "Contém interruptores para aplicar fling automaticamente por cargo (um por vez).",
+            Desc = "Ative apenas um cargo por vez.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5558,92 +5497,92 @@ end)
                 pcall(function()
                     if not FlingPorCargo_Ativo then
                         if VoceEhAssassino then
-                            ToggleAssassinoRole:Lock("YOU ARE MURDERER")
-                            ToggleAssassinoRole:SetDesc("Você já é o Assassino nesta rodada.")
+                            ToggleAssassinoRole:Lock("VOCÊ É ELE")
+                            ToggleAssassinoRole:SetDesc("Você é o Assassino! Não pode flingar a si mesmo")
                         elseif TemAssassino then
                             ToggleAssassinoRole:Unlock()
-                            ToggleAssassinoRole:SetDesc("Aplica fling automaticamente no jogador com cargo de Assassino.")
+                            ToggleAssassinoRole:SetDesc("Ativa fling no Assassino")
                         else
-                            ToggleAssassinoRole:Lock("NOT FOUND")
-                            ToggleAssassinoRole:SetDesc("Nenhum Assassino ativo encontrado na rodada.")
+                            ToggleAssassinoRole:Lock("NÃO ENCONTRADO")
+                            ToggleAssassinoRole:SetDesc("Assassino não está no jogo")
                         end
 
                         if VoceEhSheriff then
-                            ToggleSheriffRole:Lock("YOU ARE SHERIFF")
-                            ToggleSheriffRole:SetDesc("Você já é o Xerife nesta rodada.")
+                            ToggleSheriffRole:Lock("VOCÊ É ELE")
+                            ToggleSheriffRole:SetDesc("Você é o Sheriff! Não pode flingar a si mesmo")
                         elseif TemSheriff then
                             ToggleSheriffRole:Unlock()
-                            ToggleSheriffRole:SetDesc("Aplica fling automaticamente no jogador com cargo de Xerife.")
+                            ToggleSheriffRole:SetDesc("Ativa fling no Sheriff")
                         else
-                            ToggleSheriffRole:Lock("NOT FOUND")
-                            ToggleSheriffRole:SetDesc("Nenhum Xerife ativo encontrado na rodada.")
+                            ToggleSheriffRole:Lock("NÃO ENCONTRADO")
+                            ToggleSheriffRole:SetDesc("Sheriff não está no jogo")
                         end
 
                         if VoceEhHeroi then
-                            ToggleHeroiRole:Lock("YOU ARE HERO")
-                            ToggleHeroiRole:SetDesc("Você já é o Herói nesta rodada.")
+                            ToggleHeroiRole:Lock("VOCÊ É ELE")
+                            ToggleHeroiRole:SetDesc("Você é o Herói! Não pode flingar a si mesmo")
                         elseif TemHeroi then
                             ToggleHeroiRole:Unlock()
-                            ToggleHeroiRole:SetDesc("Aplica fling automaticamente no jogador com cargo de Herói.")
+                            ToggleHeroiRole:SetDesc("Ativa fling no Herói")
                         else
-                            ToggleHeroiRole:Lock("NOT FOUND")
-                            ToggleHeroiRole:SetDesc("Nenhum Herói ativo encontrado na rodada.")
+                            ToggleHeroiRole:Lock("NÃO ENCONTRADO")
+                            ToggleHeroiRole:SetDesc("Herói não está no jogo")
                         end
                     else
                         if FlingPorCargo_CargoAlvo == "Murderer" then
-                            ToggleSheriffRole:Lock("BUSY")
-                            ToggleSheriffRole:SetDesc("Desative o fling do Assassino antes de ativar este.")
-                            ToggleHeroiRole:Lock("BUSY")
-                            ToggleHeroiRole:SetDesc("Desative o fling do Assassino antes de ativar este.")
+                            ToggleSheriffRole:Lock("OCUPADO")
+                            ToggleSheriffRole:SetDesc("Desative o Assassino primeiro")
+                            ToggleHeroiRole:Lock("OCUPADO")
+                            ToggleHeroiRole:SetDesc("Desative o Assassino primeiro")
                         elseif FlingPorCargo_CargoAlvo == "Sheriff" then
-                            ToggleAssassinoRole:Lock("BUSY")
-                            ToggleAssassinoRole:SetDesc("Desative o fling do Xerife antes de ativar este.")
-                            ToggleHeroiRole:Lock("BUSY")
-                            ToggleHeroiRole:SetDesc("Desative o fling do Xerife antes de ativar este.")
+                            ToggleAssassinoRole:Lock("OCUPADO")
+                            ToggleAssassinoRole:SetDesc("Desative o Sheriff primeiro")
+                            ToggleHeroiRole:Lock("OCUPADO")
+                            ToggleHeroiRole:SetDesc("Desative o Sheriff primeiro")
                         elseif FlingPorCargo_CargoAlvo == "Hero" then
-                            ToggleAssassinoRole:Lock("BUSY")
-                            ToggleAssassinoRole:SetDesc("Desative o fling do Herói antes de ativar este.")
-                            ToggleSheriffRole:Lock("BUSY")
-                            ToggleSheriffRole:SetDesc("Desative o fling do Herói antes de ativar este.")
+                            ToggleAssassinoRole:Lock("OCUPADO")
+                            ToggleAssassinoRole:SetDesc("Desative o Herói primeiro")
+                            ToggleSheriffRole:Lock("OCUPADO")
+                            ToggleSheriffRole:SetDesc("Desative o Herói primeiro")
                         end
                     end
                 end)
             end
 
-            local function CriarToggleCargo(titulo, roleName, labelErro)
+            local function CriarToggleCargo(titulo, emoji, roleName, labelErro)
                 return FlingRoleSection:Toggle({
-                    Title = titulo,
-                    Desc = "Aplica fling automaticamente no jogador desse cargo.",
+                    Title = emoji .. " " .. titulo,
+                    Desc = "Verificando...",
                     Locked = true,
-                    LockedTitle = "LOADING",
+                    LockedTitle = "CARREGANDO",
                     Value = false,
                     Callback = function(Ativado)
                         if Ativado then
                             XyronRoles:Refresh(true)
                             if XyronRoles:IsLocalRole(roleName) then
-                                Notify("Fling", "You are the " .. labelErro .. "!", "alert-circle")
+                                Notify("Fling", "Você é o " .. labelErro .. "! ❌", "alert-circle")
                                 return false
                             end
                             if not XyronRoles:FindByRole(roleName, true) then
-                                Notify("Fling", labelErro .. " not found!", "alert-circle")
+                                Notify("Fling", labelErro .. " não está no jogo! ❌", "alert-circle")
                                 return false
                             end
                             FlingPorCargo_CargoAlvo = roleName
                             FlingPorCargo_Ativo = true
-                            Notify("Fling", "Role fling enabled on " .. labelErro .. "!", "check")
+                            Notify("Fling", "✅ Fling ATIVADO no " .. labelErro .. " " .. emoji, "check")
                         else
                             FlingPorCargo_Ativo = false
                             FlingPorCargo_CargoAlvo = nil
-                            Notify("Fling", "Role fling disabled — returning...", "check")
+                            Notify("Fling", "✅ Fling DESATIVADO — voltando...", "check")
                         end
                         AtualizarEstadoDosBotoes()
                     end,
                 })
             end
 
-            ToggleAssassinoRole = CriarToggleCargo("Murderer", "Murderer", "Murderer")
-            ToggleSheriffRole = CriarToggleCargo("Sheriff", "Sheriff", "Sheriff")
-            ToggleHeroiRole = CriarToggleCargo("Hero", "Hero", "Hero")
+            ToggleAssassinoRole = CriarToggleCargo("Murderer", "🔴", "Murderer", "Assassino")
+            ToggleSheriffRole = CriarToggleCargo("Sheriff", "🔵", "Sheriff", "Sheriff")
+            ToggleHeroiRole = CriarToggleCargo("Hero", "🟡", "Hero", "Herói")
 
             task.spawn(function()
                 while true do
@@ -5665,7 +5604,7 @@ end)
 
         local Appearance = Tabs.Settings:Section({
             Title = "Interface Settings",
-            Desc = "Contém escala da janela, transparência, tecla de abrir/fechar, tema e imagem de fundo.",
+            Desc = "Personalize a aparência da interface.",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -5673,7 +5612,7 @@ end)
 
         local ButtonSettings = Tabs.Settings:Section({
             Title = "Floating Button",
-            Desc = "Contém a cor do degradê e o tamanho do botão nativo de abrir o Hub.",
+            Desc = "Configurações do botão nativo da WindUI.",
             Box = true,
             BoxBorder = true,
             Opened = false,
@@ -5681,7 +5620,7 @@ end)
 
         local NotificationSettings = Tabs.Settings:Section({
             Title = "Notifications",
-            Desc = "Contém o interruptor principal de avisos, duração na tela e botão de teste.",
+            Desc = "Personalize os avisos do Hub.",
             Box = true,
             BoxBorder = true,
             Opened = false,
@@ -5690,7 +5629,7 @@ end)
         if Appearance then
             Appearance:Slider({
                 Title = "Interface Scale",
-                Desc = "Ajusta o tamanho da janela principal de 0.80 a 1.20 ao soltar o controle.",
+                Desc = "Altera o tamanho da janela ao soltar o slider.",
                 Step = 0.05,
                 Value = { Min = 0.8, Max = 1.2, Default = 1 },
                 IsTooltip = true,
@@ -5722,7 +5661,7 @@ end)
 
             Appearance:Toggle({
                 Title = "Transparency",
-                Desc = "Ativa ou desativa a transparência da interface e da imagem de fundo.",
+                Desc = "Ativa ou desativa a transparência da interface.",
                 Value = true,
                 Callback = function(value)
                     InterfaceTransparency = value
@@ -5733,7 +5672,7 @@ end)
 
             Appearance:Keybind({
                 Title = "Toggle Key",
-                Desc = "Define a tecla usada para abrir ou esconder a janela do Hub.",
+                Desc = "Escolha a tecla para abrir ou fechar a interface.",
                 Value = "RightControl",
                 Callback = function(value)
                     local nomeTecla = tostring(ExtrairValorDropdown(value) or "")
@@ -5746,7 +5685,7 @@ end)
 
             ThemeDropdown = Appearance:Dropdown({
                 Title = "Interface Theme",
-                Desc = "Escolhe a paleta de cores da interface (fica travada no escuro se houver imagem de fundo).",
+                Desc = "Escolha a cor do painel da interface.",
                 Values = { "Dark", "Red", "Blue", "Purple", "Green", "White" },
                 Value = "Blue",
                 Callback = function(value)
@@ -5773,7 +5712,7 @@ end)
 
             Appearance:Dropdown({
                 Title = "Background Image",
-                Desc = "Escolhe uma imagem personalizada para o fundo da janela ou remove com None.",
+                Desc = "Escolha uma imagem para o fundo da interface.",
                 Values = { "None", "Xyron Hub", "Image 1", "Image 2", "Image 3", "Image 4", "Image 5" },
                 Value = SelectedBackground,
                 Callback = function(value)
@@ -5783,7 +5722,7 @@ end)
 
             if SelectedBackground ~= "None" then
                 pcall(function() WindUI:SetTheme("Dark") end)
-                SetControlLocked(ThemeDropdown, true, "Background Active")
+                SetControlLocked(ThemeDropdown, true)
                 ApplyBackgroundTransparency()
             end
         end
@@ -5791,7 +5730,7 @@ end)
         if ButtonSettings then
             ButtonSettings:Dropdown({
                 Title = "Floating Button Theme",
-                Desc = "Escolhe a cor do degradê animado na borda do botão flutuante.",
+                Desc = "Escolha a cor do degradê da borda.",
                 Values = { "Dark", "Red", "Blue", "Purple", "Green" },
                 Value = FloatingButtonTheme,
                 Callback = function(value)
@@ -5808,7 +5747,7 @@ end)
 
             ButtonSettings:Slider({
                 Title = "Open Button Size",
-                Desc = "Aumenta ou diminui a escala do botão nativo de abrir o Hub de 0.50 a 2.50.",
+                Desc = "Aumenta ou diminui o botão nativo.",
                 Step = 0.05,
                 Value = { Min = 0.5, Max = 2.5, Default = 1 },
                 IsTooltip = true,
@@ -5830,7 +5769,7 @@ end)
         if NotificationSettings then
             NotificationSettings:Toggle({
                 Title = "Enable Notifications",
-                Desc = "Liga ou desliga as notificações do Hub e libera ou bloqueia os avisos de erro e jogadores.",
+                Desc = "Ativa ou desativa todos os avisos.",
                 Value = NotificationsEnabled,
                 Callback = function(value)
                     NotificationsEnabled = value
@@ -5840,7 +5779,7 @@ end)
 
             local DurationControl = NotificationSettings:Slider({
                 Title = "Notification Duration",
-                Desc = "Define por quantos segundos cada notificação fica visível na tela (2 a 12).",
+                Desc = "Define o tempo de exibição dos avisos.",
                 Step = 1,
                 Value = { Min = 2, Max = 12, Default = 4 },
                 IsTooltip = true,
@@ -5853,7 +5792,6 @@ end)
 
             local TestNotificationButton = NotificationSettings:Button({
                 Title = "Test Notification",
-                Desc = "Envia uma notificação de teste para conferir se os avisos estão funcionando.",
                 Icon = "bell-ring",
                 Callback = function()
                     Notify("Test", "Notifications are working!", "check-circle")
@@ -5874,7 +5812,7 @@ end)
 
         ConsoleSection:Toggle({
             Title = "Auto Clear",
-            Desc = "Limpa as mensagens do console automaticamente ao atingir 10 itens.",
+            Desc = "Limpa automaticamente ao chegar a 10 mensagens.",
             Value = false,
             Callback = function(value)
                 AutoClearConsole = value
@@ -5886,7 +5824,6 @@ end)
 
         ConsoleSection:Button({
             Title = "Clear Console",
-            Desc = "Apaga todas as mensagens exibidas atualmente na seção Console.",
             Icon = "trash-2",
             Callback = function()
                 ClearConsole()
