@@ -859,19 +859,17 @@ local okMain, errMain = pcall(function()
 
 
 
-
-
-
 -- =========================================================================
--- 🎯 SHERIFF SYSTEM — FOV CIRCLE & AIMBOT (PROTEGIDO E ISOLADO)
+-- Roda disgraca
 -- =========================================================================
 
 local FovModuleBroken = false
 local FovGui = nil
+local FOV_COR_PADRAO = WHITE or Color3.fromRGB(255, 255, 255)
 
 local function FovSafeCall(fn, label)
     if FovModuleBroken then
-        return false, "FOV module disabled due to previous error"
+        return false, "FOV module disabled"
     end
 
     local ok, err = pcall(fn)
@@ -883,17 +881,12 @@ end
 
 local function FovFailModule(label, err)
     FovModuleBroken = true
-    warn("❌ [FOV] Módulo isolado após erro em " .. tostring(label or "Init") .. ":", err)
+    warn("❌ [FOV] Módulo isolado em " .. tostring(label or "Init") .. ":", err)
     pcall(function()
         if FovGui then
             FovGui.Enabled = false
             FovGui:Destroy()
             FovGui = nil
-        end
-    end)
-    pcall(function()
-        if type(Notify) == "function" then
-            Notify("Aimbot FOV", "Módulo isolado por erro; o restante do Hub segue ativo.", "alert-circle")
         end
     end)
 end
@@ -903,7 +896,7 @@ local okInitFov, errInitFov = pcall(function()
     local fovTamanhoRadius = 120
     local fovVelocidadeGiro = 2
     local fovRainbowAtivo = false
-    local fovAtivo = false
+    local fovAtivo = true -- Já abre ativo com o Hub
 
     local fovElementosCor = {}
     local fovBox = nil
@@ -963,7 +956,7 @@ local okInitFov, errInitFov = pcall(function()
 
             local raio = math.clamp(tonumber(fovTamanhoRadius) or 120, 20, 400)
             local diametro = raio * 2
-            local corBase = fovRainbowAtivo and Color3.fromHSV((tick() % 5) / 5, 1, 1) or WHITE
+            local corBase = fovRainbowAtivo and Color3.fromHSV((tick() % 5) / 5, 1, 1) or FOV_COR_PADRAO
             local ehCustom = (fovEstiloAtual == "Modified" or string.lower(tostring(fovEstiloAtual)) == "custom")
 
             if not ehCustom then
@@ -1066,9 +1059,14 @@ local okInitFov, errInitFov = pcall(function()
         end, "FovAtualizarVisual")
     end
 
-    local function FovGarantirGui()
+    local function FovGarantirGui(forcarVisivel)
         if FovModuleBroken then return nil end
-        if FovGui and FovGui.Parent then return FovGui end
+        if FovGui and FovGui.Parent then
+            if forcarVisivel ~= nil then
+                FovGui.Enabled = forcarVisivel
+            end
+            return FovGui
+        end
 
         local ok, sg = pcall(function()
             local pg = (Sheriff_PlayerGui and Sheriff_PlayerGui.Parent and Sheriff_PlayerGui)
@@ -1081,7 +1079,7 @@ local okInitFov, errInitFov = pcall(function()
             novoGui.IgnoreGuiInset = true
             novoGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
             novoGui.DisplayOrder = 999990
-            novoGui.Enabled = false
+            novoGui.Enabled = (forcarVisivel ~= nil) and forcarVisivel or fovAtivo
             novoGui.Parent = pg
             return novoGui
         end)
@@ -1119,7 +1117,7 @@ local okInitFov, errInitFov = pcall(function()
                 return
             end
 
-            local gui = FovGarantirGui()
+            local gui = FovGarantirGui(true)
             if not gui then return end
             gui.Enabled = true
 
@@ -1169,16 +1167,34 @@ local okInitFov, errInitFov = pcall(function()
         end, "RenderSteppedLoop")
     end)
 
-    if Tabs and Tabs.Sheriff then
-        local FovSection = Tabs.Sheriff:Section({
-            Title = "Aimbot FOV",
-            Desc = "Escolha o estilo, ajuste o tamanho e a velocidade de giro, ligue o rainbow e o aimbot.",
-            Box = true,
-            BoxBorder = true,
-            Opened = true,
-        })
+    -- Abre o círculo do FOV assim que o Hub inicializa
+    task.defer(function()
+        FovSafeCall(function()
+            if fovAtivo then
+                local gui = FovGarantirGui(true)
+                if gui then
+                    gui.Enabled = true
+                end
+                FovAtualizarVisual()
+            end
+        end, "OpenWithHub")
+    end)
 
-        if FovSection then
+    -- Monta a seção na aba Sheriff com segurança
+    task.defer(function()
+        FovSafeCall(function()
+            if not Tabs or not Tabs.Sheriff then return end
+
+            local FovSection = Tabs.Sheriff:Section({
+                Title = "Aimbot FOV",
+                Desc = "Escolha o estilo, ajuste o tamanho e a velocidade de giro, ligue o rainbow e o aimbot.",
+                Box = true,
+                BoxBorder = true,
+                Opened = true,
+            })
+
+            if not FovSection then return end
+
             FovSection:Dropdown({
                 Title = "FOV Style",
                 Desc = "Escolha entre Simple ou Custom.",
@@ -1252,7 +1268,7 @@ local okInitFov, errInitFov = pcall(function()
                     FovSafeCall(function()
                         fovAtivo = Value
                         if Value then
-                            local gui = FovGarantirGui()
+                            local gui = FovGarantirGui(true)
                             if gui then gui.Enabled = true end
                             FovAtualizarVisual()
                             if type(Notify) == "function" then
@@ -1267,13 +1283,21 @@ local okInitFov, errInitFov = pcall(function()
                     end, "ToggleEnableAimbot")
                 end,
             })
-        end
-    end
+        end, "SheriffFovUI")
+    end)
 end)
 
 if not okInitFov then
     FovFailModule("Inicialização", errInitFov)
 end
+
+
+
+
+
+
+
+
 
 
 
