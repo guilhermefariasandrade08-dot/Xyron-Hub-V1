@@ -1330,6 +1330,322 @@ pcall(function()
     end
 end)
 
+-- =========================================================================
+-- MURDERER SYSTEM — THROW KNIFE COM PREDIÇÃO (LATERAL, PULO E QUEDA)
+-- =========================================================================
+
+pcall(function()
+    if type(XyronStep) == "function" then
+        XyronStep("Murderer System (Throw Knife)")
+    end
+
+    local PlayersRef = game:GetService("Players")
+    local LocalPlr = PlayersRef.LocalPlayer
+    local CoreGuiRef = game:GetService("CoreGui")
+    local PlayerGuiRef = LocalPlr and LocalPlr:FindFirstChild("PlayerGui")
+    local StatsRef = game:GetService("Stats")
+
+    local throwKnifeAtivo = false
+    local tamanhoThrowBase = 110
+    local LEAD_DISTANCE_MAX = 5 -- Avanço máximo em studs na direção do movimento
+    local COR_BORDA_PADRAO = Color3.fromRGB(39, 40, 48)
+    local COR_FUNDO_PADRAO = Color3.fromRGB(0, 0, 0)
+
+    local ThrowButtonGui = nil
+    local currentThrowBtnRef = nil
+    local currentThrowCornerRef = nil
+    local currentThrowStrokeRef = nil
+    local currentThrowTextRef = nil
+
+    local function PegarValor(val)
+        if type(ExtrairValorDropdown) == "function" then
+            return ExtrairValorDropdown(val)
+        end
+        if type(val) == "table" then
+            return val[1] or val.Value or val.Title
+        end
+        return val
+    end
+
+    local function Avisar(titulo, texto, icone)
+        if type(Notify) == "function" then
+            pcall(function()
+                Notify(titulo, texto, icone)
+            end)
+        end
+    end
+
+    local function PegarFaca()
+        local char = LocalPlr and LocalPlr.Character
+        if not char then return nil end
+        local bp = LocalPlr:FindFirstChild("Backpack")
+        return char:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife")) or nil
+    end
+
+    local function PegarPingSegundos()
+        local ok, pingMs = pcall(function()
+            return StatsRef.Network.ServerStatsItem["Data Ping"]:GetValue()
+        end)
+        local ms = (ok and tonumber(pingMs)) or 100
+        return math.clamp(ms / 1000, 0.03, 0.45)
+    end
+
+    local function AplicarTamanhoThrow(valor)
+        local v = math.clamp(tonumber(valor) or 110, 110, 350)
+        tamanhoThrowBase = v
+        if currentThrowBtnRef and currentThrowBtnRef.Parent then
+            currentThrowBtnRef.Size = UDim2.fromOffset(v, math.round(v / 2.5))
+        end
+        if currentThrowTextRef and currentThrowTextRef.Parent then
+            currentThrowTextRef.TextSize = math.clamp(math.round((v / 110) * 13), 12, 24)
+        end
+    end
+
+    -- Calcula a posição prevista do alvo considerando:
+    -- - velocidade linear (laterais X/Z e vertical Y em pulo/queda)
+    -- - direção de movimento (MoveDirection) com limite de até ~5 studs
+    local function CalcularPosicaoPrevista(myPos, targetHRP, targetHum)
+        local basePos = targetHRP.Position
+        local vel = targetHRP.AssemblyLinearVelocity
+        local pingSec = PegarPingSegundos()
+        local distancia = (basePos - myPos).Magnitude
+
+        -- Tempo estimado de viagem da faca + compensação de ping
+        local velocidadeFaca = 85
+        local tempoVoo = math.clamp(distancia / velocidadeFaca, 0.04, 0.45)
+        local tempoTotal = pingSec + tempoVoo
+
+        -- Deslocamento pela velocidade real (inclui andar pros lados, pular e cair)
+        local deltaVel = vel * tempoTotal
+
+        -- Reforço direcional limitado a LEAD_DISTANCE_MAX (5 studs) na direção do movimento
+        local dirMov = Vector3.zero
+        if vel.Magnitude > 1.5 then
+            dirMov = vel.Unit
+        elseif targetHum and targetHum.MoveDirection.Magnitude > 0.05 then
+            dirMov = targetHum.MoveDirection.Unit
+        end
+
+        local avancoDirecional = dirMov * math.min(vel.Magnitude * 0.25, LEAD_DISTANCE_MAX)
+        local deltaTotal = deltaVel + avancoDirecional
+
+        if deltaTotal.Magnitude > LEAD_DISTANCE_MAX then
+            deltaTotal = deltaTotal.Unit * LEAD_DISTANCE_MAX
+        end
+
+        return basePos + deltaTotal
+    end
+
+    -- Acha o jogador vivo mais próximo e retorna:
+    -- 1) origemCF = sua posição olhando para a posição prevista do alvo
+    -- 2) destinoCF = posição prevista do alvo (lado/pulo/queda)
+    local function ObterAlvoProximo()
+        local myChar = LocalPlr and LocalPlr.Character
+        local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        if not myHRP then return nil, nil end
+
+        local myPos = myHRP.Position + Vector3.new(0, 1.5, 0)
+        local menorDistancia = math.huge
+        local melhorAlvoHRP = nil
+        local melhorAlvoHum = nil
+
+        for _, p in ipairs(PlayersRef:GetPlayers()) do
+            if p ~= LocalPlr and p.Character then
+                local targetHRP = p.Character:FindFirstChild("HumanoidRootPart")
+                local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                if targetHRP and hum and hum.Health > 0 then
+                    local dist = (myHRP.Position - targetHRP.Position).Magnitude
+                    if dist < menorDistancia then
+                        menorDistancia = dist
+                        melhorAlvoHRP = targetHRP
+                        melhorAlvoHum = hum
+                    end
+                end
+            end
+        end
+
+        if melhorAlvoHRP then
+            local alvoPrevistoPos = CalcularPosicaoPrevista(myPos, melhorAlvoHRP, melhorAlvoHum)
+            local origemCF = CFrame.new(myPos, alvoPrevistoPos)
+            local destinoCF = CFrame.new(alvoPrevistoPos)
+            return origemCF, destinoCF
+        end
+
+        return nil, nil
+    end
+
+    local function RemoverThrowButton()
+        if ThrowButtonGui then
+            pcall(function()
+                ThrowButtonGui.Enabled = false
+            end)
+        end
+    end
+
+    function CreateThrowButton()
+        local parentGui = PlayerGuiRef or (LocalPlr and LocalPlr:FindFirstChild("PlayerGui")) or CoreGuiRef
+        if not parentGui then return end
+
+        if ThrowButtonGui and ThrowButtonGui.Parent then
+            ThrowButtonGui.Enabled = true
+            AplicarTamanhoThrow(tamanhoThrowBase)
+            return
+        end
+
+        local GuiBtn = Instance.new("ScreenGui")
+        GuiBtn.Name = "Murderer_ThrowKnifeGui"
+        GuiBtn.ResetOnSpawn = false
+        GuiBtn.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        GuiBtn.DisplayOrder = 999999
+        GuiBtn.Parent = parentGui
+
+        local Btn = Instance.new("ImageButton")
+        Btn.AnchorPoint = Vector2.new(0.5, 0.5)
+        Btn.Position = UDim2.new(0.5, 0, 0.35, 0)
+        Btn.BackgroundColor3 = COR_FUNDO_PADRAO
+        Btn.BackgroundTransparency = 0.4
+        Btn.AutoButtonColor = false
+        Btn.BorderSizePixel = 0
+        Btn.Parent = GuiBtn
+        currentThrowBtnRef = Btn
+
+        local Corner = Instance.new("UICorner")
+        Corner.CornerRadius = UDim.new(0, 8)
+        Corner.Parent = Btn
+        currentThrowCornerRef = Corner
+
+        local Borda = Instance.new("UIStroke")
+        Borda.Color = COR_BORDA_PADRAO
+        Borda.Thickness = 1.5
+        Borda.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        Borda.Parent = Btn
+        currentThrowStrokeRef = Borda
+
+        local Texto = Instance.new("TextLabel")
+        Texto.Name = "ThrowText"
+        Texto.Size = UDim2.fromScale(1, 1)
+        Texto.BackgroundTransparency = 1
+        Texto.Text = "Throw Knife"
+        Texto.TextColor3 = Color3.fromRGB(245, 245, 245)
+        Texto.Font = Enum.Font.GothamBold
+        Texto.Parent = Btn
+        currentThrowTextRef = Texto
+
+        AplicarTamanhoThrow(tamanhoThrowBase)
+
+        local function LancarFaca()
+            local Char = LocalPlr and LocalPlr.Character
+            local knife = PegarFaca()
+
+            if not knife or not Char then
+                Texto.Text = "Not Murderer"
+                Btn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+                Borda.Color = Color3.fromRGB(255, 60, 60)
+
+                task.delay(1, function()
+                    if Texto and Texto.Parent and Btn and Borda then
+                        Texto.Text = "Throw Knife"
+                        Btn.BackgroundColor3 = COR_FUNDO_PADRAO
+                        Borda.Color = COR_BORDA_PADRAO
+                    end
+                end)
+                return
+            end
+
+            if knife:FindFirstChild("Events") and knife.Events:FindFirstChild("KnifeThrown") then
+                if knife.Parent ~= Char then
+                    knife.Parent = Char
+                    task.wait(0.02)
+                end
+
+                local origemCF, destinoCF = ObterAlvoProximo()
+                if origemCF and destinoCF then
+                    pcall(function()
+                        knife.Events.KnifeThrown:FireServer(origemCF, destinoCF)
+                    end)
+                end
+            end
+        end
+
+        local dragStart, startPos, isDraggingThrow = nil, nil, false
+
+        Btn.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                isDraggingThrow = false
+                dragStart = input.Position
+                startPos = Btn.AbsolutePosition
+            end
+        end)
+
+        Btn.InputChanged:Connect(function(input)
+            if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) and dragStart then
+                local delta = input.Position - dragStart
+                if delta.Magnitude > 10 then
+                    isDraggingThrow = true
+                    Btn.Position = UDim2.fromOffset(
+                        startPos.X + delta.X + (Btn.AbsoluteSize.X / 2),
+                        startPos.Y + delta.Y + (Btn.AbsoluteSize.Y / 2)
+                    )
+                end
+            end
+        end)
+
+        Btn.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if not isDraggingThrow then
+                    LancarFaca()
+                end
+                dragStart = nil
+                isDraggingThrow = false
+            end
+        end)
+
+        ThrowButtonGui = GuiBtn
+    end
+
+    if Tabs and Tabs.Murderer then
+        local ThrowSection = Tabs.Murderer:Section({
+            Title = "Throw Knife",
+            Desc = "Arremessa a faca da sua posição acompanhando movimento lateral, pulo e queda.",
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
+
+        if ThrowSection then
+            ThrowSection:Slider({
+                Title = "Button Size",
+                Desc = "Ajusta o tamanho do botão Throw Knife (110 a 350).",
+                Step = 5,
+                Value = { Min = 110, Max = 350, Default = tamanhoThrowBase },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    local num = tonumber(PegarValor(Value))
+                    if num then
+                        AplicarTamanhoThrow(num)
+                    end
+                end,
+            })
+
+            ThrowSection:Toggle({
+                Title = "Enable Throw Knife",
+                Desc = "Exibe ou oculta o botão flutuante de arremessar faca.",
+                Value = false,
+                Callback = function(Value)
+                    throwKnifeAtivo = Value
+                    if Value then
+                        CreateThrowButton()
+                        Avisar("Murderer", "Throw Knife ativado!", "check")
+                    else
+                        RemoverThrowButton()
+                        Avisar("Murderer", "Throw Knife desativado!", "info")
+                    end
+                end,
+            })
+        end
+    end
+end)
 
     -- =========================================================================
     -- 11. SHERIFF SYSTEM — SILENT AIM & RAGE SHOOT
