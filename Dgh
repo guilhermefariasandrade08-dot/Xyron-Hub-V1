@@ -2354,6 +2354,487 @@ end
         end
     end)
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-- =========================================================================
+-- ⭕ SHERIFF SYSTEM — AIMBOT FOV (COM SLIDER DE VELOCIDADE DE GIRO)
+-- =========================================================================
+
+local FovModuleBroken = false
+local FovGui = nil
+local FovRenderConn = nil
+
+local function FovSafeCall(fn, label)
+    if FovModuleBroken then
+        return false, "FOV module disabled due to previous error"
+    end
+
+    local ok, err = pcall(fn)
+    if not ok then
+        warn("⚠️ [AimbotFOV:" .. tostring(label or "Unknown") .. "] Erro isolado:", err)
+    end
+    return ok, err
+end
+
+local function FovFailModule(label, err)
+    FovModuleBroken = true
+    warn("❌ [AimbotFOV] Módulo isolado após erro em " .. tostring(label or "Init") .. ":", err)
+    pcall(function()
+        if FovRenderConn then
+            FovRenderConn:Disconnect()
+            FovRenderConn = nil
+        end
+    end)
+    pcall(function()
+        if FovGui then
+            FovGui:Destroy()
+            FovGui = nil
+        end
+    end)
+    pcall(function()
+        if type(Notify) == "function" then
+            Notify("Aimbot FOV", "Módulo isolado por erro; o restante do Hub segue ativo.", "alert-circle")
+        end
+    end)
+end
+
+local okInitFov, errInitFov = pcall(function()
+    local fovEstiloAtual = "Simple"
+    local fovTamanhoRadius = 120
+    local fovVelocidadeGiro = 2
+    local fovRainbowAtivo = false
+    local fovAtivo = false
+    local fovMostrandoCirculo = false
+
+    local elementosVisualFov = {}
+    local circleFrame = nil
+    local modOuterRing, modInnerRing, modOuterLinesHolder, modInnerLinesHolder = nil, nil, nil, nil
+    local anguloAtualGiro = 0
+
+    local function NormalizarEstiloFov(valor)
+        local texto = tostring(valor or "Simple")
+        local baixo = string.lower(texto)
+        if baixo == "custom" or baixo == "customizado" or baixo == "modified" then
+            return "Modified"
+        end
+        return "Simple"
+    end
+
+    local function ObterLabelEstiloFov()
+        if fovEstiloAtual == "Modified" then
+            return "Custom"
+        end
+        return "Simple"
+    end
+
+    local function ObterCameraAtiva()
+        return workspace.CurrentCamera or Camera
+    end
+
+    local function AdicionarElementoCorFov(instancia, tipo)
+        table.insert(elementosVisualFov, { obj = instancia, tipo = tipo })
+    end
+
+    local function GetMurdererFov()
+        if not LocalPlayer then return nil end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                local humanoid = p.Character:FindFirstChildOfClass("Humanoid")
+                if humanoid and humanoid.Health > 0 then
+                    local backpack = p:FindFirstChild("Backpack")
+                    local hasKnife = p.Character:FindFirstChild("Knife") or (backpack and backpack:FindFirstChild("Knife"))
+                    if hasKnife or p:GetAttribute("Role") == "Murderer" then
+                        return p
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    local function PlayerTemArmaFov()
+        local char = LocalPlayer and LocalPlayer.Character
+        if not char then return false end
+        if char:FindFirstChild("Gun") then return true end
+        if LocalPlayer and LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Gun") then
+            return true
+        end
+        return false
+    end
+
+    local function AtualizarElementosFov()
+        FovSafeCall(function()
+            if not FovGui or not FovGui.Parent then return end
+
+            for _, child in ipairs(FovGui:GetChildren()) do
+                child:Destroy()
+            end
+            elementosVisualFov = {}
+            circleFrame = nil
+            modOuterRing, modInnerRing, modOuterLinesHolder, modInnerLinesHolder = nil, nil, nil, nil
+
+            local diametro = math.max(0, fovTamanhoRadius * 2)
+            local corAtual = fovRainbowAtivo and Color3.fromHSV((tick() % 5) / 5, 1, 1) or Color3.fromRGB(255, 255, 255)
+            local insetY = 0
+            pcall(function()
+                if GuiService then
+                    insetY = GuiService:GetGuiInset().Y / 2
+                end
+            end)
+
+            if fovEstiloAtual == "Simple" then
+                local circle = Instance.new("Frame")
+                circle.Name = "SimpleCircle"
+                circle.AnchorPoint = Vector2.new(0.5, 0.5)
+                circle.Position = UDim2.new(0.5, 0, 0.5, -insetY)
+                circle.Size = UDim2.fromOffset(diametro, diametro)
+                circle.BackgroundTransparency = 1
+                circle.Parent = FovGui
+
+                local corner = Instance.new("UICorner")
+                corner.CornerRadius = UDim.new(1, 0)
+                corner.Parent = circle
+
+                local stroke = Instance.new("UIStroke")
+                stroke.Color = corAtual
+                stroke.Thickness = 2
+                stroke.Transparency = 0.2
+                stroke.Parent = circle
+
+                AdicionarElementoCorFov(stroke, "Color")
+                circleFrame = circle
+            else
+                local container = Instance.new("Frame")
+                container.Name = "ModContainer"
+                container.AnchorPoint = Vector2.new(0.5, 0.5)
+                container.Position = UDim2.new(0.5, 0, 0.5, -insetY)
+                container.Size = UDim2.fromOffset(diametro, diametro)
+                container.BackgroundTransparency = 1
+                container.Parent = FovGui
+                circleFrame = container
+
+                local outer = Instance.new("Frame")
+                outer.Size = UDim2.new(1, 0, 1, 0)
+                outer.BackgroundTransparency = 1
+                outer.AnchorPoint = Vector2.new(0.5, 0.5)
+                outer.Position = UDim2.new(0.5, 0, 0.5, 0)
+                outer.Parent = container
+
+                local outCorner = Instance.new("UICorner")
+                outCorner.CornerRadius = UDim.new(1, 0)
+                outCorner.Parent = outer
+
+                local outStroke = Instance.new("UIStroke")
+                outStroke.Color = corAtual
+                outStroke.Thickness = 2.5
+                outStroke.Transparency = 0.1
+                outStroke.Parent = outer
+
+                AdicionarElementoCorFov(outStroke, "Color")
+                modOuterRing = outer
+
+                local outerLinesHolder = Instance.new("Frame")
+                outerLinesHolder.Size = UDim2.new(1, 0, 1, 0)
+                outerLinesHolder.BackgroundTransparency = 1
+                outerLinesHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+                outerLinesHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
+                outerLinesHolder.Parent = container
+                modOuterLinesHolder = outerLinesHolder
+
+                for i = 1, 10 do
+                    local angle = (i / 10) * (math.pi * 2)
+                    local line = Instance.new("Frame")
+                    line.Size = UDim2.fromOffset(10, 2)
+                    line.AnchorPoint = Vector2.new(0.5, 0.5)
+                    line.BackgroundColor3 = corAtual
+                    line.BorderSizePixel = 0
+                    line.Rotation = math.deg(angle)
+                    line.Position = UDim2.new(0.5, math.cos(angle) * fovTamanhoRadius, 0.5, math.sin(angle) * fovTamanhoRadius)
+                    line.Parent = outerLinesHolder
+                    AdicionarElementoCorFov(line, "BackgroundColor3")
+                end
+
+                local inner = Instance.new("Frame")
+                inner.Size = UDim2.new(0.75, 0, 0.75, 0)
+                inner.BackgroundTransparency = 1
+                inner.AnchorPoint = Vector2.new(0.5, 0.5)
+                inner.Position = UDim2.new(0.5, 0, 0.5, 0)
+                inner.Parent = container
+
+                local inCorner = Instance.new("UICorner")
+                inCorner.CornerRadius = UDim.new(1, 0)
+                inCorner.Parent = inner
+
+                local inStroke = Instance.new("UIStroke")
+                inStroke.Color = corAtual
+                inStroke.Thickness = 1.5
+                inStroke.Transparency = 0.3
+                inStroke.Parent = inner
+
+                AdicionarElementoCorFov(inStroke, "Color")
+                modInnerRing = inner
+
+                local innerLinesHolder = Instance.new("Frame")
+                innerLinesHolder.Size = UDim2.new(1, 0, 1, 0)
+                innerLinesHolder.BackgroundTransparency = 1
+                innerLinesHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+                innerLinesHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
+                innerLinesHolder.Parent = container
+                modInnerLinesHolder = innerLinesHolder
+
+                for i = 1, 10 do
+                    local angle = (i / 10) * (math.pi * 2)
+                    local line = Instance.new("Frame")
+                    line.Size = UDim2.fromOffset(8, 2)
+                    line.AnchorPoint = Vector2.new(0.5, 0.5)
+                    line.BackgroundColor3 = corAtual
+                    line.BorderSizePixel = 0
+                    line.Rotation = math.deg(angle)
+                    local radiusOffset = fovTamanhoRadius * 0.75
+                    line.Position = UDim2.new(0.5, math.cos(angle) * radiusOffset, 0.5, math.sin(angle) * radiusOffset)
+                    line.Parent = innerLinesHolder
+                    AdicionarElementoCorFov(line, "BackgroundColor3")
+                end
+            end
+        end, "AtualizarElementosFov")
+    end
+
+    local function CriarFovGui()
+        if FovModuleBroken then return end
+        if FovGui and FovGui.Parent then
+            FovGui.Enabled = fovMostrandoCirculo
+            AtualizarElementosFov()
+            return
+        end
+
+        local parentGui = Sheriff_PlayerGui or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui"))
+        pcall(function()
+            if not parentGui and CoreGui then
+                parentGui = CoreGui
+            end
+        end)
+        if not parentGui then return end
+
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "Sheriff_FovCircleGui"
+        gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = true
+        gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        gui.DisplayOrder = 999998
+        gui.Enabled = fovMostrandoCirculo
+        gui.Parent = parentGui
+
+        FovGui = gui
+        AtualizarElementosFov()
+    end
+
+    local function RemoverFovGui()
+        pcall(function()
+            if FovGui then
+                FovGui:Destroy()
+                FovGui = nil
+                circleFrame = nil
+            end
+        end)
+    end
+
+    local function AtualizarVisibilidadeFov()
+        FovSafeCall(function()
+            local deveMostrar = fovAtivo and PlayerTemArmaFov()
+            fovMostrandoCirculo = deveMostrar
+            if deveMostrar then
+                CriarFovGui()
+                if FovGui and FovGui.Parent then
+                    FovGui.Enabled = true
+                end
+            elseif FovGui and FovGui.Parent then
+                FovGui.Enabled = false
+            end
+        end, "AtualizarVisibilidadeFov")
+    end
+
+    FovRenderConn = RunService.RenderStepped:Connect(function(dt)
+        if FovModuleBroken then return end
+
+        local okStep, errStep = pcall(function()
+            AtualizarVisibilidadeFov()
+
+            if fovRainbowAtivo and FovGui and FovGui.Parent and FovGui.Enabled then
+                local corFrameAtual = Color3.fromHSV((tick() % 4) / 4, 1, 1)
+                for _, item in ipairs(elementosVisualFov) do
+                    if item.obj and item.obj.Parent then
+                        if item.tipo == "Color" then
+                            item.obj.Color = corFrameAtual
+                        elseif item.tipo == "BackgroundColor3" then
+                            item.obj.BackgroundColor3 = corFrameAtual
+                        end
+                    end
+                end
+            end
+
+            if fovEstiloAtual == "Modified" and circleFrame and fovVelocidadeGiro > 0 then
+                anguloAtualGiro = anguloAtualGiro + (fovVelocidadeGiro * dt * 25)
+                if modInnerRing then modInnerRing.Rotation = anguloAtualGiro end
+                if modInnerLinesHolder then modInnerLinesHolder.Rotation = anguloAtualGiro end
+                if modOuterRing then modOuterRing.Rotation = -anguloAtualGiro end
+                if modOuterLinesHolder then modOuterLinesHolder.Rotation = -anguloAtualGiro end
+            end
+
+            if not fovAtivo or not PlayerTemArmaFov() then return end
+
+            local cam = ObterCameraAtiva()
+            if not cam then return end
+
+            local murderer = GetMurdererFov()
+            if not murderer or not murderer.Character then return end
+
+            local targetPart = murderer.Character:FindFirstChild("HumanoidRootPart") or murderer.Character:FindFirstChild("UpperTorso")
+            if not targetPart then return end
+
+            local screenPos, onScreen = cam:WorldToViewportPoint(targetPart.Position)
+            if not onScreen then return end
+
+            local centerScreen = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+            local targetPos2D = Vector2.new(screenPos.X, screenPos.Y)
+            local distanciaDoCentro = (targetPos2D - centerScreen).Magnitude
+
+            if distanciaDoCentro <= fovTamanhoRadius then
+                cam.CFrame = CFrame.new(cam.CFrame.Position, targetPart.Position)
+            end
+        end)
+
+        if not okStep then
+            warn("⚠️ [AimbotFOV:RenderStepped] Erro isolado:", errStep)
+        end
+    end)
+
+    local AimbotFovSection = Tabs.Sheriff:Section({
+        Title = "Aimbot FOV",
+        Desc = "Escolha o estilo do FOV, ajuste o tamanho e o giro, ative o arco-íris e ligue o Aimbot.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    AimbotFovSection:Dropdown({
+        Title = "FOV Style",
+        Desc = "Escolha entre círculo simples ou customizado.",
+        Values = { "Simple", "Custom" },
+        Value = ObterLabelEstiloFov(),
+        Callback = function(Value)
+            FovSafeCall(function()
+                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                if escolhido then
+                    fovEstiloAtual = NormalizarEstiloFov(escolhido)
+                    AtualizarElementosFov()
+                end
+            end, "DropdownFovStyle")
+        end,
+    })
+
+    AimbotFovSection:Slider({
+        Title = "FOV Size",
+        Desc = "Ajusta o tamanho do círculo FOV na tela.",
+        Step = 1,
+        Value = {
+            Min = 20,
+            Max = 400,
+            Default = fovTamanhoRadius,
+        },
+        IsTooltip = true,
+        IsTextbox = true,
+        Callback = function(Value)
+            FovSafeCall(function()
+                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                local num = tonumber(escolhido)
+                if num ~= nil then
+                    fovTamanhoRadius = math.clamp(num, 20, 400)
+                    AtualizarElementosFov()
+                end
+            end, "SliderFovSize")
+        end,
+    })
+
+    AimbotFovSection:Slider({
+        Title = "Spin Speed",
+        Desc = "Ajusta a velocidade de giro do círculo customizado na tela (0 = parado).",
+        Step = 0.5,
+        Value = {
+            Min = 0,
+            Max = 10,
+            Default = fovVelocidadeGiro,
+        },
+        IsTooltip = true,
+        IsTextbox = true,
+        Callback = function(Value)
+            FovSafeCall(function()
+                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                local num = tonumber(escolhido)
+                if num ~= nil then
+                    fovVelocidadeGiro = math.clamp(num, 0, 10)
+                end
+            end, "SliderSpinSpeed")
+        end,
+    })
+
+    AimbotFovSection:Toggle({
+        Title = "Rainbow FOV",
+        Desc = "Deixa o círculo FOV com efeito arco-íris.",
+        Value = false,
+        Callback = function(Value)
+            FovSafeCall(function()
+                fovRainbowAtivo = Value
+                if not Value then
+                    AtualizarElementosFov()
+                end
+            end, "ToggleRainbowFov")
+        end,
+    })
+
+    AimbotFovSection:Toggle({
+        Title = "Enable Aimbot",
+        Desc = "Liga ou desliga o Aimbot FOV.",
+        Value = false,
+        Callback = function(Value)
+            FovSafeCall(function()
+                fovAtivo = Value
+                AtualizarVisibilidadeFov()
+                if not Value then
+                    RemoverFovGui()
+                end
+                if type(Notify) == "function" then
+                    Notify("Aimbot FOV", Value and "Aimbot FOV ativado!" or "Aimbot FOV desativado!", Value and "check" or "info")
+                end
+            end, "ToggleEnableAimbot")
+        end,
+    })
+end)
+
+if not okInitFov then
+    FovFailModule("Inicialização", errInitFov)
+end
+
     -- =========================================================================
     -- 🌾 COIN AUTO FARM LOGIC (Clean Console)
     -- =========================================================================
