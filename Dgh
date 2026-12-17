@@ -1315,6 +1315,79 @@ local okInitShoot, errInitShoot = pcall(function()
         end)
     end
 
+local ShootModeSection = Tabs.Sheriff:Section({
+        Title = "Silent AIM / Rage Shoot",
+        Desc = "Escolha entre Silent AIM ou Rage Shoot, ajuste o botão e ative na tela.",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    ShootModeSection:Dropdown({
+        Title = "Mode",
+        Desc = "Silent AIM mira com predição; Rage Shoot vai atrás do assassino, atira e volta.",
+        Values = { "Silent AIM", "Rage Shoot" },
+        Value = modoShootAtual,
+        Callback = function(Value)
+            ShootSafeCall(function()
+                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                if escolhido then
+                    modoShootAtual = tostring(escolhido)
+                    AtualizarEstiloPadraoBotaoShoot()
+                end
+            end, "DropdownMode")
+        end,
+    })
+
+    ShootModeSection:Slider({
+        Title = "Button Size",
+        Desc = "Aumenta ou diminui o tamanho do botão flutuante (0 a 200).",
+        Step = 1,
+        Value = {
+            Min = 0,
+            Max = 200,
+            Default = tamanhoShootAtual,
+        },
+        IsTooltip = true,
+        IsTextbox = true,
+        Callback = function(Value)
+            ShootSafeCall(function()
+                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
+                local num = tonumber(escolhido)
+                if num ~= nil then
+                    AplicarTamanhoBotaoShoot(num)
+                end
+            end, "SliderButtonSize")
+        end,
+    })
+
+    ShootModeSection:Toggle({
+        Title = "Enable Shoot",
+        Desc = "Exibe ou oculta o botão flutuante de Silent AIM / Rage Shoot.",
+        Value = false,
+        Callback = function(Value)
+            ShootSafeCall(function()
+                toggleShootAtivo = Value
+                if Value then
+                    CreateShootButton()
+                    if type(Notify) == "function" then
+                        Notify("Sheriff", modoShootAtual .. " ativado!", "check")
+                    end
+                else
+                    RemoveShootButton()
+                    if type(Notify) == "function" then
+                        Notify("Sheriff", modoShootAtual .. " desativado!", "info")
+                    end
+                end
+            end, "ToggleEnableShoot")
+        end,
+    })
+end)
+
+if not okInitShoot then
+    ShootFailModule("Inicialização", errInitShoot)
+end
+
     -- =========================================================================
     -- 🔫 SHERIFF SYSTEM — GRAB & TELEPORT GUN (BUTTON + AUTO)
     -- =========================================================================
@@ -1565,82 +1638,6 @@ local okInitShoot, errInitShoot = pcall(function()
             XyronDiag("SHERIFF_UI", "Tabs.Sheriff ausente")
             return
         end
-
-    local ShootModeSection = Tabs.Sheriff:Section({
-        Title = "Silent AIM / Rage Shoot",
-        Desc = "Escolha entre Silent AIM ou Rage Shoot, ajuste o botão e ative na tela.",
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-
-    ShootModeSection:Dropdown({
-        Title = "Mode",
-        Desc = "Silent AIM mira com predição; Rage Shoot vai atrás do assassino, atira e volta.",
-        Values = { "Silent AIM", "Rage Shoot" },
-        Value = modoShootAtual,
-        Callback = function(Value)
-            ShootSafeCall(function()
-                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
-                if escolhido then
-                    modoShootAtual = tostring(escolhido)
-                    AtualizarEstiloPadraoBotaoShoot()
-                end
-            end, "DropdownMode")
-        end,
-    })
-
-    ShootModeSection:Slider({
-        Title = "Button Size",
-        Desc = "Aumenta ou diminui o tamanho do botão flutuante (0 a 200).",
-        Step = 1,
-        Value = {
-            Min = 0,
-            Max = 200,
-            Default = tamanhoShootAtual,
-        },
-        IsTooltip = true,
-        IsTextbox = true,
-        Callback = function(Value)
-            ShootSafeCall(function()
-                local escolhido = type(ExtrairValorDropdown) == "function" and ExtrairValorDropdown(Value) or Value
-                local num = tonumber(escolhido)
-                if num ~= nil then
-                    AplicarTamanhoBotaoShoot(num)
-                end
-            end, "SliderButtonSize")
-        end,
-    })
-
-    ShootModeSection:Toggle({
-        Title = "Enable Shoot",
-        Desc = "Exibe ou oculta o botão flutuante de Silent AIM / Rage Shoot.",
-        Value = false,
-        Callback = function(Value)
-            ShootSafeCall(function()
-                toggleShootAtivo = Value
-                if Value then
-                    CreateShootButton()
-                    if type(Notify) == "function" then
-                        Notify("Sheriff", modoShootAtual .. " ativado!", "check")
-                    end
-                else
-                    RemoveShootButton()
-                    if type(Notify) == "function" then
-                        Notify("Sheriff", modoShootAtual .. " desativado!", "info")
-                    end
-                end
-            end, "ToggleEnableShoot")
-        end,
-    })
-end)
-
-if not okInitShoot then
-    ShootFailModule("Inicialização", errInitShoot)
-end
-
-
-
 
         local GrabGunSection = Tabs.Sheriff:Section({
             Title = "Grab gun",
