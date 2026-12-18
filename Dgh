@@ -1105,7 +1105,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local KillAuraSection = Tabs.Murderer:Section({
             Title = "Kill Aura",
-            Desc = "Contém o alcance do círculo, a exibição do contorno tracejado e o interruptor do Kill Aura.",
+            Desc = "",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1114,7 +1114,7 @@ pcall(function()
         if KillAuraSection then
             KillAuraSection:Slider({
                 Title = "Aura Distance",
-                Desc = "Ajusta o raio de alcance do Kill Aura e do círculo tracejado de 5 a 40 studs.",
+                Desc = "Ajuste a distância do Kill Aura",
                 Step = 1,
                 Value = { Min = 5, Max = 40, Default = RaioKillAura },
                 IsTooltip = true,
@@ -1130,7 +1130,7 @@ pcall(function()
 
             KillAuraSection:Toggle({
                 Title = "Show Aura Circle",
-                Desc = "Mostra ou esconde o círculo tracejado vermelho ao redor do seu personagem.",
+                Desc = "Mostra/esconde o circulo do Aura",
                 Value = MostrarCirculoAura,
                 Callback = function(Value)
                     MostrarCirculoAura = Value
@@ -1140,7 +1140,7 @@ pcall(function()
 
             KillAuraSection:Toggle({
                 Title = "Enable Kill Aura",
-                Desc = "Ataca automaticamente os jogadores vivos dentro da distância escolhida quando você estiver com a faca.",
+                Desc = "Função base do Kill aura, qualquer Player dentro do círculo é morto automaticamente",
                 Value = KillAuraAtivo,
                 Callback = function(Value)
                     KillAuraAtivo = Value
@@ -1502,7 +1502,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local KillAllSection = Tabs.Murderer:Section({
             Title = "Kill All",
-            Desc = "Escolha entre Button Kill All ou Auto Kill All e o método Aura ou Teleport.",
+            Desc = "",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1511,7 +1511,7 @@ pcall(function()
         if KillAllSection then
             KillAllSection:Dropdown({
                 Title = "Execution Mode",
-                Desc = "Button Kill All exibe o botão retângulo (110); Auto Kill All executa em loop.",
+                Desc = "Button Kill All exibe um botão retângulo de tamanho de 110; Auto Kill All executa em loop.",
                 Values = { "Button Kill All", "Auto Kill All" },
                 Value = murderKillModoExecucao,
                 Callback = function(Value)
@@ -1525,7 +1525,7 @@ pcall(function()
 
             KillAllSection:Dropdown({
                 Title = "Kill Method",
-                Desc = "Aura ataca os alvos válidos; Teleport vai até cada alvo e retorna.",
+                Desc = "Aura ataca os Player no mesmo local; Teleport vai atras de cada alvo executando o kill e depos retorna para a posição que estava antes",
                 Values = { "Aura", "Teleport" },
                 Value = murderKillMetodo,
                 Callback = function(Value)
@@ -1830,7 +1830,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local ThrowSection = Tabs.Murderer:Section({
             Title = "Throw Knife",
-            Desc = "Arremessa a faca da sua posição acompanhando movimento lateral, pulo e queda.",
+            Desc = "",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1839,7 +1839,7 @@ pcall(function()
         if ThrowSection then
             ThrowSection:Slider({
                 Title = "Button Size",
-                Desc = "Ajusta o tamanho do botão Throw Knife (110 a 350).",
+                Desc = "Ajusta o tamanho do botão Throw Knife",
                 Step = 5,
                 Value = { Min = 110, Max = 230, Default = tamanhoThrowBase },
                 IsTooltip = true,
@@ -1854,7 +1854,7 @@ pcall(function()
 
             ThrowSection:Toggle({
                 Title = "Enable Throw Knife",
-                Desc = "Exibe ou oculta o botão flutuante de arremessar faca.",
+                Desc = "Exibe um botão flutuante que quando clicado joga a faca no Player mas proximo",
                 Value = false,
                 Callback = function(Value)
                     throwKnifeAtivo = Value
