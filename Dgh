@@ -931,6 +931,230 @@ local okMain, errMain = pcall(function()
         end)
     end)
 
+
+-- =========================================================================
+-- MURDERER SYSTEM — KILL AURA + CÍRCULO TRACEJADO (5 A 40)
+-- =========================================================================
+
+pcall(function()
+    if type(XyronStep) == "function" then
+        XyronStep("Murderer System (Kill Aura)")
+    end
+
+    local PlayersRef = game:GetService("Players")
+    local LocalPlr = PlayersRef.LocalPlayer or PlayersRef.PlayerAdded:Wait()
+
+    local KillAuraAtivo = false
+    local MostrarCirculoAura = false
+    local RaioKillAura = 15
+    local ContornoVermelhoFolder = nil
+
+    local function PegarValor(val)
+        if type(ExtrairValorDropdown) == "function" then
+            return ExtrairValorDropdown(val)
+        end
+        if type(val) == "table" then
+            return val[1] or val.Value or val.Title
+        end
+        return val
+    end
+
+    local function Avisar(titulo, texto, icone)
+        if type(Notify) == "function" then
+            pcall(function()
+                Notify(titulo, texto, icone)
+            end)
+        end
+    end
+
+    local function PlayerTemFaca()
+        local Char = LocalPlr and LocalPlr.Character
+        if not Char then return false end
+        if Char:FindFirstChild("Knife") then return true end
+        if LocalPlr.Backpack and LocalPlr.Backpack:FindFirstChild("Knife") then return true end
+        return false
+    end
+
+    local function ExecutarAtaque(Alvo)
+        local Char = LocalPlr and LocalPlr.Character
+        if not Char then return end
+
+        local Faca = Char:FindFirstChild("Knife") or (LocalPlr.Backpack and LocalPlr.Backpack:FindFirstChild("Knife"))
+        if not Faca then return end
+
+        if Faca.Parent ~= Char then
+            Faca.Parent = Char
+            task.wait(0.02)
+        end
+
+        local Eventos = Faca:FindFirstChild("Events")
+        if not Eventos then return end
+
+        if Alvo and Alvo.Character and Alvo.Character:FindFirstChild("Head") then
+            pcall(function()
+                if Eventos:FindFirstChild("KnifeStabbed") then
+                    Eventos.KnifeStabbed:FireServer()
+                end
+                if Eventos:FindFirstChild("HandleTouched") then
+                    Eventos.HandleTouched:FireServer(Alvo.Character.Head)
+                end
+            end)
+        end
+    end
+
+    local function AtualizarCirculoAura()
+        if not LocalPlr then return end
+        local char = LocalPlr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+        if not MostrarCirculoAura or not hrp then
+            if ContornoVermelhoFolder then
+                pcall(function()
+                    ContornoVermelhoFolder:Destroy()
+                end)
+                ContornoVermelhoFolder = nil
+            end
+            return
+        end
+
+        if not ContornoVermelhoFolder or not ContornoVermelhoFolder.Parent then
+            ContornoVermelhoFolder = Instance.new("Folder")
+            ContornoVermelhoFolder.Name = "KillAuraDashedBorderRed"
+            ContornoVermelhoFolder.Parent = hrp
+        else
+            ContornoVermelhoFolder:ClearAllChildren()
+        end
+
+        ContornoVermelhoFolder.Parent = hrp
+
+        local numTracos = math.clamp(math.floor(RaioKillAura * 1.5), 12, 48)
+        for i = 1, numTracos do
+            local angulo = (i / numTracos) * (math.pi * 2)
+            local part = Instance.new("Part")
+            part.Name = "Dash"
+            part.Size = Vector3.new(0.6, 0.1, 1.2)
+            part.Color = Color3.fromRGB(255, 0, 0)
+            part.Material = Enum.Material.Neon
+            part.Transparency = 0.1
+            part.Anchored = false
+            part.CanCollide = false
+            part.CastShadow = false
+
+            local highlight = Instance.new("Highlight")
+            highlight.Adornee = part
+            highlight.FillColor = Color3.fromRGB(255, 0, 0)
+            highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+            highlight.FillTransparency = 0
+            highlight.OutlineTransparency = 0
+            highlight.Parent = part
+
+            local weld = Instance.new("WeldConstraint")
+            part.Parent = ContornoVermelhoFolder
+
+            local posX = math.cos(angulo) * RaioKillAura
+            local posZ = math.sin(angulo) * RaioKillAura
+            part.CFrame = hrp.CFrame * CFrame.new(posX, -2.5, posZ) * CFrame.Angles(0, -angulo, 0)
+
+            weld.Part0 = hrp
+            weld.Part1 = part
+            weld.Parent = part
+        end
+    end
+
+    task.spawn(function()
+        while true do
+            task.wait(0.1)
+
+            if KillAuraAtivo and PlayerTemFaca() then
+                local char = LocalPlr and LocalPlr.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+                if hrp and hum and hum.Health > 0 then
+                    for _, Alvo in ipairs(PlayersRef:GetPlayers()) do
+                        if not KillAuraAtivo then break end
+                        if Alvo ~= LocalPlr and Alvo.Character then
+                            local alvoHrp = Alvo.Character:FindFirstChild("HumanoidRootPart")
+                            local alvoHum = Alvo.Character:FindFirstChildOfClass("Humanoid")
+
+                            if alvoHrp and alvoHum and alvoHum.Health > 0 then
+                                local distancia = (hrp.Position - alvoHrp.Position).Magnitude
+                                if distancia <= RaioKillAura then
+                                    ExecutarAtaque(Alvo)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
+    task.spawn(function()
+        while true do
+            task.wait(0.2)
+            pcall(AtualizarCirculoAura)
+        end
+    end)
+
+    LocalPlr.CharacterAdded:Connect(function()
+        task.wait(1)
+        pcall(AtualizarCirculoAura)
+    end)
+
+    if Tabs and Tabs.Murderer then
+        local KillAuraSection = Tabs.Murderer:Section({
+            Title = "Kill Aura",
+            Desc = "Contém o alcance do círculo, a exibição do contorno tracejado e o interruptor do Kill Aura.",
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
+
+        if KillAuraSection then
+            KillAuraSection:Slider({
+                Title = "Aura Distance",
+                Desc = "Ajusta o raio de alcance do Kill Aura e do círculo tracejado de 5 a 40 studs.",
+                Step = 1,
+                Value = { Min = 5, Max = 40, Default = RaioKillAura },
+                IsTooltip = true,
+                IsTextbox = true,
+                Callback = function(Value)
+                    local num = tonumber(PegarValor(Value))
+                    if num then
+                        RaioKillAura = math.clamp(num, 5, 40)
+                        pcall(AtualizarCirculoAura)
+                    end
+                end,
+            })
+
+            KillAuraSection:Toggle({
+                Title = "Show Aura Circle",
+                Desc = "Mostra ou esconde o círculo tracejado vermelho ao redor do seu personagem.",
+                Value = MostrarCirculoAura,
+                Callback = function(Value)
+                    MostrarCirculoAura = Value
+                    pcall(AtualizarCirculoAura)
+                end,
+            })
+
+            KillAuraSection:Toggle({
+                Title = "Enable Kill Aura",
+                Desc = "Ataca automaticamente os jogadores vivos dentro da distância escolhida quando você estiver com a faca.",
+                Value = KillAuraAtivo,
+                Callback = function(Value)
+                    KillAuraAtivo = Value
+                    if Value then
+                        Avisar("Murderer", "Kill Aura enabled (Range: " .. tostring(RaioKillAura) .. ")!", "check")
+                    else
+                        Avisar("Murderer", "Kill Aura disabled!", "info")
+                    end
+                end,
+            })
+        end
+    end
+end)
+
 -- =========================================================================
 -- MURDERER SYSTEM — KILL ALL (BUTTON 110 RETÂNGULO / AUTO + AURA / TELEPORT)
 -- =========================================================================
@@ -1617,7 +1841,7 @@ pcall(function()
                 Title = "Button Size",
                 Desc = "Ajusta o tamanho do botão Throw Knife (110 a 350).",
                 Step = 5,
-                Value = { Min = 110, Max = 350, Default = tamanhoThrowBase },
+                Value = { Min = 110, Max = 230, Default = tamanhoThrowBase },
                 IsTooltip = true,
                 IsTextbox = true,
                 Callback = function(Value)
@@ -2073,7 +2297,7 @@ end)
                 Title = "Button Size",
                 Desc = "Aumenta ou diminui o tamanho do botão flutuante (0 a 200).",
                 Step = 1,
-                Value = { Min = 0, Max = 200, Default = tamanhoShootAtual },
+                Value = { Min = 110, Max = 230, Default = tamanhoShootAtual },
                 IsTooltip = true,
                 IsTextbox = true,
                 Callback = function(Value)
