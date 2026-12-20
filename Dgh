@@ -3541,8 +3541,8 @@ end)
 
     XyronStep("Map and Platform Helpers")
 
-    local LOBBY_SAFE_POS = Vector3.new(13.43, 504.82, -10.03)
-    local ACIMA_LOBBY_POS = Vector3.new(7.92, 609.87, -86.65)
+    local LOBBY_SAFE_POS = Vector3.new(-367.50, 23.57, 444.62)
+    local ACIMA_LOBBY_POS = Vector3.new(-370.46, 113.45, 436.33)
     local POSICAO_PLATAFORMA = Vector3.new(27399.39, 239153.03, 209485.08)
     local PLATAFORMA_FARM_POS = POSICAO_PLATAFORMA + Vector3.new(0, 4, 0)
     local Plataforma = nil
