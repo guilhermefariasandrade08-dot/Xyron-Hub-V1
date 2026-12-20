@@ -1105,7 +1105,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local KillAuraSection = Tabs.Murderer:Section({
             Title = "Kill Aura",
-            Desc = "",
+            Desc = "Função para curta distância",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1502,7 +1502,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local KillAllSection = Tabs.Murderer:Section({
             Title = "Kill All",
-            Desc = "",
+            Desc = "função para longo alcance",
             Box = true,
             BoxBorder = true,
             Opened = true,
@@ -1830,7 +1830,7 @@ pcall(function()
     if Tabs and Tabs.Murderer then
         local ThrowSection = Tabs.Murderer:Section({
             Title = "Throw Knife",
-            Desc = "",
+            Desc = "função para longo alcance e ajuda para arremessar faca",
             Box = true,
             BoxBorder = true,
             Opened = true,
