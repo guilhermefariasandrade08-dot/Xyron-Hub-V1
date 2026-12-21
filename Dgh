@@ -153,7 +153,7 @@ local okMain, errMain = pcall(function()
     local MAX_CONSOLE_MESSAGES = 10
 
     local InterfaceTransparency = true
-    local IMAGE_TRANSPARENCY = 0.60
+    local IMAGE_TRANSPARENCY = 0.10
 
     local SessionStart = os.clock()
 
