@@ -1,4 +1,67 @@
 --==============================================================
+-- Zenin Hub - Interface reativada (WindUI) para visualizacao
+-- Observacao: Chamadas remotas/funcoes externas ausentes possuem
+-- fallbacks seguros para evitar que a janela deixe de abrir.
+--==============================================================
+
+-- Reativa o carregamento do WindUI via HTTP
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+-- Servicos e fallbacks seguros para variaveis/funcoes ausentes no dump estatico
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+
+local replicated = replicated or ReplicatedStorage
+local plr = plr or Players.LocalPlayer
+local player = player or plr
+local Root = Root or (plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"))
+
+local World1 = World1 or false
+local World2 = World2 or false
+local World3 = World3 or true
+
+local MaterialList = MaterialList or {}
+local BossList = BossList or {}
+local ListSeaBoat = ListSeaBoat or {}
+local ListSeaZone = ListSeaZone or {}
+local PlrList = PlrList or {}
+local NPCList = NPCList or {}
+local PrehisUser = PrehisUser or {}
+local Past = Past or {}
+local Sec = Sec or 1
+local Number = Number or ""
+local Core = Core or { Island = {} }
+local Remotes = Remotes or {
+    RFCraft = { InvokeServer = function() end },
+    RFJobsRemoteFunction = { InvokeServer = function() end },
+}
+
+local function noop() end
+local GetWP = GetWP or function() return false end
+local Check_Eye = Check_Eye or function() return 0, false end
+local Getmoon = Getmoon or function() return "" end
+local getFruitStock = getFruitStock or function() return "Stock unavailable (offline/static mode)" end
+local LowCpu = LowCpu or noop
+local Pirates = Pirates or noop
+local Marines = Marines or noop
+local toggleFly = toggleFly or noop
+local updateFlySpeed = updateFlySpeed or noop
+local getInfinity_Ability = getInfinity_Ability or noop
+local ListServers = ListServers or function() return { data = {} } end
+local fetchServersData = fetchServersData or function() return {} end
+local _tp = _tp or function(cf)
+    local char = plr and plr.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hrp and typeof(cf) == "CFrame" then
+        hrp.CFrame = cf
+    end
+end
+local tween = tween or _tp
+local isnil = isnil or function(x) return x == nil end
+
+
+--==============================================================
 -- RECONSTRUCAO ESTATICA - Mainbf.luau.txt
 -- Camada de strings recuperada sem executar o arquivo original.
 -- ATENCAO: este arquivo e para INSPECAO, nao para execucao.
@@ -10,14 +73,12 @@
 local v, fn, v2, v3, v4, v5, v6, v7, v8, v9
 
 do
-    -- DESATIVADO PARA SEGURANCA: loadstring(game:HttpGet("https://raw.githubusercontent.com/scriptpastebin/Blox-Fruits/refs/heads/main/core.luau"))()
     -- ===== Zenin Hub branding =====
     local BRAND_NAME = "Zenin Hub"
     local BRAND_LOGO = "rbxassetid://91414458931590"
     local BRAND_BACKGROUND = "rbxassetid://91414458931590"
 
     -- ===== Wind UI =====
-    -- DESATIVADO PARA SEGURANCA: local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
 
     local WindowObj = WindUI:CreateWindow({
         Title = BRAND_NAME,
@@ -212,8 +273,7 @@ do
         end
     end
 
-    -- Status rows: title + live description (e.g. "Mirage Island" / "Status: â
-")
+    -- Status rows: title + live description (e.g. "Mirage Island" / "Status: ✅")
     fn = function(section, title, value)
         local initial = (value ~= nil and value ~= "") and tostring(value) or "..."
         local paragraph = section:Paragraph({
@@ -317,8 +377,7 @@ do
             while true do
                 wait(1)
                 local flag = game.Workspace._WorldOrigin.Locations:FindFirstChild("Mirage Island") ~= nil
-                local status = flag and "â
-" or "â"
+                local status = flag and "✅" or "❌"
 
                 if status ~= str then
                     mirageIsland:SetDesc("Status: " .. status)
@@ -335,8 +394,7 @@ do
         while task.wait(1) do
             pcall(function()
                 local kitsuneIsland2 = game:GetService("Workspace").Map:FindFirstChild("KitsuneIsland")
-                local status = kitsuneIsland2 and "â
-" or "â"
+                local status = kitsuneIsland2 and "✅" or "❌"
 
                 if status ~= str2 then
                     kitsuneIsland:SetDesc("Status: " .. status)
@@ -353,8 +411,7 @@ do
         while task.wait(1) do
             pcall(function()
                 local prehistoricIsland2 = game.Workspace._WorldOrigin.Locations:FindFirstChild("Prehistoric Island")
-                local status = prehistoricIsland2 and "â
-" or "â"
+                local status = prehistoricIsland2 and "✅" or "❌"
 
                 if status ~= str3 then
                     prehistoricIsland:SetDesc("Status: " .. status)
@@ -371,8 +428,7 @@ do
         while wait(1) do
             pcall(function()
                 local frozenDimension2 = game.Workspace._WorldOrigin.Locations:FindFirstChild("Frozen Dimension")
-                local status = frozenDimension2 and "â
-" or "â"
+                local status = frozenDimension2 and "✅" or "❌"
 
                 if status ~= str4 then
                     frozenDimension:SetDesc("Status: " .. status)
@@ -389,8 +445,7 @@ do
         while wait(1) do
             pcall(function()
                 local ripIndraTrueForm = game:GetService("ReplicatedStorage"):FindFirstChild("rip_indra True Form")
-                local status = (ripIndraTrueForm or game:GetService("Workspace").Enemies:FindFirstChild("rip_indra")) and "â
-" or "â"
+                local status = (ripIndraTrueForm or game:GetService("Workspace").Enemies:FindFirstChild("rip_indra")) and "✅" or "❌"
 
                 if status ~= str5 then
                     ripIndra:SetDesc("Status: " .. status)
@@ -407,8 +462,7 @@ do
         while wait(1) do
             pcall(function()
                 local doughKing2 = game:GetService("ReplicatedStorage"):FindFirstChild("Dough King")
-                local status = (doughKing2 or game:GetService("Workspace").Enemies:FindFirstChild("Dough King")) and "â
-" or "â"
+                local status = (doughKing2 or game:GetService("Workspace").Enemies:FindFirstChild("Dough King")) and "✅" or "❌"
 
                 if status ~= str6 then
                     doughKing:SetDesc("Status: " .. status)
@@ -427,8 +481,7 @@ do
                 local str7 = "Moon: 0/5"
 
                 if moonTextureId == "http://www.roblox.com/asset/?id=9709149431" then
-                    str7 = "Moon: 5/5 (Full Moon) â
-"
+                    str7 = "Moon: 5/5 (Full Moon) ✅"
                 elseif moonTextureId == "http://www.roblox.com/asset/?id=9709149052" then
                     str7 = "Moon: 4/5"
                 elseif moonTextureId == "http://www.roblox.com/asset/?id=9709143733" then
@@ -453,8 +506,7 @@ do
 
                 for i, v20 in ipairs({"Shizu", "Saishi", "Oroshi"}) do
                     if GetWP(v20) then
-                        table.insert(tbl, v20 .. " â
-")
+                        table.insert(tbl, v20 .. " ✅")
                     end
                 end
 
@@ -473,8 +525,7 @@ do
                 return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("CakePrinceSpawner")
             end)
 
-            local str7 = "Cake Prince: â
-"
+            local str7 = "Cake Prince: ✅"
 
             if ok and type(result) == "string" and string.len(result) >= 86 then
                 str7 = "Killed: " .. string.sub(result, 39, 41)
@@ -495,7 +546,7 @@ do
         end
     end)
 
-    local rfSubmarineWorkerSpeak = replicated.Modules.Net["RF/SubmarineWorkerSpeak"]
+    local rfSubmarineWorkerSpeak = (function() local ok, res = pcall(function() return replicated.Modules.Net["RF/SubmarineWorkerSpeak"] end); return ok and res or nil end)()
 
     local v20 = v16:Dropdown({
         Name = "Select Weapon",
@@ -871,13 +922,12 @@ do
     })
 
     local v36 = v11:Section({Name = "Elite Hunter"})
-    local eliteHunter = fn(v36, "Elite Hunter", "Status: â | Killed: 0")
+    local eliteHunter = fn(v36, "Elite Hunter", "Status: ❌ | Killed: 0")
 
     spawn(function()
         while wait(1) do
             local diablo = game:GetService("ReplicatedStorage"):FindFirstChild("Diablo")
-            local str7 = (diablo or game:GetService("ReplicatedStorage"):FindFirstChild("Deandre") or game:GetService("ReplicatedStorage"):FindFirstChild("Urban") or game:GetService("Workspace").Enemies:FindFirstChild("Diablo") or game:GetService("Workspace").Enemies:FindFirstChild("Deandre") or game:GetService("Workspace").Enemies:FindFirstChild("Urban")) and "â
-" or "â"
+            local str7 = (diablo or game:GetService("ReplicatedStorage"):FindFirstChild("Deandre") or game:GetService("ReplicatedStorage"):FindFirstChild("Urban") or game:GetService("Workspace").Enemies:FindFirstChild("Diablo") or game:GetService("Workspace").Enemies:FindFirstChild("Deandre") or game:GetService("Workspace").Enemies:FindFirstChild("Urban")) and "✅" or "❌"
 
             local ok, result = pcall(function()
                 return replicated.Remotes.CommF_:InvokeServer("EliteHunter", "Progress")
@@ -1086,10 +1136,9 @@ do
         pcall(function()
             while wait(1) do
                 if workspace.Enemies:FindFirstChild("Tyrant of the Skies") then
-                    bossSpawn:SetDesc("â
-")
+                    bossSpawn:SetDesc("✅")
                 else
-                    bossSpawn:SetDesc("â")
+                    bossSpawn:SetDesc("❌")
                 end
             end
         end)
@@ -3547,7 +3596,10 @@ local function fn2(arg)
     local str = arg or "Loading..."
     local tbl2 = {}
 
-    for match in (v47(str):gsub("\r", "") .. "\n"):gmatch("(.-)\n") do
+    for match in (v47(str):gsub("
+", "") .. "
+"):gmatch("(.-)
+") do
         if match ~= "" then
             table.insert(tbl2, match)
         end
@@ -3558,7 +3610,8 @@ local function fn2(arg)
     end
 
     pcall(function()
-        stockParagraph:SetDesc(table.concat(tbl2, "\n"))
+        stockParagraph:SetDesc(table.concat(tbl2, "
+"))
     end)
 end
 
@@ -4305,7 +4358,7 @@ v66:Button({
 
 local v68 = v7:Section({Name = "NPC"})
 
-for k, child in pairs(replicated.NPCs:GetChildren()) do
+for k, child in pairs((function() local ok, res = pcall(function() return replicated.NPCs:GetChildren() end); return ok and res or {} end)()) do
     table.insert(NPCList, child.Name)
 end
 
