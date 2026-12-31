@@ -28,10 +28,10 @@ function TopiLightTap(pos, range)
 	if tick() - TopiLightAt < 0.04 then
 		return true
 	end
-	local combo = 2
+	local combo = 0
 	TopiLightAt = tick()
 	local offset = pos - root.Position
-	local direction = offset.Magnitude > 0.1 and offset.Unit or Vector3.new(0, -1, 0)
+	local direction = offset.Magnitude > 0.1 and offset.Unit or Vector3.new(0, 0, 0)
 	task.spawn(function()
 		if remote:IsA("RemoteEvent") then
 			pcall(remote.FireServer, remote, "TAP", direction, combo)
@@ -144,12 +144,152 @@ function GetSeatPart(hum)
 	for _, boat in ipairs(boats:GetChildren()) do
 		check(boat:FindFirstChild("VehicleSeat"))
 		for _, child in ipairs(boat:GetChildren()) do
-			if child.Name == "Cannon" or child.Name == "Harpoon" then
-				check(child:FindFirstChild("Seat"))
+			if child.Name == "Seat" then
+				check(child)
 			end
+			check(child:FindFirstChild("Seat"))
 		end
 	end
 	return welded or best
+end
+-- Sleigh khong co Cannon: ghe phu nam thang trong thuyen (tru VehicleSeat cua nguoi lai)
+function IsSleighSeat(seat, sleigh)
+	return seat:IsA("BasePart")
+		and (seat.Name == "Seat" or seat:IsA("Seat") or seat:IsA("VehicleSeat"))
+		and seat.Name ~= "VehicleSeat"
+		and seat:IsDescendantOf(sleigh)
+end
+function IsBoatGunSeat(seat, boat)
+	local sleigh = seat and seat:FindFirstAncestor("Sleigh")
+	if sleigh and sleigh.Parent == workspace:FindFirstChild("Boats") then
+		return (boat == nil or boat == sleigh) and IsSleighSeat(seat, sleigh)
+	end
+	local model = seat and seat.Parent
+	return model ~= nil
+		and seat.Name == "Seat"
+		and model.Name ~= "Harpoon"
+		and model.Parent ~= nil
+		and (boat == nil and model.Parent.Parent == workspace:FindFirstChild("Boats") or model.Parent == boat)
+		and seat:IsA("BasePart")
+end
+function GetBoatGunSeats(boat)
+	local seats = {}
+	if boat and boat.Name == "Sleigh" then
+		for _, seat in ipairs(boat:GetDescendants()) do
+			if IsSleighSeat(seat, boat) then
+				seats[#seats + 1] = seat
+			end
+		end
+	elseif boat then
+		for _, child in ipairs(boat:GetChildren()) do
+			local seat = child:FindFirstChild("Seat")
+			if seat and IsBoatGunSeat(seat, boat) then
+				seats[#seats + 1] = seat
+			end
+		end
+	end
+	return seats
+end
+function IsSeatTaken(seat)
+	local myChar = game:GetService("Players").LocalPlayer.Character
+	if seat:IsA("Seat") or seat:IsA("VehicleSeat") then
+		local occupant = seat.Occupant
+		if occupant and occupant.Parent ~= myChar then
+			return true
+		end
+	else
+		-- ghe la Part thuong: khong co Occupant, xem co nguoi khac dang ngoi ngay tren ghe khong
+		for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+			local ch = plr.Character
+			local hum = ch and ch ~= myChar and ch:FindFirstChildOfClass("Humanoid")
+			local root = hum and hum.Sit and ch:FindFirstChild("HumanoidRootPart")
+			if root and (root.Position - seat.Position).Magnitude < 4 then
+				return true
+			end
+		end
+	end
+	for _, v in ipairs(seat:GetChildren()) do
+		if v.Name == "SeatWeld" or v.Name == "ServerSeatWeld" then
+			if not (v:IsA("JointInstance") or v:IsA("WeldConstraint")) then
+				return true
+			end
+			if v.Part1 and not (myChar and v.Part1:IsDescendantOf(myChar)) then
+				return true
+			end
+		end
+	end
+	return false
+end
+-- acc khac (UserId nho hon) dang treo tren ghe nay thi nhuong, de cac acc khong tranh 1 ghe
+function SeatClaimedByOther(seat)
+	local Players = game:GetService("Players")
+	local me = Players.LocalPlayer
+	local above = seat.Position + Vector3.new(0, 10, 0)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= me and plr.UserId < me.UserId then
+			local ch = plr.Character
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			if hum and root and not hum.Sit and (root.Position - above).Magnitude < 4 then
+				return true
+			end
+		end
+	end
+	return false
+end
+function GetFreeBoatGunSeat(boat)
+	local free = {}
+	for _, seat in ipairs(GetBoatGunSeats(boat)) do
+		if not IsSeatTaken(seat) then
+			free[#free + 1] = seat
+		end
+	end
+	local picked = getgenv().__GunSeatPick
+	if picked and table.find(free, picked) and not SeatClaimedByOther(picked) then
+		return picked
+	end
+	picked = free[1]
+	for _, seat in ipairs(free) do
+		if not SeatClaimedByOther(seat) then
+			picked = seat
+			break
+		end
+	end
+	getgenv().__GunSeatPick = picked
+	return picked
+end
+-- Tween toi diem tren ghe 10 stud, giu nguyen tren do va goi remote toi khi ngoi duoc
+function SitBoatSeat(seat)
+	local char = game:GetService("Players").LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not seat or not seat.Parent or not hum or hum.Health <= 0 or not root then
+		return false
+	end
+	if hum.Sit then
+		return true
+	end
+	local function above()
+		return CFrame.new(seat.Position + Vector3.new(0, 10, 0)) * (seat.CFrame - seat.CFrame.Position)
+	end
+	if (root.Position - above().Position).Magnitude > 15 then
+		toTarget(above())
+		return false
+	end
+	TweenManager.CancelCurrent()
+	local remote = game:GetService("ReplicatedStorage").Modules.Net["RE/ServerSeat"]
+	local t0, lastFire = tick(), 0
+	repeat
+		-- bam theo ghe moi frame (thuyen troi/di chuyen van giu dung 10 stud)
+		root.CFrame = above()
+		root.AssemblyLinearVelocity = Vector3.zero
+		if tick() - lastFire >= 0.3 then
+			lastFire = tick()
+			remote:FireServer("Sit", seat)
+		end
+		task.wait()
+	until hum.Sit or hum.Health <= 0 or not seat.Parent or not root.Parent or IsSeatTaken(seat) or tick() - t0 > 2
+	return hum.Sit
 end
 do
 	local g = getgenv()
@@ -2380,7 +2520,7 @@ do
 		"Auto Quest Dragon Hunter", "Auto Collect Berry", "Auto Chest Hop",
 		"Auto Buy Chip and Attack Law", "Auto UP Observation V2", "Farm Observation",
 		"Farm Observation [ Hop Server ]", "Kill Boss", "Kill All Boss",
-		"Auto Raid", "Auto Multi Raid", "Auto Awake Fruit", "Auto Join Dungeon", "Auto Attack Dungeon",
+		"Auto Raid", "Auto Multi Raid", "Auto Awake Fruit",
 		"Auto Sea Event", "Auto Sea Event With Friend", "Auto Find Mirage", "Auto Spawn Kitsune Island",
 		"Auto Summon Soul Ember", "Auto Collect Soul Ember", "Auto Trade Azure Ember",
 		"Auto Find Leviathan", "Multi Find Leviathan", "Auto Start Leviathan", "Auto Attack Leviathan",
@@ -5132,7 +5272,6 @@ function ToggleNoclip()
 		or Settings["Auto Present Event"]
 		or Settings["Auto Celestial Soldier"]
 		or Settings["Auto Rip Commander"]
-		or Settings["Auto Attack Dungeon"]
 		or Settings["Auto Fishing"]
 		or Settings["Teleport To Fruit"]
 		or Settings["Auto Factory"]
@@ -5817,179 +5956,6 @@ function getHRP()
 	end
 	return y:FindFirstChild("HumanoidRootPart") or (y:FindFirstChild("UpperTorso")) or (y:FindFirstChild("Torso"))
 end
-function travelFunctions.GetDistance(y, x)
-	if not localPlayerFunctions.IsAlive() then
-		return 1 / 0
-	end
-	if not x then
-		local k = getHRP()
-		if not k then
-			return 1 / 0
-		end
-		x = k.Position
-	end
-	return (y - x).Magnitude
-end
-function travelFunctions.LoadBypassTPLocation()
-	table.clear(PlayerSpawnsLot)
-	table.clear(BypassTpLocation)
-	local y, x = WorldOrigin:FindFirstChild("PlayerSpawns"), WorldOrigin:FindFirstChild("Locations")
-	if not y or not x then
-		return
-	end
-	for k, k in ipairs(y:GetChildren()) do
-		for y, y in ipairs(k:GetChildren()) do
-			if y:IsA("Model") then
-				table.insert(PlayerSpawnsLot, { y.Name, y:GetModelCFrame() })
-			end
-		end
-		k.ChildAdded:Connect(function(y)
-			task.wait()
-			if y:IsA("Model") then
-				table.insert(PlayerSpawnsLot, { y.Name, y:GetModelCFrame() })
-			end
-		end)
-	end
-	local function y(k)
-		if not k:IsA("BasePart") then
-			return
-		end
-		BypassTpLocation[k.Name] = {}
-		local P = k:FindFirstChildWhichIsA("SpecialMesh")
-		local e = P and P.Scale.X or 1
-		P = k.Size.X * e / 2
-		for e, e in ipairs(PlayerSpawnsLot) do
-			if (e[2].Position - k.Position).Magnitude <= P then
-				table.insert(BypassTpLocation[k.Name], e)
-			end
-		end
-	end
-	for k, k in ipairs(x:GetChildren()) do
-		y(k)
-	end
-	x.ChildAdded:Connect(function(x)
-		task.wait(3)
-		y(x)
-	end)
-end
-function travelFunctions.GetTPLocation(y)
-	local x = WorldOrigin:FindFirstChild("Locations")
-	if not x then
-		return nil
-	end
-	local k, P = 1 / 0
-	for e, Y in ipairs(x:GetChildren()) do
-		e = BypassTpLocation[Y.Name]
-		if e then
-			local x = Y:FindFirstChildWhichIsA("SpecialMesh")
-			local H = x and x.Scale.X or 1
-			if Y.Size.X * H / 2 >= travelFunctions.GetDistance(y, Y.Position) then
-				for x, Y in ipairs(e) do
-					x = travelFunctions.GetDistance(y, Y[2].Position)
-					if x < k then
-						k, P = x, Y[1]
-					end
-				end
-			end
-		end
-	end
-	return P
-end
-function travelFunctions.TweenBypass(y, x)
-	x = x or 0
-	if x >= 5 then
-		return
-	end
-	local k, P = pcall(function()
-		if not y then
-			return
-		end
-		if not next(BypassTpLocation) then
-			travelFunctions.LoadBypassTPLocation()
-		end
-		local e = LocalPlayer.Character
-		if not e then
-			return
-		end
-		if not getHRP() then
-			return
-		end
-		local Y = {}
-		for H, H in pairs(BypassTpLocation) do
-			for B, B in ipairs(H) do
-				if not table.find(Y, B[2]) then
-					table.insert(Y, B[2])
-				end
-			end
-		end
-		if #Y == 0 then
-			return
-		end
-		table.sort(Y, function(H, B)
-			return travelFunctions.GetDistance(H.Position, y.Position)
-				< travelFunctions.GetDistance(B.Position, y.Position)
-		end)
-		local H = e:FindFirstChild("LastSpawnPoint")
-		if H then
-			H.Disabled = true
-		end
-		task.wait()
-		for B, Z in ipairs(Y) do
-			B = travelFunctions.GetTPLocation(Z.Position)
-			if B then
-				local Y = travelFunctions.GetDistance(Z.Position, y.Position)
-				if
-					travelFunctions.GetDistance(y.Position) > Y + 500
-					and travelFunctions.GetDistance(Z.Position) >= 1000
-				then
-					CommF:InvokeServer("SetLastSpawnPoint", B)
-					if PlrData.LastSpawnPoint.Value == B then
-						e.Humanoid.Health = 0
-						repeat
-							task.wait()
-						until localPlayerFunctions.IsAlive()
-						if H then
-							H.Disabled = false
-						end
-						travelFunctions.TweenBypass(y, x + 1)
-						return true
-					end
-				end
-			end
-		end
-		if H then
-			H.Disabled = false
-		end
-	end)
-	if not k then
-		warn("[TweenBypass ERROR]:", P)
-	end
-	return false
-end
-function ShouldResetTeleportSmart(y)
-	if not Settings["Reset Teleport"] then
-		return false
-	end
-	if G or ReadyToDodge then
-		return false
-	end
-	local x = getHRP()
-	if not x then
-		return false
-	end
-	local k, P = N(y.Position), N(x.Position)
-	if not k then
-		return true
-	end
-	if P and k and P.Name == k.Name then
-		return false
-	end
-	return true
-end
-task.spawn(function()
-	travelFunctions.LoadBypassTPLocation()
-end)
-BypassTp = travelFunctions
 local function y(x)
 	if x:FindFirstChild("FloatForce") then
 		return
@@ -7287,11 +7253,6 @@ function toTarget(P, e)
 			return
 		end
 	end
-	if ShouldResetTeleportSmart(P) then
-		if BypassTp.TweenBypass(P) then
-			return
-		end
-	end
 	if H.Position.Y < -60 and H.Position.Y > -100 then
 		H.CFrame = H.CFrame * CFrame.new(0, 20, 0)
 	end
@@ -7801,10 +7762,6 @@ local function m(E, l, Q)
 			held = d:FindFirstChild(fruitName)
 		end
 		local sent = held and TopiLightTap(pos)
-		if tick() - (TopiLightLogAt or 0) > 2 then
-			TopiLightLogAt = tick()
-			print("[TopiM1]", "cam:", held ~= nil, "gui TAP:", sent, "lech Y:", root.Position.Y - pos.Y, "cach:", (root.Position - pos).Magnitude)
-		end
 		if sent then
 			return true
 		end
@@ -7945,23 +7902,6 @@ getgenv().ClickM1 = function(E, l)
 		return
 	end
 	if Settings["Select Weapon"] == "Blox Fruit" then
-		if getgenv().UseFruitM1(E) then
-			return
-		end
-	end
-	AttackFunction(l and 80 or 30)
-end
-getgenv().ClickM1Dungeon = function(E, l)
-	if E and getgenv().BuddhaFarmEnsure then
-		getgenv().BuddhaFarmEnsure()
-	end
-	if E and getgenv().LegVSkillEnsure and (Settings["Select Weapon Dungeon"] or "Melee") == "Melee" then
-		getgenv().LegVSkillEnsure()
-	end
-	if not m(E) then
-		return
-	end
-	if Settings["Select Weapon Dungeon"] == "Blox Fruit" then
 		if getgenv().UseFruitM1(E) then
 			return
 		end
@@ -8457,7 +8397,7 @@ function __BringPullStep(dt)
 	for mob, d in pairs(__BringPull) do
 		local mobRoot = mob and mob.Parent and mob:FindFirstChild("HumanoidRootPart")
 		local mobHum = mob and mob.Parent and mob:FindFirstChildOfClass("Humanoid")
-		if not mobRoot or not mobHum or mobHum.Health <= 0 or now - d.t > 0.3 or not Settings["Bring Mob"] or Settings["Auto Attack Dungeon"] then
+		if not mobRoot or not mobHum or mobHum.Health <= 0 or now - d.t > 0.3 or not Settings["Bring Mob"] then
 			__BringPull[mob] = nil
 		elseif __BringBlock[mob] then
 			__BringPull[mob] = nil
@@ -8505,7 +8445,7 @@ getgenv().__BF_BringConn = (getgenv().__BF_Track or function(c) return c end)(
 	end)
 )
 function BringMob(Q)
-	if not Settings["Bring Mob"] or Settings["Auto Attack Dungeon"] or not Q or not Q.Parent then
+	if not Settings["Bring Mob"] or not Q or not Q.Parent then
 		return
 	end
 	local root = Q:FindFirstChild("HumanoidRootPart")
@@ -8958,12 +8898,6 @@ SettingFarmMainSection.CreateToggle(
 	{ Title = "Bring Mob", Desc = nil, Default = Settings["Bring Mob"] or true },
 	function(I)
 		SaveSettings("Bring Mob", I)
-	end
-)
-SettingFarmMainSection.CreateToggle(
-	{ Title = "Reset Teleport [ Beta ]", Desc = nil, Default = Settings["Reset Teleport"] or false },
-	function(I)
-		SaveSettings("Reset Teleport", I)
 	end
 )
 SettingFarmMainSection.CreateToggle(
@@ -12122,7 +12056,7 @@ do
 	local ISLAND_MARGIN = 50
 	local STEP_DELAY = 0.2
 	local loopToken = 0
-	local CLEAR_TIME = 3
+	local CLEAR_TIME = 2 -- ranh bao lau (camera da ve player) thi moi ra loi thoat
 	local SKIP_CHIMNEY = 60
 	local visited = {}
 	local roomDone = false
@@ -12592,6 +12526,21 @@ do
 		end
 	end
 
+	-- camera da tra ve nhan vat (khong con trong canh quay cua event)
+	local function isCameraOnPlayer()
+		local character = game.Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local camera = workspace.CurrentCamera
+		return humanoid ~= nil and camera.CameraType == Enum.CameraType.Custom and camera.CameraSubject == humanoid
+	end
+
+	local function hasWork()
+		return not isCameraOnPlayer()
+			or getDialogue() ~= nil
+			or getBandit() ~= nil
+			or (not cannonDone and getRoomObject("CannonSeat") ~= nil)
+	end
+
 	local function leaveRoom(token)
 		local map = workspace:FindFirstChild("Map")
 		local rooms = map and map:FindFirstChild("ChristmasChimneyRooms")
@@ -12609,6 +12558,12 @@ do
 			local distance = (exit - root.Position).Magnitude
 			if distance <= ARRIVE or (lastDistance and distance - lastDistance > TELEPORT_JUMP) then
 				break
+			end
+			-- co viec moi giua duong thi dung lai, dem lai 2 giay
+			if hasWork() then
+				TweenManager.CancelCurrent()
+				idleSince = nil
+				return
 			end
 			lastDistance = distance
 			toTarget(CFrame.new(exit), true)
@@ -12650,6 +12605,7 @@ do
 							return
 						end
 						if getDialogue() and (roomDone or not isNearRing()) then
+							idleSince = nil
 							dismissDialogue(token)
 							return
 						end
@@ -12661,6 +12617,10 @@ do
 							idleSince = nil
 							runCannon(token)
 						elseif roomDone then
+							if hasWork() then
+								idleSince = nil
+								return
+							end
 							idleSince = idleSince or tick()
 							if tick() - idleSince >= CLEAR_TIME then
 								leaveRoom(token)
@@ -18469,6 +18429,32 @@ function checkboat()
 	end
 	return false
 end
+-- Thuyen gan nhat con lai duoc (khong can biet owner). Dang lai thuyen nao thi giu thuyen do.
+function GetNearbyBoat()
+	local char = t.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local boats = workspace:FindFirstChild("Boats")
+	if not hum or not root or not boats then
+		return false
+	end
+	local current = GetSeatPart(hum)
+	if current and current.Name == "VehicleSeat" and current.Parent.Parent == boats then
+		return current.Parent
+	end
+	local best, bestDistance = false, 4000
+	for _, boat in ipairs(boats:GetChildren()) do
+		local seat = boat:FindFirstChild("VehicleSeat")
+		local health = boat:FindFirstChild("Humanoid")
+		if seat and health and health.Value > 0 and not IsSeatTaken(seat) and not SeatClaimedByOther(seat) then
+			local distance = (seat.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = boat, distance
+			end
+		end
+	end
+	return best
+end
 getgenv().PosSEaY = -50
 function TeleportSeaEvents(V)
 	if not V then
@@ -18476,7 +18462,7 @@ function TeleportSeaEvents(V)
 	end
 	local fruitY = Settings["Use Click M1 Fruit For Sea Event"] or TRexAuraOn()
 	if V:FindFirstChild("Engine") and (V:FindFirstChild("Health")) and V.Health.Value > 0 then
-		local y = fruitY and -25 or -15
+		local y = fruitY and 10 or -15
 		toTarget(V.Engine.CFrame * CFrame.new(0, y, 0))
 		return
 	end
@@ -18487,10 +18473,14 @@ function TeleportSeaEvents(V)
 		if math.abs(pos.Y + 60) <= 175 then
 			farmY = math.max(pos.Y + 150, 30)
 		end
+		if fruitY then
+			-- M1 fruit: Y mob + 10, khong thap hon 10 de khong roi xuong nuoc
+			farmY = math.max(pos.Y + 10, 10)
+		end
 		toTarget(CFrame.new(pos.X, farmY + PosDodgeskill, pos.Z + (fruitY and 0 or 50)), true)
 	else
 		local y = V.Name
-		local P = (fruitY and 20 or ((y == "Terrorshark") and 60 or 20))
+		local P = (fruitY and 10 or ((y == "Terrorshark") and 60 or 20))
 		if y == "Terrorshark" and Settings["Use Dragonstorm For Sea Event"] and not TRexAuraOn() then
 			P = 200
 		end
@@ -18609,7 +18599,6 @@ function AutoQuestDojo()
 				end
 			else
 				task.spawn(function()
-					NoclipBoat(P)
 				end)
 				local Y = DecectPartRoughSea()
 				if Y then
@@ -18622,7 +18611,7 @@ function AutoQuestDojo()
 				Y = CFrame.new(-32975.9921875, P.WorldPivot.Y, 25963.7109375)
 					* CFrame.new(0, P.WorldPivot.Y, 0 + RoughSea)
 				if not t.Character.Humanoid.Sit then
-					toTarget(P.VehicleSeat.CFrame)
+					SitBoatSeat(P.VehicleSeat)
 				else
 					manageTween(P.VehicleSeat, Y, 350, "TweenBoat")
 				end
@@ -18708,7 +18697,6 @@ function AutoQuestDojo()
 				end
 			else
 				task.spawn(function()
-					NoclipBoat(y)
 				end)
 				local P = DecectPartRoughSea()
 				if P then
@@ -18721,7 +18709,7 @@ function AutoQuestDojo()
 				P = CFrame.new(-32975.9921875, y.WorldPivot.Y, 25963.7109375)
 					* CFrame.new(0, y.WorldPivot.Y, 0 + RoughSea)
 				if not t.Character.Humanoid.Sit then
-					toTarget(y.VehicleSeat.CFrame)
+					SitBoatSeat(y.VehicleSeat)
 				else
 					manageTween(y.VehicleSeat, P, 350, "TweenBoat")
 				end
@@ -18750,7 +18738,7 @@ function AutoQuestDojo()
 				Y = CFrame.new(-32975.9921875, P.WorldPivot.Y, 25963.7109375)
 					* CFrame.new(0, P.WorldPivot.Y, 0 + RoughSea)
 				if not t.Character.Humanoid.Sit then
-					toTarget(P.VehicleSeat.CFrame)
+					SitBoatSeat(P.VehicleSeat)
 				else
 					manageTween(P.VehicleSeat, Y, 350, "TweenBoat")
 				end
@@ -19849,7 +19837,7 @@ AutoKillBossSection.CreateToggle(
 		SaveSettings("Hop Server Find Boss", y)
 	end
 )
-DFRaidMain = Main.CreatePage({ Page_Name = "Fruit and Raid, Dungeon", Page_Title = "Fruit and Raid and Dungeon Tab" })
+DFRaidMain = Main.CreatePage({ Page_Name = "Fruit and Raid", Page_Title = "Fruit and Raid Tab" })
 DevilFruitSection = DFRaidMain.CreateSection("Devil Fruit")
 GACHA_INTERVAL = 300
 GachaPurchase = function(boxName)
@@ -20520,7 +20508,6 @@ function BuyFruitShop()
 		game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("PurchaseRawFruit", b)
 	end
 end
-DungeonJoinSection = DFRaidMain.CreateSection("Join Dungeon")
 function DetectNamePlayer()
 	local b = {}
 	for E, E in pairs(game:GetService("Players"):GetChildren()) do
@@ -20530,528 +20517,6 @@ function DetectNamePlayer()
 	end
 	return b
 end
-DropdownDropdownSelectAccountJoin = DungeonJoinSection.CreateDropdown(
-	{
-		Title = "Select Account Join",
-		List = DetectNamePlayer(),
-		Search = true,
-		Selected = false,
-		Default = Settings["Select Account Join"] or nil,
-	},
-	function(b)
-		SaveSettings("Select Account Join", b)
-	end
-)
-DungeonJoinSection.CreateButton({ Title = "Refresh Player" }, function()
-	DropdownDropdownSelectAccountJoin:GetNewList(DetectNamePlayer())
-end)
-function DetectPadJoinDungeon(b)
-	local E, l, y = next, workspace.Map["Simulation Hub"].Pads:GetChildren()
-	for P, P in E, l, y do
-		if
-			b and P:GetAttribute("Initiator") == game.Players.LocalPlayer.UserId
-			or P:GetAttribute("NumPlayersOnPad") == 0
-		then
-			return P
-		end
-	end
-end
-DungeonJoinSection.CreateSlider(
-	{
-		Title = "Min Player Join Dungeon",
-		Min = 0,
-		Max = 4,
-		Default = Settings["Min Player Join Dungeon"] or 2,
-		Precise = true,
-	},
-	function(b)
-		SaveSettings("Min Player Join Dungeon", b)
-	end
-)
-DungeonJoinSection.CreateDropdown(
-	{
-		Title = "Select Difficulty",
-		List = { "Normal", "Hard", "Challenge" },
-		Search = true,
-		Selected = false,
-		Default = Settings["Select Difficulty"] or nil,
-	},
-	function(b)
-		SaveSettings("Select Difficulty", b)
-	end
-)
-DungeonJoinSection.CreateToggle(
-	{
-		Title = "Account Start Dungeon",
-		Desc = "Account Start Dungeon",
-		Default = Settings["Account Start Dungeon"] or false,
-	},
-	function(b)
-		SaveSettings("Account Start Dungeon", b)
-	end
-)
-DungeonJoinSection.CreateToggle(
-	{ Title = "Auto Join Dungeon", Desc = "Auto Join Dungeon", Default = Settings["Auto Join Dungeon"] or false },
-	function(b)
-		spawn(function()
-			while Settings["Auto Join Dungeon"] and (task.wait()) do
-				local E, E = pcall(function()
-					if
-						game:GetService("ReplicatedStorage").DungeonReplicationObjects:FindFirstChildWhichIsA("Folder")
-					then
-						return
-					end
-					if Settings["Account Start Dungeon"] then
-						if
-							not game:GetService("Players").LocalPlayer.PlayerGui
-								:FindFirstChild("DungeonQueueSettingsMenu")
-							or not game:GetService("Players").LocalPlayer.PlayerGui.DungeonQueueSettingsMenu.Enabled
-						then
-							local l = DetectPadJoinDungeon()
-							if l then
-								toTarget(l.PrimaryPart.CFrame * CFrame.new(0, 5, 0))
-							end
-						else
-							local l = DetectPadJoinDungeon(true)
-							local y, P =
-								l and (l:GetAttribute("NumPlayersOnPad")) or 0,
-								Settings["Select Difficulty"] or "Normal"
-							if l:GetAttribute("Difficulty") ~= P then
-								l.DungeonSettingsChanged:FireServer(unpack({ [1] = "Difficulty", [2] = P }))
-							end
-							if y >= Settings["Min Player Join Dungeon"] then
-								l:FindFirstChild("DungeonSettingsChanged"):FireServer("Start")
-								wait(2)
-							end
-						end
-					elseif
-						not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("DungeonQueueSettingsMenu")
-						or not game:GetService("Players").LocalPlayer.PlayerGui.DungeonQueueSettingsMenu.Enabled
-					then
-						local l = game:GetService("Players"):FindFirstChild(Settings["Select Account Join"] or "")
-						if l then
-							toTarget(l.Character.HumanoidRootPart.CFrame)
-						end
-					end
-				end)
-				if E then
-					print(E)
-				end
-			end
-		end)
-		SaveSettings("Auto Join Dungeon", b)
-	end
-)
-DungeonSection = DFRaidMain.CreateSection("Dungeon")
-DungeonSection.CreateDropdown(
-	{
-		Title = "Select Weapon Dungeon",
-		List = { "Melee", "Sword", "Blox Fruit", "Gun" },
-		Search = true,
-		Selected = false,
-		Default = Settings["Select Weapon Dungeon"] or nil,
-	},
-	function(b)
-		SaveSettings("Select Weapon Dungeon", b)
-	end
-)
-function GetInfoDungeon(b)
-	local E = game.ReplicatedStorage:WaitForChild("DungeonReplicationObjects"):FindFirstChild(b, true)
-	if E then
-		return E
-	end
-end
-function GetCurrentFloor()
-	local b = t:GetAttribute("ExplorerGUID")
-	local E = b and (GetInfoDungeon(b))
-	if E then
-		return E:GetAttribute("FloorId")
-	end
-end
-function GetHightFloor()
-	local b = t:GetAttribute("ExplorerGUID")
-	local E = b and (GetInfoDungeon(b))
-	if E then
-		return E.Parent.Parent:GetAttribute("CurrentExploredLevel")
-	end
-end
-function IsPointInsideModel(b, E)
-	if not b or not b:IsA("Model") then
-		return false
-	end
-	local l, y = b:GetBoundingBox()
-	local b, P = l:PointToObjectSpace(E), y * 0.5
-	return math.abs(b.X) <= P.X and math.abs(b.Y) <= P.Y and math.abs(b.Z) <= P.Z
-end
-function DetectMobDungeon()
-	local b = t.Character
-	local E = b and (b:FindFirstChild("HumanoidRootPart"))
-	if not E then
-		return nil
-	end
-	b = GetHightFloor()
-	if not b then
-		return nil
-	end
-	local l = workspace.Map.Dungeon:FindFirstChild(tostring(b))
-	if not l then
-		return nil
-	end
-	local y, P = 1 / 0
-	for Y, H in ipairs(workspace.Enemies:GetChildren()) do
-		if IsMobAlive(H) and H.Name ~= "Blank Buddy" then
-			Y = H:FindFirstChild("HumanoidRootPart")
-			H:FindFirstChildOfClass("Humanoid")
-			if IsPointInsideModel(l, Y.Position) then
-				b = (Y.Position - E.Position).Magnitude
-				if b < y then
-					y, P = b, H
-				end
-			end
-		end
-	end
-	return P
-end
-function DetectPropHitboxPlaceholder()
-	local b = t.Character
-	local E = b and (b:FindFirstChild("HumanoidRootPart"))
-	if not E then
-		return nil
-	end
-	b = GetHightFloor()
-	if not b then
-		return nil
-	end
-	local l = workspace.Map.Dungeon:FindFirstChild(tostring(b))
-	if not l then
-		return nil
-	end
-	local y, P = 1 / 0
-	for Y, H in ipairs(workspace.Enemies:GetChildren()) do
-		if IsMobAlive(H) and H.Name == "PropHitboxPlaceholder" then
-			b = H:FindFirstChild("HumanoidRootPart")
-			H:FindFirstChildOfClass("Humanoid")
-			if IsPointInsideModel(l, b.Position) then
-				Y = (b.Position - E.Position).Magnitude
-				if Y < y then
-					y, P = Y, H
-				end
-			end
-		end
-	end
-	return P
-end
-ExplorerBuffs = { ExplorerBuffs = {} }
-do
-	local module = game:GetService("ReplicatedStorage"):FindFirstChild("ExplorerBuffs", true)
-	local ok, res = false, nil
-	if module and module:IsA("ModuleScript") then
-		ok, res = pcall(require, module)
-	end
-	if ok and type(res) == "table" and type(res.ExplorerBuffs) == "table" then
-		ExplorerBuffs = res
-	else
-		warn("[Dungeon] Khong tim thay ExplorerBuffs, danh sach Card Priority se trong")
-	end
-end
-function stripFont(b)
-	return (b:gsub("<.->", ""))
-end
-DisplayNameToKey = {}
-for b, E in pairs(ExplorerBuffs.ExplorerBuffs) do
-	if E.DisplayName then
-		DisplayNameToKey[stripFont(E.DisplayName)] = b
-	end
-end
-CORE_BUFF_KEYS = {
-	"Lifesteal",
-	"AllCooldown",
-	"AttackSpeedMultiplier",
-	"FruitTAPCooldown",
-	"Armor",
-	"Sniper",
-	"Overflow",
-	"Gun",
-	"Sword",
-	"Melee",
-	"Fruit",
-	"Defense",
-}
-TableCardpriority = {}
-for b, E in ipairs(CORE_BUFF_KEYS) do
-	b = ExplorerBuffs.ExplorerBuffs[E]
-	if b and b.DisplayName then
-		table.insert(TableCardpriority, stripFont(b.DisplayName))
-	end
-end
-function BuildPriorityMap(b)
-	local E = {}
-	for l, y in ipairs(b) do
-		l = DisplayNameToKey[y]
-		if l then
-			E[l] = true
-		end
-	end
-	return E
-end
-function IsSkillCooldown(b)
-	if not b then
-		return false
-	end
-	if b:find("Cooldown") then
-		if b:find("ZCooldown") or (b:find("XCooldown")) or (b:find("CCooldown")) or (b:find("VCooldown")) then
-			return true
-		end
-	end
-	return false
-end
-DungeonSection.CreateDropdown(
-	{
-		Title = "Select Card Priority",
-		List = TableCardpriority,
-		Search = true,
-		Priority = true,
-		Default = Settings["Select Card Priority"] or {},
-	},
-	function(b)
-		if typeof(b) ~= "table" then
-			return
-		end
-		SaveSettings("Select Card Priority", table.clone(b))
-	end
-)
-local function ClickCardButton(btn)
-	if not btn or not btn.Parent or not btn:IsA("GuiButton") then
-		return false
-	end
-	local size = btn.AbsoluteSize
-	if size.X <= 0 or size.Y <= 0 then
-		return false
-	end
-	local gs = game:GetService("GuiService")
-	local vim = game:GetService("VirtualInputManager")
-	local ok = pcall(function()
-		btn.Selectable = true
-		gs.SelectedObject = btn
-		task.wait(0.05)
-		vim:SendKeyEvent(true, "Return", false, btn)
-		task.wait(0.03)
-		vim:SendKeyEvent(false, "Return", false, btn)
-		task.wait(0.1)
-	end)
-	pcall(function()
-		if gs.SelectedObject == btn then
-			gs.SelectedObject = nil
-		end
-	end)
-	return ok
-end
-function GetDungeonCards()
-	local cards, seen = {}, {}
-	local pg = t:FindFirstChild("PlayerGui")
-	if not pg then
-		return cards
-	end
-	for _, lbl in ipairs(pg:GetDescendants()) do
-		if lbl.Name == "DisplayName" and lbl:IsA("TextLabel") and lbl.Visible and lbl.Text ~= "" then
-			local key = DisplayNameToKey[stripFont(lbl.Text)]
-			if key then
-				local node, btn = lbl.Parent, nil
-				for _ = 1, 8 do
-					if not node or node == pg then
-						break
-					end
-					if node:FindFirstChild("BuffDescription", true) then
-						local count = 0
-						for _, d in ipairs(node:GetDescendants()) do
-							if d.Name == "DisplayName" and d:IsA("TextLabel") then
-								count = count + 1
-							end
-						end
-						if count == 1 then
-							btn = node:IsA("GuiButton") and node or node:FindFirstChildWhichIsA("GuiButton", true)
-							if btn then
-								break
-							end
-						end
-					end
-					node = node.Parent
-				end
-				if btn and not seen[btn] then
-					seen[btn] = true
-					cards[#cards + 1] = { key = key, btn = btn }
-				end
-			end
-		end
-	end
-	return cards
-end
-function AutoPickDungeonCard()
-	local prio = Settings["Select Card Priority"] or {}
-	local rank = {}
-	for i, name in ipairs(prio) do
-		local key = DisplayNameToKey[name]
-		if key and not rank[key] then
-			rank[key] = i
-		end
-	end
-	local cards = GetDungeonCards()
-	if #cards == 0 then
-		return false
-	end
-	local best, bestRank = nil, math.huge
-	for _, c in ipairs(cards) do
-		local r = rank[c.key]
-		if r and r < bestRank then
-			best, bestRank = c, r
-		end
-	end
-	if best then
-		print("AUTO PICK (PRIORITY INDEX):", bestRank, best.key)
-	else
-		best = cards[math.random(1, #cards)]
-		print("AUTO PICK (RANDOM):", best.key)
-	end
-	return ClickCardButton(best.btn)
-end
-DungeonSection.CreateToggle(
-	{
-		Title = "Auto Attack Dungeon",
-		Desc = "Auto Attack Mob and go next Floor",
-		Default = Settings["Auto Attack Dungeon"] or false,
-	},
-	function(b)
-		SaveSettings("Auto Attack Dungeon", b)
-		if not b then
-			return
-		end
-		task.spawn(function()
-			while Settings["Auto Attack Dungeon"] do
-				task.wait()
-				local b, b = pcall(function()
-					if t.Character.Humanoid.Health <= 0 then
-						return
-					end
-					local E, l = GetCurrentFloor(), GetHightFloor()
-					if not E or not l then
-						return
-					end
-					if E ~= l then
-						getgenv().AutoDungeonNextFloor = true
-						local y = l - 1
-						local P = workspace.Map.Dungeon:FindFirstChild(tostring(y))
-						if
-							P
-							and (P:FindFirstChild("ExitTeleporter"))
-							and (P.ExitTeleporter:FindFirstChild("Root"))
-							and (P.ExitTeleporter.Root:FindFirstChild("TouchInterest"))
-						then
-							if t:DistanceFromCharacter(P.ExitTeleporter.Root.Position) > 15 then
-								task.wait(1)
-								toTarget(P.ExitTeleporter.Root.CFrame * CFrame.new(0, 5, 0))
-							else
-								task.wait(3)
-							end
-						end
-						return
-					end
-					if getgenv().AutoDungeonNextFloor then
-						TweenManager.CancelCurrent()
-						getgenv().AutoDungeonNextFloor = false
-					end
-					l, E = DetectMobDungeon(), DetectPropHitboxPlaceholder()
-					if not l or not IsMobAlive(l) then
-						return
-					end
-					if E then
-						repeat
-							task.wait()
-							if not Settings["Auto Attack Dungeon"] then
-								break
-							end
-							if not IsMobAlive(E) then
-								break
-							end
-							if not GetCurrentFloor() or GetCurrentFloor() ~= GetHightFloor() then
-								break
-							end
-							local y = Settings["Select Weapon Dungeon"] or "Melee"
-							equiptool(NameWeapon(y))
-							if y == "Gun" then
-								if NameWeapon(y) == "Dragonstorm" then
-									SpamGunDragonStorm(E.HumanoidRootPart)
-								else
-									ShootM1(E)
-								end
-							else
-								ClickM1Dungeon(E)
-							end
-							sizepart(E)
-							if y == "Blox Fruit" then
-								toTarget(FarmCF(E.HumanoidRootPart, FruitFarmY()))
-							else
-								toTarget(FarmCF(E.HumanoidRootPart, BuddhaFarmY()))
-							end
-						until t.Character.Humanoid.Health <= 0
-					else
-						repeat
-							task.wait()
-							if not Settings["Auto Attack Dungeon"] then
-								break
-							end
-							if not IsMobAlive(l) then
-								break
-							end
-							if not GetCurrentFloor() or GetCurrentFloor() ~= GetHightFloor() then
-								break
-							end
-							local E = Settings["Select Weapon Dungeon"] or "Melee"
-							equiptool(NameWeapon(E))
-							if E == "Gun" then
-								if NameWeapon(E) == "Dragonstorm" then
-									SpamGunDragonStorm(l.HumanoidRootPart)
-								else
-									ShootM1(l)
-								end
-							else
-								ClickM1Dungeon(l)
-							end
-							sizepart(l)
-							if E == "Blox Fruit" then
-								toTarget(FarmCF(l.HumanoidRootPart, FruitFarmY()))
-							else
-								toTarget(FarmCF(l.HumanoidRootPart, BuddhaFarmY()))
-							end
-						until t.Character.Humanoid.Health <= 0 or (DetectPropHitboxPlaceholder())
-					end
-				end)
-				if b then
-					warn("[Auto Dungeon Error]:", b)
-				end
-			end
-		end)
-	end
-)
-DungeonSection.CreateToggle(
-	{ Title = "Auto Pick Card Dungeon", Desc = nil, Default = Settings["Auto Pick Card Dungeon"] or false },
-	function(b)
-		SaveSettings("Auto Pick Card Dungeon", b)
-		if not b then
-			return
-		end
-		task.spawn(function()
-			while Settings["Auto Pick Card Dungeon"] do
-				task.wait(0.3)
-				local ok, res = pcall(AutoPickDungeonCard)
-				if not ok then
-					warn("[Auto Pick Card Dungeon Error]:", res)
-				elseif res then
-					task.wait(1.5)
-				end
-			end
-		end)
-	end
-)
 local b, E =
 	{
 		["Zone 1"] = CFrame.new(-21767.4765625, 0, 5815.41259765625),
@@ -21101,7 +20566,7 @@ SettingSeaEventSection.CreateDropdown(
 SettingSeaEventSection.CreateDropdown(
 	{
 		Title = "Select Boat",
-		List = { "Beast Hunter", "Guardian", "Lantern", "Seleigh", "Brigade", "GrandBrigade" },
+		List = { "Beast Hunter", "Guardian", "Lantern", "Sleigh", "Brigade", "GrandBrigade" },
 		Search = true,
 		Selected = false,
 		Default = Settings["Select Boat"] or nil,
@@ -21327,6 +20792,38 @@ function TopiSeaLimit.Check(returning)
 	end
 	return returning
 end
+function TopiSeaLimit.RandomPoint()
+	local c = TopiSeaLimit.Center
+	local maxR = Vector3.new(-32975.9921875 - c.X, 0, 25963.7109375 - c.Z).Magnitude
+	local minR = Vector3.new(-21767.4765625 - c.X, 0, 5815.41259765625 - c.Z).Magnitude
+	local a = math.rad(100 + math.random() * 70)
+	local r = math.sqrt(minR * minR + math.random() * (maxR * maxR - minR * minR))
+	return Vector3.new(c.X + math.cos(a) * r, 0, c.Z + math.sin(a) * r)
+end
+function TopiSeaLimit.Target(seat, seaY)
+	local far = CFrame.new(-118834.515625, seaY, 999920.0494155884)
+	if not Settings["Will Back When over 10km"] or game.PlaceId ~= getgenv().CheckPlaceId then
+		TopiSeaLimit.Point = nil
+		return far
+	end
+	if TopiSeaLimit.Seat ~= seat then
+		TopiSeaLimit.Seat, TopiSeaLimit.Point = seat, nil
+	end
+	local pos, c, point = seat.Position, TopiSeaLimit.Center, TopiSeaLimit.Point
+	if point then
+		if Vector3.new(pos.X - point.X, 0, pos.Z - point.Z).Magnitude <= 150 then
+			TopiSeaLimit.Point = nil
+			return far
+		end
+	elseif Vector3.new(pos.X - c.X, 0, pos.Z - c.Z).Magnitude >= TopiSeaLimit.Radius then
+		point = TopiSeaLimit.RandomPoint()
+		TopiSeaLimit.Point = point
+	end
+	if point then
+		return CFrame.new(point.X, seaY, point.Z)
+	end
+	return far
+end
 task.spawn(function()
 	local folder
 	while task.wait(1) do
@@ -21396,16 +20893,9 @@ local TIKI_POS = Vector3.new(-16204.08, 9.09, 479.23)
 local TIKI_AVOID_R = 3000
 local TIKI_LIFT_Y = 1000
 local function BoatHasPassenger(seat)
-	local boat = seat.Parent
-	if not boat then
-		return false
-	end
-	for _, v in ipairs(boat:GetChildren()) do
-		if v.Name == "Cannon" then
-			local s = v:FindFirstChild("Seat")
-			if s and ((s:IsA("Seat") or s:IsA("VehicleSeat")) and s.Occupant or (s:FindFirstChild("SeatWeld") or s:FindFirstChild("ServerSeatWeld"))) then
-				return true
-			end
+	for _, gun in ipairs(GetBoatGunSeats(seat.Parent)) do
+		if IsSeatTaken(gun) then
+			return true
 		end
 	end
 	return false
@@ -21454,7 +20944,39 @@ function manageTween(J, F, q, c, lvl)
 			input:SendKeyEvent(false, key, false, game)
 		end
 	end
+	-- quay lai cua so Roblox thi game mat trang thai phim dang giu: phai nha het roi nhan lai
+	-- khong dung AssemblyLinearVelocity de doan dung im: co thuyen chay ma van toc van bang 0
+	local resyncAt, stallSince, stallPos
+	local nextStallResync = 0
+	local focusConn = game:GetService("UserInputService").WindowFocused:Connect(function()
+		resyncAt = tick() + 0.15
+	end)
+	local function resync()
+		for _, key in ipairs({ Enum.KeyCode.W, Enum.KeyCode.S, Enum.KeyCode.A, Enum.KeyCode.D }) do
+			input:SendKeyEvent(false, key, false, game)
+		end
+		table.clear(held)
+		resyncAt, stallSince = nil, nil
+	end
 	local function press(forward, back, left, right)
+		-- du phong: giu W hon 1s ma thuyen van dung im thi cung nhan lai
+		-- so vi tri sau moi 1.5s, va toi da 8s moi nhan lai 1 lan
+		local stalled = false
+		if not forward then
+			stallSince = nil
+		elseif not stallSince then
+			stallSince, stallPos = tick(), J.Position
+		elseif tick() - stallSince > 1.5 then
+			stalled = (J.Position - stallPos).Magnitude < 3 and tick() >= nextStallResync
+			stallSince, stallPos = tick(), J.Position
+		end
+		if stalled then
+			nextStallResync = tick() + 8
+		end
+		if (resyncAt and tick() >= resyncAt) or stalled then
+			resync()
+			return
+		end
 		setKey(Enum.KeyCode.W, forward)
 		setKey(Enum.KeyCode.S, back)
 		setKey(Enum.KeyCode.A, left)
@@ -21469,6 +20991,7 @@ function manageTween(J, F, q, c, lvl)
 			return
 		end
 		finished = true
+		focusConn:Disconnect()
 		press(false, false, false, false)
 		D.PlaybackState = state
 		if y[J] == D then
@@ -21510,7 +21033,7 @@ function manageTween(J, F, q, c, lvl)
 	params.RespectCanCollide = true
 
 	local RAYS = 144
-	local RANGE = 500
+	local RANGE = 400
 	local SCAN_MIN_Y, SCAN_MAX_Y, SCAN_STEP = 0, 100, 10
 	local CELL = 20
 	local HORIZON = 400
@@ -21607,6 +21130,31 @@ function manageTween(J, F, q, c, lvl)
 		return expire ~= nil and expire > tick()
 	end
 
+	local function boatCenter()
+		local cf, size = boat:GetBoundingBox()
+		-- thuyen co part nam rat xa (khung bao sai) thi lay ghe lai lam tam
+		if math.max(size.X, size.Z) > 300 then
+			return J.Position
+		end
+		return Vector3.new(cf.Position.X, J.Position.Y, cf.Position.Z)
+	end
+
+	-- thuyen con sat NPC Boat Dealer?
+	local function nearDealer()
+		local center = boatCenter()
+		if game.PlaceId == getgenv().CheckPlaceId and flatDist(center, TIKI_POS) < 250 then
+			return true
+		end
+		for _, folder in ipairs({ workspace:FindFirstChild("NPCs"), game:GetService("ReplicatedStorage"):FindFirstChild("NPCs") }) do
+			for _, npc in ipairs(folder:GetChildren()) do
+				if string.find(npc.Name, "Boat Dealer", 1, true) and flatDist(center, npc:GetPivot().Position) < 250 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	local function scan(waterY, halfWidth)
 		local ignore = { boat, t.Character }
 		for _, name in ipairs({ "Enemies", "Characters", "SeaBeasts" }) do
@@ -21637,12 +21185,17 @@ function manageTween(J, F, q, c, lvl)
 		local hullW, hullL = math.min(boxSize.X, boxSize.Z) / 2, math.max(boxSize.X, boxSize.Z) / 2
 		local clear = { front = RANGE, rear = RANGE, left = RANGE, right = RANGE }
 		local draw = ensureFolder()
+		local center = boatCenter()
+		local hullPos = boxCF.Position
+		if hullL > 150 then
+			hullW, hullL, hullPos = 25, 60, center
+		end
 		for i = 1, RAYS do
 			local angle = math.rad((i - 1) * 360 / RAYS)
 			local dir = CFrame.Angles(0, angle, 0):VectorToWorldSpace(look)
 			local best, bestDistance = nil, RANGE
 			for height = SCAN_MIN_Y, SCAN_MAX_Y, SCAN_STEP do
-				local origin = Vector3.new(J.Position.X, height, J.Position.Z)
+				local origin = Vector3.new(center.X, height, center.Z)
 				local hit = cast(origin, dir)
 				if hit then
 					local flat = Vector3.new(hit.Position.X - origin.X, 0, hit.Position.Z - origin.Z)
@@ -21653,7 +21206,7 @@ function manageTween(J, F, q, c, lvl)
 			end
 			if best then
 				addObstacle(best, MEMORY)
-				local off = best - boxCF.Position
+				local off = best - hullPos
 				local x, z = off:Dot(side), off:Dot(look)
 				local dx, dz = math.max(math.abs(x) - hullW, 0), math.max(math.abs(z) - hullL, 0)
 				local gap = math.sqrt(dx * dx + dz * dz)
@@ -21664,7 +21217,7 @@ function manageTween(J, F, q, c, lvl)
 					zone = x > 0 and "right" or "left"
 				end
 				clear[zone] = math.min(clear[zone], gap)
-				local rel = best - J.Position
+				local rel = best - center
 				local ahead = rel:Dot(look)
 				if ahead > 0 and math.abs(rel:Dot(side)) <= halfWidth + 6 then
 					front = math.min(front, ahead)
@@ -21678,7 +21231,7 @@ function manageTween(J, F, q, c, lvl)
 				end
 				part.Color = best and Color3.fromRGB(255, 30, 30) or Color3.fromRGB(60, 255, 90)
 				part.Transparency = best and 0.2 or 0.88
-				local from = Vector3.new(J.Position.X, waterY + 30, J.Position.Z)
+				local from = Vector3.new(center.X, waterY + 30, center.Z)
 				setLine(part, from, from + dir * bestDistance)
 			end
 		end
@@ -21703,7 +21256,7 @@ function manageTween(J, F, q, c, lvl)
 	end
 
 	local function planPath(goal)
-		local start = J.Position
+		local start = boatCenter()
 		local sx, sz = cellOf(start.X), cellOf(start.Z)
 		local gx, gz = goal.X / CELL, goal.Z / CELL
 		local function heuristic(x, z)
@@ -21819,13 +21372,14 @@ function manageTween(J, F, q, c, lvl)
 		for i = 1, math.max(#path - 1, #pathParts) do
 			local part = pathParts[i]
 			if not part then
-				part = newLine(Color3.fromRGB(0, 200, 255), 2)
+				part = newLine(Color3.fromRGB(0, 255, 90), 1) -- duong dan manh
 				pathParts[i] = part
 			end
 			local a, b = path[i], path[i + 1]
 			if a and b then
-				part.Transparency = 0.1
-				setLine(part, Vector3.new(a.X, waterY, a.Z), Vector3.new(b.X, waterY, b.Z))
+				part.Transparency = 0.45
+				-- ve cao hon mat nuoc de song khong che mat
+				setLine(part, Vector3.new(a.X, waterY + 32, a.Z), Vector3.new(b.X, waterY + 32, b.Z))
 			else
 				part.Transparency = 1
 			end
@@ -21850,12 +21404,19 @@ function manageTween(J, F, q, c, lvl)
 			local _, size = boat:GetBoundingBox()
 			local halfWidth = math.clamp(math.min(size.X, size.Z) / 2, 8, 30)
 			local halfLength = math.max(size.X, size.Z) / 2
+			if halfLength > 150 then
+				halfWidth, halfLength = 25, 60
+			end
 			local danger = math.clamp(halfLength + 20, 40, 80)
 			inflate = math.max(2, math.ceil((halfWidth + 25) / CELL))
 			local SAFE = 35
 			local waterY = waterHeight()
 			local checkAt, checkPos = tick() + 3, J.Position
 			local backUntil, backSide = 0, 1
+			local straightFrom, straightUntil
+			if nearDealer() then
+				straightFrom, straightUntil = J.Position, tick() + 4
+			end
 
 			while not finished and J.Parent do
 				local hum = t.Character and t.Character:FindFirstChildOfClass("Humanoid")
@@ -21873,25 +21434,48 @@ function manageTween(J, F, q, c, lvl)
 					checkAt, checkPos = tick() + 3, J.Position
 				elseif offset.Magnitude <= ARRIVE then
 					finish(Enum.PlaybackState.Completed)
+				elseif
+					straightFrom
+					and tick() < straightUntil
+					and (J.Position - straightFrom).Magnitude < 20
+				then
+					-- sat Boat Dealer: day thang mui 20 stud, khong be lai
+					press(true, false, false, false)
+					checkAt, checkPos = tick() + 3, J.Position
 				else
-					local front, clear = scan(waterY, halfWidth)
+					straightFrom = nil
+					-- con o gan cho mua thuyen: lai THANG toi diem thoat, khong ne dao
+					local leaving = game.PlaceId == getgenv().CheckPlaceId
+						and J.Position.X < -15612
+						and flatDist(J.Position, TIKI_POS) < 2000
+						and flatDist(F.Position, TIKI_POS) > 2000
+					local front, clear, path
+					if leaving then
+						if #rayParts > 0 then
+							clearDraw() -- xoa tia cu mot lan
+						end
+						front, clear = RANGE, { front = RANGE, rear = RANGE, left = RANGE, right = RANGE }
+						path = { boatCenter(), Vector3.new(-15552, J.Position.Y, 474) }
+					else
+						front, clear = scan(waterY, halfWidth)
+						path = planPath(F.Position)
+					end
 					local speed = J.AssemblyLinearVelocity.Magnitude
 					local brake = halfLength + SAFE + math.min(speed, 150)
-					local goal = F.Position
-					if
-						game.PlaceId == getgenv().CheckPlaceId
-						and J.Position.X < -15612
-						and flatDist(J.Position, TIKI_POS) < 800
-						and flatDist(F.Position, TIKI_POS) > 800
-					then
-						goal = Vector3.new(-15552, J.Position.Y, 474)
-					end
-					local path = planPath(goal)
-					drawPath(path, waterY)
-
 					local look = J.CFrame.LookVector
 					look = Vector3.new(look.X, 0, look.Z).Unit
-					local aim = aimPoint(path, math.max(halfLength + 30, 60)) - J.Position
+
+					-- duong dan bat dau tu mui thuyen, bo cac diem con nam trong than thuyen
+					local center = boatCenter()
+					local line = { center + look * halfLength }
+					for i = 2, #path do
+						local flat = Vector3.new(path[i].X - center.X, 0, path[i].Z - center.Z)
+						if i == #path or flat.Magnitude > halfLength then
+							table.insert(line, path[i])
+						end
+					end
+					drawPath(line, waterY)
+					local aim = aimPoint(path, math.max(halfLength + 30, 60)) - center
 					aim = Vector3.new(aim.X, 0, aim.Z)
 					local want = aim.Magnitude > 1 and aim.Unit or offset.Unit
 					local angle = math.deg(math.atan2(-look:Cross(want).Y, look:Dot(want)))
@@ -21991,26 +21575,20 @@ function SpinBoat()
 		end
 	end
 end
-function NoclipBoat(P)
-	for Y, Y in ipairs(P:GetDescendants()) do
-		if (Y:IsA("BasePart") or (Y:IsA("Part")) or (Y:IsA("MeshPart"))) and Y.CanCollide then
-			Y.CanCollide = false
-		end
-	end
-end
-function TurnOffNoclipBoat(P)
-	for Y, Y in ipairs(P:GetDescendants()) do
-		if (Y:IsA("BasePart") or (Y:IsA("Part")) or (Y:IsA("MeshPart"))) and not Y.CanCollide then
-			Y.CanCollide = true
-		end
-	end
-end
 function GetOwnerDrivenBoat(name)
 	local plr = game:GetService("Players"):FindFirstChild(name or "")
 	local hum = plr and plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
 	local seat = hum and GetSeatPart(hum)
 	if seat and seat.Name == "VehicleSeat" then
 		return seat.Parent
+	end
+	local boats = workspace:FindFirstChild("Boats")
+	for _, boat in ipairs(boats and boats:GetChildren() or {}) do
+		local owner = boat:FindFirstChild("Owner")
+		local health = boat:FindFirstChild("Humanoid")
+		if owner and tostring(owner.Value) == name and health and health.Value > 0 then
+			return boat
+		end
 	end
 	return nil
 end
@@ -22042,20 +21620,6 @@ task.spawn(function()
 		end)
 	end
 end)
-function checkFriendCannon(boat)
-	if not boat then
-		return false
-	end
-	for _, v in ipairs(boat:GetChildren()) do
-		if v.Name == "Cannon" then
-			local seat = v:FindFirstChild("Seat")
-			if seat and not (seat:FindFirstChild("SeatWeld") or seat:FindFirstChild("ServerSeatWeld")) then
-				return v
-			end
-		end
-	end
-	return false
-end
 function MultiSeaReady(boat)
 	if not Settings["Muti Farm Sea Event"] then
 		return true
@@ -22070,7 +21634,7 @@ function MultiSeaReady(boat)
 			if plr then
 				local hum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
 				local seat = hum and GetSeatPart(hum)
-				if not (seat and seat.Name == "Seat" and seat.Parent and seat.Parent.Name == "Cannon" and seat.Parent.Parent == boat) then
+				if not (seat and IsBoatGunSeat(seat, boat)) then
 					return false
 				end
 			end
@@ -22079,7 +21643,7 @@ function MultiSeaReady(boat)
 	return true
 end
 function BuyBoatAndTeleBoat(P)
-	local Y = checkboat()
+	local Y = Settings["Use Nearby Boat"] and GetNearbyBoat() or checkboat()
 	if Settings["Auto Sea Event With Friend"] and Settings["Auto Sea Event"] then
 		local hum = t.Character and t.Character:FindFirstChildOfClass("Humanoid")
 		local hrp = t.Character and t.Character:FindFirstChild("HumanoidRootPart")
@@ -22098,15 +21662,17 @@ function BuyBoatAndTeleBoat(P)
 			return
 		end
 		local boat = GetOwnerDrivenBoat(ownerName)
-		local cannon = boat and checkFriendCannon(boat)
-		if cannon then
-			toTarget(cannon.Seat.CFrame)
+		getgenv().__SeaBoat = boat
+		local gun = GetFreeBoatGunSeat(boat)
+		if gun then
+			SitBoatSeat(gun)
 		end
 		return
 	end
 	if not Settings["Auto Sea Event"] and not P then
 		return
 	end
+	getgenv().__SeaBoat = Y or nil
 	if not Y or Y and t:DistanceFromCharacter(Y.VehicleSeat.Position) >= 4000 then
 		local H = CFrame.new(-13.488054275512695, 10.311711311340332, 2927.692)
 		H = (function() if game.PlaceId == getgenv().CheckPlaceId then return (CFrame.new(-16204.0810546875, 9.0863618850708, 479.2259521484375)) else return H end end)()
@@ -22130,6 +21696,7 @@ function BuyBoatAndTeleBoat(P)
 			toTarget(H)
 		else
 			local H = Settings["Select Boat"]
+			if H == "Seleigh" then H = "Sleigh" end
 			if not H then
 				WarnOnce("SelectBoat", "Chon thuyen o Sea Event > Select Boat truoc da.")
 				return
@@ -22141,7 +21708,6 @@ function BuyBoatAndTeleBoat(P)
 		end
 	else
 		task.spawn(function()
-			NoclipBoat(Y)
 		end)
 		if Settings["Muti Farm Sea Event"] and t.Character.Humanoid.Sit and not MultiSeaReady(Y) then
 			getgenv().TweenBoat = getgenv().TweenBoat and (function() pcall(function() getgenv().TweenBoat:Cancel() end) return nil end)()
@@ -22158,11 +21724,10 @@ function BuyBoatAndTeleBoat(P)
 			seaY = nearTiki and 1000 or 160
 		end
 		if Settings["Tween Until Have Sea Event"] then
-			local H = CFrame.new(-118834.515625, seaY, 999920.0494155884)
 			if not t.Character.Humanoid.Sit then
-				toTarget(Y.VehicleSeat.CFrame)
+				SitBoatSeat(Y.VehicleSeat)
 			else
-				l(Y, H, 350, true)
+				l(Y, TopiSeaLimit.Target(Y.VehicleSeat, seaY), 350, true)
 			end
 		else
 			local H, C = CFrame.new(654.3875732421875, Y.WorldPivot.Y, 6321.95947265625), DecectPartRoughSea()
@@ -22177,7 +21742,7 @@ function BuyBoatAndTeleBoat(P)
 			if flatDist(Y.VehicleSeat.Position, H.Position) > 200 then
 				C = CFrame.new(H.Position.X, seaY, H.Position.Z)
 				if not t.Character.Humanoid.Sit then
-					toTarget(Y.VehicleSeat.CFrame)
+					SitBoatSeat(Y.VehicleSeat)
 				else
 					l(Y, C, 350, true)
 				end
@@ -22220,7 +21785,7 @@ function BuyBoatAndTeleBoat(P)
 				end
 				if not P then
 					if not t.Character.Humanoid.Sit then
-						toTarget(Y.VehicleSeat.CFrame)
+						SitBoatSeat(Y.VehicleSeat)
 					end
 					local P = CFrame.new(H.Position.X, seaY, H.Position.Z)
 					if DetectSeaEvents(true) then
@@ -22376,12 +21941,25 @@ function SeaBeastRoot(model)
 	end
 	return best
 end
+-- Sea Beast bi vang: xa thuyen qua 2000 stud (hoac bay len/chim bat thuong) thi bo, ve thuyen
+function SeaBeastInRange(part)
+	local pos = part.Position
+	if math.abs(pos.Y) > 600 then
+		return false
+	end
+	local boat = Settings["Auto Sea Event"] and getgenv().__SeaBoat
+	local seat = boat and boat.Parent and boat:FindFirstChild("VehicleSeat")
+	if not seat then
+		return true
+	end
+	return Vector3.new(pos.X - seat.Position.X, 0, pos.Z - seat.Position.Z).Magnitude < 2000
+end
 function SeaBeastQualified(C)
 	if C.Name ~= "SeaBeast1" then
 		return false
 	end
 	local hrp = SeaBeastRoot(C)
-	return hrp ~= nil and t:DistanceFromCharacter(hrp.Position) < 2000
+	return hrp ~= nil and t:DistanceFromCharacter(hrp.Position) < 2000 and SeaBeastInRange(hrp)
 end
 SeaBeastLeaveCache = { b = nil, t = 0, v = false }
 function SeaBeastShouldLeave(b)
@@ -22390,6 +21968,10 @@ function SeaBeastShouldLeave(b)
 	end
 	SeaBeastWatch(b)
 	if SeaBeastDead(b) then
+		return true
+	end
+	local root = SeaBeastRoot(b)
+	if root and not SeaBeastInRange(root) then
 		return true
 	end
 	if not SeaBeastSubmerged(b) then
@@ -22411,6 +21993,9 @@ function SeaBeastShouldLeave(b)
 	end
 	SeaBeastLeaveCache = { b = b, t = now, v = v }
 	return v
+end
+function IsFishBoat(model)
+	return string.find((string.gsub(model.Name, " ", "")), "FishBoat", 1, true) ~= nil
 end
 function DetectSeaEvents(b)
 	local l = SafeMultiSelect("Select Sea Events")
@@ -22437,7 +22022,7 @@ function DetectSeaEvents(b)
 			return P
 		end
 	end
-	if b or l.Ship then
+	if b or l.Ship or l["Only Farm Ship Brigade"] then
 		local P, Y, H = next, game:GetService("Workspace").Enemies:GetChildren()
 		for C, C in P, Y, H do
 			if
@@ -22445,14 +22030,9 @@ function DetectSeaEvents(b)
 				and (C:FindFirstChild("Health"))
 				and C.Health.Value > 0
 				and t:DistanceFromCharacter(C.Engine.Position) < 2000
+				and not (l["Only Farm Ship Brigade"] and IsFishBoat(C))
 			then
-				if l["Only Farm Ship Brigade"] then
-					if table.find(X, C.Name) then
-						return C
-					end
-				else
-					return C
-				end
+				return C
 			end
 		end
 	end
@@ -22466,6 +22046,32 @@ function DetectSeaEvents(b)
 		local b = DetectMob("Piranha")
 		if b and t:DistanceFromCharacter(b.HumanoidRootPart.Position) < 2000 then
 			return b
+		end
+	end
+	-- Ship Brigade khong con, thay bang mob: chon Ship thi farm moi mob trong Enemies (gan nhat truoc)
+	if l.Ship or l["Only Farm Ship Brigade"] then
+		local best, bestDistance = nil, 2000
+		for _, mob in ipairs(workspace.Enemies:GetChildren()) do
+			local root = mob:FindFirstChild("HumanoidRootPart")
+			-- Piranha / Shark / Terrorshark chi danh khi co chon dung muc do
+			local unselected = (mob.Name == "Piranha" or mob.Name == "Shark" or mob.Name == "Terrorshark") and not l[mob.Name]
+			if
+				root
+				and not unselected
+				and not mob:FindFirstChild("Engine")
+				and not (l["Only Farm Ship Brigade"] and IsFishBoat(mob))
+				and IsMobAlive(mob)
+				-- bo qua mob tren dao Tiki (cho mua thuyen)
+				and (game.PlaceId ~= getgenv().CheckPlaceId or (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(TopiSeaLimit.Center.X, 0, TopiSeaLimit.Center.Z)).Magnitude > 3000)
+			then
+				local distance = t:DistanceFromCharacter(root.Position)
+				if distance < bestDistance then
+					best, bestDistance = mob, distance
+				end
+			end
+		end
+		if best then
+			return best
 		end
 	end
 	return false
@@ -22492,48 +22098,63 @@ function UseSkillGun()
 		end
 	end
 end
-function AutoUseSkillSeabeast(b)
-	b = SafeMultiSelect("Select Weapons Use Skill")
-	if not (b.Melee or b.Sword or b["Blox Fruit"] or b.Gun) then
-		b = { Melee = true, Sword = true, ["Blox Fruit"] = true, Gun = true }
-	end
-	local X, l, _, P, Y =
-		b.Melee and (NameWeapon("Melee", true)) or false,
-		b.Sword and (NameWeapon("Sword", true)) or false,
-		b["Blox Fruit"] and (NameWeapon("Blox Fruit", true)) or false,
-		b.Gun and (NameWeapon("Gun", true)) or false,
-		TopiSkills()
-	if X and not Y:FindFirstChild(X.Name) then
-		equiptool(X.Name)
-		return
-	end
-	if l and not Y:FindFirstChild(l.Name) then
-		equiptool(l.Name)
-		return
-	end
-	if _ and not Y:FindFirstChild(_.Name) then
-		equiptool(_.Name)
-		return
-	end
-	if P and not Y:FindFirstChild(P.Name) then
-		equiptool(P.Name)
-		return
-	end
-	Y = (function() if X and (CheckCDSkillTransformation(X, Settings["Select Skills " .. X.ToolTip])) then return (CheckCDSkillTransformation(X, Settings["Select Skills " .. X.ToolTip])) else return (function() if l and (CheckCDSkillTransformation(l, Settings["Select Skills " .. l.ToolTip])) then return (CheckCDSkillTransformation(l, Settings["Select Skills " .. l.ToolTip])) else return (function() if P and (CheckCDSkillTransformation(P, Settings["Select Skills " .. P.ToolTip])) then return (CheckCDSkillTransformation(P, Settings["Select Skills " .. P.ToolTip])) else return (function() if _ and (CheckCDSkillTransformation(_, Settings["Select Skills " .. _.ToolTip])) then return (CheckCDSkillTransformation(_, Settings["Select Skills " .. _.ToolTip])) else return nil end end)() end end)() end end)() end end)()
-	if Y then
-		X = Y.Parent.Name
-		if not t.Character:FindFirstChild(X) then
-			equiptool(X)
-			task.wait(0.2)
+-- Spam skill cua cac weapon da chon: het skill san sang thi doi sang weapon ke tiep
+function AutoUseSkillSeabeast(only)
+	-- only: chi spam skill cua weapon theo toggle dang bat
+	-- bat toggle M1 nao thi moi noi goi ham nay deu chi duoc dung weapon do, bo qua Select Weapons Use Skill
+	if not only then
+		local fruit = Settings["Use Click M1 Fruit For Sea Event"]
+		local gun = Settings["Use Dragonstorm For Sea Event"] or Settings["Use Click M1 Skull Guitar For Sea Event"]
+		if fruit or gun then
+			only = { ["Blox Fruit"] = fruit or nil, Gun = gun or nil }
 		end
-		if t.Character:FindFirstChild(X) then
-			TopiSkillKey(true, Y.Name)
+	end
+	local selected = only or SafeMultiSelect("Select Weapons Use Skill")
+	if not (selected.Melee or selected.Sword or selected["Blox Fruit"] or selected.Gun) then
+		selected = { Melee = true, Sword = true, ["Blox Fruit"] = true, Gun = true }
+	end
+	local weapons = {}
+	for _, tip in ipairs({ "Melee", "Sword", "Blox Fruit", "Gun" }) do
+		local tool = selected[tip] and NameWeapon(tip, true)
+		if tool then
+			weapons[#weapons + 1] = tool
+		end
+	end
+	if #weapons == 0 then
+		return
+	end
+	local index = getgenv().__SeaSkillIndex or 1
+	for step = 0, #weapons - 1 do
+		local i = (index - 1 + step) % #weapons + 1
+		local tool = weapons[i]
+		-- weapon chua co bang skill thi van phai cam len de doc
+		if not TopiSkills():FindFirstChild(tool.Name) or CheckCDSkillTransformation(tool, Settings["Select Skills " .. tool.ToolTip]) then
+			local name = tool.Name
+			if not t.Character:FindFirstChild(name) then
+				equiptool(name)
+				task.wait(0.25)
+			end
+			local t0 = tick()
+			while t.Character:FindFirstChild(name) and not TopiSkills():FindFirstChild(name) and tick() - t0 < 0.6 do
+				task.wait()
+			end
+			if not t.Character:FindFirstChild(name) then
+				return
+			end
+			local skill = CheckCDSkillTransformation(tool, Settings["Select Skills " .. tool.ToolTip])
+			if not skill then
+				getgenv().__SeaSkillIndex = i + 1
+				return
+			end
+			getgenv().__SeaSkillIndex = i
+			TopiSkillKey(true, skill.Name)
 			if Settings["Use skill fast dont hold"] then
 				task.wait(0.05)
 			else
-				task.wait(HoldDelay(Y.Name, X))
+				task.wait(HoldDelay(skill.Name, name))
 			end
-			TopiSkillKey(false, Y.Name)
+			TopiSkillKey(false, skill.Name)
+			return
 		end
 	end
 end
@@ -22558,13 +22179,100 @@ function UseSkillonlyFruit()
 		end
 	end
 end
+-- Sung rong > Skull Guitar > M1 fruit (theo toggle dang bat)
+local function seaEventM1(b, X, isBoat)
+	if Settings["Use Dragonstorm For Sea Event"] or Settings["Use Click M1 Skull Guitar For Sea Event"] then
+		local gun = Settings["Use Dragonstorm For Sea Event"] and "Dragonstorm" or "Skull Guitar"
+		if Settings["Auto Change Dragonstorm With Skull Guitar"] and NameWeapon("Gun") ~= gun then
+			game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("LoadItem", gun)
+		end
+		equiptool(NameWeapon("Gun"))
+		if gun == "Dragonstorm" then
+			getgenv().SeaEventDSFarmTick = tick()
+			SpamGunDragonStorm(X)
+		else
+			SpamGunSkullGuitar(X)
+		end
+	elseif Settings["Use Click M1 Fruit For Sea Event"] then
+		local fruit = NameWeapon("Blox Fruit")
+		equiptool(fruit)
+		if fruit and t.Character:FindFirstChild(fruit) then
+			if isBoat then
+				getgenv().UseFruitM1Boat(X.CFrame * CFrame.new(0, -35, 0))
+			else
+				getgenv().UseFruitM1(b)
+			end
+		end
+	end
+end
+-- Sea Beast / thuyen (FishBoat): tat het toggle M1 thi chi spam skill; bat thi M1/ban + spam skill
+-- Terrorshark: tat thi danh bang weapon da chon; bat thi M1/ban + spam skill
+-- Mob khac: nhu cu (M1 fruit / sung rong neu bat, khong thi weapon da chon)
+function SeaEventAttack(b)
+	local useM1 = Settings["Use Dragonstorm For Sea Event"]
+		or Settings["Use Click M1 Skull Guitar For Sea Event"]
+		or Settings["Use Click M1 Fruit For Sea Event"]
+	local isBoat = b:FindFirstChild("Engine") ~= nil
+	local isBeast = b.Name == "SeaBeast1" or b.Parent == workspace:FindFirstChild("SeaBeasts")
+	local X = isBoat and b.Engine
+		or (b.Name == "SeaBeast1" and SeaBeastRoot(b))
+		or b:FindFirstChild("HumanoidRootPart")
+	if not X then
+		return
+	end
+	if isBeast then
+		getgenv().PathSeaBeast = b
+		getgenv().AimPos = CFrame.new(X.Position.X, 40, X.Position.Z)
+	elseif isBoat then
+		local root = t.Character.HumanoidRootPart
+		getgenv().AimPos = CFrame.new(root.Position.X, -58, root.Position.Z)
+	else
+		getgenv().AimPos = X.CFrame
+	end
+	if isBeast or isBoat or b.Name == "Terrorshark" then
+		local only
+		if useM1 then
+			seaEventM1(b, X, isBoat)
+			-- M1 fruit -> skill fruit; dan / sung rong -> skill gun dang cam
+			only = {
+				["Blox Fruit"] = Settings["Use Click M1 Fruit For Sea Event"] or nil,
+				Gun = (Settings["Use Dragonstorm For Sea Event"] or Settings["Use Click M1 Skull Guitar For Sea Event"]) or nil,
+			}
+		elseif isBoat and Settings["Auto Change Dragonstorm When Kill Boat"] then
+			if NameWeapon("Gun") ~= "Dragonstorm" then
+				game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("LoadItem", "Dragonstorm")
+			end
+			equiptool(NameWeapon("Gun"))
+			SpamGunDragonStorm(X)
+			only = { Gun = true }
+		elseif not isBeast and not isBoat then
+			if not t.Character:FindFirstChildOfClass("Tool") then
+				UsedualFlock()
+			end
+			ClickM1(b, true)
+			return
+		end
+		if t:DistanceFromCharacter(X.Position) < 400 then
+			AutoUseSkillSeabeast(only)
+		end
+	elseif b.Name ~= "Piranha" and (Settings["Use Dragonstorm For Sea Event"] or Settings["Use Click M1 Fruit For Sea Event"]) then
+		seaEventM1(b, X, false)
+	else
+		if b.Name == "Piranha" then
+			UsedualFlock()
+		elseif not t.Character:FindFirstChildOfClass("Tool") then
+			UsedualFlock()
+		end
+		ClickM1(b, true)
+	end
+end
 function AutoSeabeast()
 	if not StackFarmOther then
 		return
 	end
 	local b = false
 	for X, l in next, SafeMultiSelect("Select Sea Events"), nil do
-		if l and X ~= "Only Farm Ship Brigade" then
+		if l then
 			b = true
 			break
 		end
@@ -22588,109 +22296,7 @@ function AutoSeabeast()
 		repeat
 			task.wait()
 			TeleportSeaEvents(b)
-			if b:FindFirstChildWhichIsA("Humanoid") then
-				if b.Name == "Piranha" then
-					UsedualFlock()
-					ClickM1(b, true)
-				elseif Settings["Use Dragonstorm For Sea Event"] then
-					if Settings["Auto Change Dragonstorm With Skull Guitar"] then
-						if not NameWeapon("Gun") or NameWeapon("Gun") ~= "Dragonstorm" then
-							game:GetService("ReplicatedStorage").Remotes.CommF_
-								:InvokeServer(unpack({ [1] = "LoadItem", [2] = "Dragonstorm" }))
-						end
-					end
-					equiptool(NameWeapon("Gun"))
-					getgenv().SeaEventDSFarmTick = tick()
-					SpamGunDragonStorm(b.HumanoidRootPart)
-					if t:DistanceFromCharacter(b.HumanoidRootPart.Position) < 400 then
-						UseSkillGun()
-					end
-				elseif Settings["Use Click M1 Fruit For Sea Event"] then
-					equiptool(NameWeapon("Blox Fruit"))
-					local X = NameWeapon("Blox Fruit")
-					if t.Character:FindFirstChild(X) and (t.Character[X]:FindFirstChild("LeftClickRemote")) then
-						getgenv().UseFruitM1(b)
-					end
-				else
-					if not t.Character:FindFirstChildOfClass("Tool") then
-						UsedualFlock()
-					end
-					ClickM1(b, true)
-					local hrp = b:FindFirstChild("HumanoidRootPart")
-					if hrp and t:DistanceFromCharacter(hrp.Position) < 400 then
-						AutoUseSkillSeabeast()
-					end
-				end
-			else
-				local X = b.Name == "SeaBeast1" and SeaBeastRoot(b)
-					or b:FindFirstChild("HumanoidRootPart")
-					or b:FindFirstChild("Engine")
-				if X then
-					if b.Name == "SeaBeast1" then
-						getgenv().PathSeaBeast = b
-						getgenv().AimPos = CFrame.new(X.Position.X, 40, X.Position.Z)
-					else
-						getgenv().AimPos = CFrame.new(
-							t.Character.HumanoidRootPart.Position.X,
-							-58,
-							t.Character.HumanoidRootPart.Position.Z
-						)
-					end
-					if Settings["Use Dragonstorm For Sea Event"] then
-						getgenv().SeaEventDSFarmTick = tick()
-						if Settings["Auto Change Dragonstorm With Skull Guitar"] then
-							if not NameWeapon("Gun") or NameWeapon("Gun") ~= "Dragonstorm" then
-								game:GetService("ReplicatedStorage").Remotes.CommF_
-									:InvokeServer(unpack({ [1] = "LoadItem", [2] = "Dragonstorm" }))
-							end
-						end
-						equiptool(NameWeapon("Gun"))
-						SpamGunDragonStorm(X)
-						if t:DistanceFromCharacter(X.Position) < 400 then
-							UseSkillGun()
-						end
-					elseif Settings["Use Click M1 Skull Guitar For Sea Event"] then
-						if Settings["Auto Change Dragonstorm With Skull Guitar"] then
-							if not NameWeapon("Gun") or NameWeapon("Gun") ~= "Skull Guitar" then
-								game:GetService("ReplicatedStorage").Remotes.CommF_
-									:InvokeServer(unpack({ [1] = "LoadItem", [2] = "Skull Guitar" }))
-							end
-						end
-						equiptool(NameWeapon("Gun"))
-						SpamGunSkullGuitar(X)
-						if t:DistanceFromCharacter(X.Position) < 400 then
-							UseSkillGun()
-						end
-					elseif
-						Settings["Auto Change Dragonstorm When Kill Boat"]
-						and (b:FindFirstChild("Health"))
-						and b.Health.Value > 0
-						and (b:FindFirstChild("Engine"))
-					then
-						if not NameWeapon("Gun") or NameWeapon("Gun") ~= "Dragonstorm" then
-							game:GetService("ReplicatedStorage").Remotes.CommF_
-								:InvokeServer(unpack({ [1] = "LoadItem", [2] = "Dragonstorm" }))
-						end
-						equiptool(NameWeapon("Gun"))
-						SpamGunDragonStorm(X)
-						if t:DistanceFromCharacter(X.Position) < 400 then
-							UseSkillGun()
-						end
-					elseif Settings["Use Click M1 Fruit For Sea Event"] then
-						equiptool(NameWeapon("Blox Fruit"))
-						local l = NameWeapon("Blox Fruit")
-						if t.Character:FindFirstChild(l) and (t.Character[l]:FindFirstChild("LeftClickRemote")) then
-							if b.Name == "SeaBeast1" then
-								getgenv().UseFruitM1(b)
-							else
-								getgenv().UseFruitM1Boat(X.CFrame * CFrame.new(0, -35, 0))
-							end
-						end
-					elseif t:DistanceFromCharacter(X.Position) < 400 then
-						AutoUseSkillSeabeast()
-					end
-				end
-			end
+			SeaEventAttack(b)
 		until not b
 			or not b.Parent
 			or not Settings["Auto Sea Event"]
@@ -22768,6 +22374,12 @@ FarmingSeaEventSection.CreateToggle(
 	end
 )
 FarmingSeaEventSection.CreateToggle(
+	{ Title = "Use Nearby Boat", Desc = "Co thuyen gan thi nhay len lai luon, khong can biet owner", Default = Settings["Use Nearby Boat"] or false },
+	function(v)
+		SaveSettings("Use Nearby Boat", v)
+	end
+)
+FarmingSeaEventSection.CreateToggle(
 	{ Title = "Auto Sea Event", Desc = nil, Default = Settings["Auto Sea Event"] or false },
 	function(_)
 		if _ then
@@ -22841,7 +22453,6 @@ ToggleFindMirage = FarmingSeaEventSection.CreateToggle(
 								Settings["Will Back When over 10km"] and TopiSeaLimit.Check(false) or false
 							repeat
 								task.wait(0.5)
-								NoclipBoat(P)
 								if Settings["Will Back When over 10km"] then
 									Z = TopiSeaLimit.Check(Z)
 									if Z then
@@ -22871,7 +22482,7 @@ ToggleFindMirage = FarmingSeaEventSection.CreateToggle(
 								getgenv().TweenBoatBack:Pause()
 								getgenv().TweenBoatBack:Cancel()
 							end
-							toTarget(P.VehicleSeat.CFrame)
+							SitBoatSeat(P.VehicleSeat)
 						end
 					else
 						if getgenv().RespawnMirage and Settings["Webhook Find Mirage"] then
@@ -22992,6 +22603,7 @@ function AutoSpawnKitsune()
 			toTarget(Y)
 		else
 			local Y = Settings["Select Boat"]
+			if Y == "Seleigh" then Y = "Sleigh" end
 			if not Y then
 				WarnOnce("SelectBoat", "Chon thuyen o Sea Event > Select Boat truoc da.")
 				return
@@ -23003,18 +22615,17 @@ function AutoSpawnKitsune()
 		end
 		return
 	end
-	NoclipBoat(P)
 	local Y = P.WorldPivot.Y
 	local H = CFrame.new(-32975.9921875, Y, 25963.7109375) * CFrame.new(0, 0, 1000)
 	if CheckMoon() == "Full Moon" and math.floor(18 - y) <= 0 then
 		if (P.VehicleSeat.Position - H.Position).Magnitude > 200 then
 			if not t.Character.Humanoid.Sit then
-				toTarget(P.VehicleSeat.CFrame)
+				SitBoatSeat(P.VehicleSeat)
 			else
 				manageTween(P.VehicleSeat, H, 350, "TweenBoat")
 			end
 		elseif not t.Character.Humanoid.Sit then
-			toTarget(P.VehicleSeat.CFrame)
+			SitBoatSeat(P.VehicleSeat)
 		end
 	else
 		if (P.VehicleSeat.Position - H.Position).Magnitude > 200 then
@@ -23198,7 +22809,7 @@ function AutoFindLeviathan()
 		return
 	end
 	if Settings["Auto Destroy IDK"] and getgenv().DesIdk2 then
-		toTarget(getgenv().OldBoat.VehicleSeat.CFrame)
+		SitBoatSeat(getgenv().OldBoat.VehicleSeat)
 		if t.Character.Humanoid.Sit then
 			getgenv().DesIdk2 = false
 		end
@@ -23237,7 +22848,6 @@ function AutoFindLeviathan()
 			J = false
 			repeat
 				task.wait(0.5)
-				NoclipBoat(g)
 				if t.Character:FindFirstChild("HumanoidRootPart") and (t.Character:FindFirstChild("Humanoid")) then
 					local F, q, c = next, t.Character:GetDescendants()
 					for D, D in F, q, c do
@@ -23271,7 +22881,7 @@ function AutoFindLeviathan()
 			end
 		elseif I and Settings["Auto Buy Boat Beast Hunter"] then
 			if not t.Character.Humanoid.Sit then
-				toTarget(I.VehicleSeat.CFrame)
+				SitBoatSeat(I.VehicleSeat)
 			end
 		end
 	else
@@ -23331,7 +22941,7 @@ function DestroyIDK()
 					elseif Settings["Use Click M1 Fruit For Sea Event"] then
 						equiptool(NameWeapon("Blox Fruit"))
 						local g = NameWeapon("Blox Fruit")
-						if t.Character:FindFirstChild(g) and (t.Character[g]:FindFirstChild("LeftClickRemote")) then
+						if t.Character:FindFirstChild(g) then
 							getgenv().UseFruitM1(s)
 						end
 					else
@@ -23386,15 +22996,18 @@ function DestroyIDK()
 					elseif Settings["Use Click M1 Fruit For Sea Event"] then
 						equiptool(NameWeapon("Blox Fruit"))
 						local I = NameWeapon("Blox Fruit")
-						if t.Character:FindFirstChild(I) and (t.Character[I]:FindFirstChild("LeftClickRemote")) then
+						if t.Character:FindFirstChild(I) then
 							if s.Name == "SeaBeast1" then
 								getgenv().UseFruitM1(s)
 							else
 								getgenv().UseFruitM1Boat(g.CFrame * CFrame.new(0, -35, 0))
 							end
 						end
-					elseif t:DistanceFromCharacter(g.Position) < 400 then
-						AutoUseSkillSeabeast()
+					else
+						-- khong bat toggle M1 nao: chi spam skill cac weapon da chon
+						if t:DistanceFromCharacter(g.Position) < 400 then
+							AutoUseSkillSeabeast()
+						end
 					end
 				end
 			until not s
@@ -23434,15 +23047,7 @@ function checkboatMulti()
 	for P, P in g, I, _ do
 		y = (function() if P:IsA("Model") then return (function() if P:FindFirstChild("Owner") and tostring(P.Owner.Value) == s and P.Humanoid.Value > 0 then return P else return y end end)() else return y end end)()
 	end
-	if y then
-		I, g, s = next, y:GetChildren()
-		for _, _ in I, g, s do
-			if _.Name == "Cannon" and not (_.Seat:FindFirstChild("SeatWeld") or _.Seat:FindFirstChild("ServerSeatWeld")) then
-				return _
-			end
-		end
-	end
-	return false
+	return GetFreeBoatGunSeat(y) or false
 end
 LeviathanEventSection.CreateToggle(
 	{ Title = "Multi Find Leviathan", Desc = nil, Default = Settings["Multi Find Leviathan"] or false },
@@ -23456,7 +23061,7 @@ LeviathanEventSection.CreateToggle(
 						end
 						local g = checkboatMulti()
 						if g and not t.Character.Humanoid.Sit then
-							toTarget(g.Seat.CFrame)
+							SitBoatSeat(g)
 						elseif
 							t.Character.Humanoid.Sit
 							and (t.Character:FindFirstChild("HumanoidRootPart"))
@@ -23661,7 +23266,7 @@ function AutoAttackLeviathan()
 				elseif Settings["Use Click M1 Fruit Leviathan"] then
 					equiptool(NameWeapon("Blox Fruit"))
 					local b = NameWeapon("Blox Fruit")
-					if t.Character:FindFirstChild(b) and (t.Character[b]:FindFirstChild("LeftClickRemote")) then
+					if t.Character:FindFirstChild(b) then
 						getgenv().UseFruitM1(s, true)
 					end
 				elseif Settings["Use Click M1 Skull Guitar Leviathan"] then
@@ -23704,7 +23309,7 @@ function AutoAttackLeviathan()
 			elseif Settings["Use Click M1 Fruit Leviathan"] then
 				equiptool(NameWeapon("Blox Fruit"))
 				local X = NameWeapon("Blox Fruit")
-				if t.Character:FindFirstChild(X) and (t.Character[X]:FindFirstChild("LeftClickRemote")) then
+				if t.Character:FindFirstChild(X) then
 					getgenv().UseFruitM1(b, true)
 				end
 			elseif Settings["Use Click M1 Skull Guitar Leviathan"] then
@@ -23776,7 +23381,6 @@ function DriveBoatToTiki()
 				if X.VehicleSeat:IsA("VehicleSeat") then
 					X.VehicleSeat.MaxSpeed = Settings["Speed Boat Auto Drive"] or 300
 				end
-				NoclipBoat(X)
 			end)
 			if math.abs(l) > 5 then
 				s(X, I)
@@ -23812,7 +23416,6 @@ function DriveBoatToHydra()
 				if g.VehicleSeat:IsA("VehicleSeat") then
 					g.VehicleSeat.MaxSpeed = Settings["Speed Boat Auto Drive"] or 300
 				end
-				NoclipBoat(g)
 			end)
 			if math.abs(X) > 5 then
 				s(g, l)
@@ -23907,7 +23510,6 @@ function ShootHeartLeviathan()
 	if workspace.Map:FindFirstChild("FrozenHeart") then
 		if not workspace.Map.FrozenHeart.Inside:GetAttribute("Harpooned") then
 			local b = checkboatBeastHunter()
-			NoclipBoat(b)
 			local X, g, l, I =
 				game:service("TweenService"),
 				CFrame.new(
@@ -23928,7 +23530,7 @@ function ShootHeartLeviathan()
 					wait(1)
 					s(b, workspace.Map:FindFirstChild("FrozenHeart").Inside.Position)
 				else
-					toTarget(b.VehicleSeat.CFrame)
+					SitBoatSeat(b.VehicleSeat)
 				end
 			elseif GetSeatPart(t.Character.Humanoid) and GetSeatPart(t.Character.Humanoid).Parent.Name == "Harpoon" then
 				local s = {
@@ -23940,7 +23542,7 @@ function ShootHeartLeviathan()
 				}
 				game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack(s))
 			else
-				toTarget(b.Harpoon.Seat.CFrame)
+				SitBoatSeat(b.Harpoon.Seat)
 			end
 		else
 			A.CreateNoti({ Title = "TopiHub", Desc = "Successfully Fire Shoot Heart Leviathan", ShowTime = 5 })
@@ -24021,7 +23623,6 @@ LeviathanEventSection.CreateToggle(
 											X.HumanoidRootPart.Position.Z
 										)
 										manageTween(s.VehicleSeat, g, 350, "TweenBoatToFrozen")
-										NoclipBoat(s)
 									until game:GetService("Workspace").NPCs:FindFirstChild("Frozen Watcher")
 										or not Settings["Tween Boat To Frozen Dimension"]
 									if getgenv().TweenBoatToFrozen then
@@ -24612,7 +24213,7 @@ function AutoUpgradeRaceDraco()
 					g = CFrame.new(-32975.9921875, X.WorldPivot.Y, 25963.7109375)
 						* CFrame.new(0, X.WorldPivot.Y, 0 + RoughSea)
 					if not t.Character.Humanoid.Sit then
-						toTarget(X.VehicleSeat.CFrame)
+						SitBoatSeat(X.VehicleSeat)
 					else
 						manageTween(X.VehicleSeat, g, 350, "TweenBoat")
 					end
@@ -25055,7 +24656,6 @@ function FullyDraco()
 			end
 			if not game:GetService("Workspace").Map:FindFirstChild("PrehistoricIsland") then
 				getgenv().RespawnVolcano = true
-				getgenv().turnoffnoclipBoatt = true
 				if not CheckItemInventory("Volcanic Magnet") and not Settings["Ignore Craft Volcanic Magnet Draco"] then
 					if getgenv().dacoMagnet then
 						local g = tick()
@@ -25275,7 +24875,6 @@ function FullyDraco()
 							end
 						elseif t.Character.Humanoid.Sit then
 							task.spawn(function()
-								NoclipBoat(g)
 							end)
 							local R = CFrame.new(-118834.515625, g.WorldPivot.Y, -78.9505844116211)
 								* CFrame.new(0, 0, 99999999)
@@ -25285,18 +24884,11 @@ function FullyDraco()
 								getgenv().TweenBoat:Pause()
 								getgenv().TweenBoat:Cancel()
 							end
-							toTarget(g.VehicleSeat.CFrame)
+							SitBoatSeat(g.VehicleSeat)
 						end
 					end
 				end
 			else
-				if getgenv().turnoffnoclipBoatt then
-					getgenv().turnoffnoclipBoatt = false
-					local g = checkboat()
-					if g then
-						TurnOffNoclipBoat(g)
-					end
-				end
 				if getgenv().RespawnVolcano and Settings["Webhook Find Prehistoric Island"] then
 					getgenv().RespawnVolcano = false
 					WebhookFindVolcano()
@@ -25698,7 +25290,7 @@ function AutoFishV2()
 			if (R.VehicleSeat.Position - m.Position).Magnitude > 50 then
 				R.VehicleSeat.CFrame = m
 			elseif not t.Character.Humanoid.Sit then
-				toTarget(R.VehicleSeat.CFrame)
+				SitBoatSeat(R.VehicleSeat)
 			end
 		end
 	else
@@ -29676,7 +29268,6 @@ function AutoFindPrehistoric()
 				Settings["Will Back When over 10km"] and TopiSeaLimit.Check(false) or false
 			repeat
 				task.wait(0.5)
-				NoclipBoat(g)
 				if Settings["Will Back When over 10km"] then
 					m = TopiSeaLimit.Check(m)
 					if m then
@@ -29706,7 +29297,7 @@ function AutoFindPrehistoric()
 				getgenv().TweenBoatBack:Pause()
 				getgenv().TweenBoatBack:Cancel()
 			end
-			toTarget(g.VehicleSeat.CFrame)
+			SitBoatSeat(g.VehicleSeat)
 		end
 	else
 		if getgenv().RespawnVolcano and Settings["Webhook Find Prehistoric Island"] then
@@ -29974,7 +29565,6 @@ FarmingVolcanoSection.CreateToggle(
 function FullyEventVolcano()
 	if not game:GetService("Workspace").Map:FindFirstChild("PrehistoricIsland") then
 		getgenv().RespawnVolcano = true
-		getgenv().turnoffnoclipBoatt = true
 		if not CheckItemInventory("Volcanic Magnet") and not Settings["Ignore Craft Volcanic Magnet"] then
 			if getgenv().dacoMagnet then
 				local g = tick()
@@ -30181,7 +29771,6 @@ function FullyEventVolcano()
 					end
 				elseif t.Character.Humanoid.Sit then
 					task.spawn(function()
-						NoclipBoat(g)
 					end)
 					local f = CFrame.new(-118834.515625, g.WorldPivot.Y, -78.9505844116211) * CFrame.new(0, 0, 99999999)
 					manageTween(g.VehicleSeat, f, 350, "TweenBoat")
@@ -30190,18 +29779,11 @@ function FullyEventVolcano()
 						getgenv().TweenBoat:Pause()
 						getgenv().TweenBoat:Cancel()
 					end
-					toTarget(g.VehicleSeat.CFrame)
+					SitBoatSeat(g.VehicleSeat)
 				end
 			end
 		end
 	else
-		if getgenv().turnoffnoclipBoatt then
-			getgenv().turnoffnoclipBoatt = false
-			local g = checkboat()
-			if g then
-				TurnOffNoclipBoat(g)
-			end
-		end
 		if getgenv().RespawnVolcano and Settings["Webhook Find Prehistoric Island"] then
 			getgenv().RespawnVolcano = false
 			WebhookFindVolcano()
@@ -31647,7 +31229,7 @@ do
 		["Farming Other"] = true,
 		["Upgrade Race"] = true,
 		["Get and Upgrade Items"] = true,
-		["Fruit and Raid, Dungeon"] = { ["Raids"] = true, ["Multi Raid"] = true, ["Join Dungeon"] = true, ["Dungeon"] = true },
+		["Fruit and Raid"] = { ["Raids"] = true, ["Multi Raid"] = true },
 		["Sea Event"] = { ["Farming"] = true, ["Kitsune Event"] = true, ["Leviathan Event"] = true },
 		["Volcano Event"] = { ["Farming Volcano"] = true, ["Fully Volcano"] = true },
 	}
@@ -31843,7 +31425,7 @@ task.spawn(function()
 			["Farming Other"] = true,
 			["Upgrade Race"] = true,
 			["Get and Upgrade Items"] = true,
-			["Fruit and Raid, Dungeon"] = { ["Raids"] = true, ["Multi Raid"] = true, ["Join Dungeon"] = true, ["Dungeon"] = true },
+			["Fruit and Raid"] = { ["Raids"] = true, ["Multi Raid"] = true },
 			["Sea Event"] = { ["Farming"] = true, ["Kitsune Event"] = true, ["Leviathan Event"] = true },
 			["Volcano Event"] = { ["Farming Volcano"] = true, ["Fully Volcano"] = true },
 		}
